@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Edit Promotion</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .edit-container {
+            min-height: 100vh;
+            padding: 100px 20px 50px;
+        }
+        .edit-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 40px;
+            max-width: 600px;
+            margin: 0 auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .form-control {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            padding: 12px 15px;
+            height: auto;
+        }
+        .form-control:focus {
+            background: rgba(255,255,255,0.15);
+            border-color: var(--mopo-primary);
+            color: #fff;
+            box-shadow: none;
+        }
+        .form-control::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        .preview-image {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar fixed-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+</nav>
+
+<div class="edit-container">
+    <div class="edit-card">
+        <div class="text-center mb-4">
+            <i class="fas fa-edit fa-3x text-warning mb-3"></i>
+            <h3 class="text-white">Edit Promotion</h3>
+            <p class="text-muted">Update your promotion details</p>
+        </div>
+
+        <form th:action="@{/b2b/promotions/{id}/edit(id=${promotion.id})}" method="post">
+            <div class="form-group">
+                <label class="text-white">Promotion Title</label>
+                <input type="text" class="form-control" name="title" 
+                       th:value="${promotion.title}" placeholder="Enter promotion title" required>
+            </div>
+            <div class="form-group">
+                <label class="text-white">Description</label>
+                <textarea class="form-control" name="description" rows="4" 
+                          placeholder="Describe your promotion..." th:text="${promotion.description}"></textarea>
+            </div>
+            <div class="form-group">
+                <label class="text-white">Poster Image URL</label>
+                <input type="url" class="form-control" name="imageUrl" id="imageUrl"
+                       th:value="${promotion.imageUrl}" placeholder="https://example.com/poster.jpg"
+                       onchange="updatePreview(this.value)">
+                <small class="text-muted">Optional: Add a poster image for your promotion</small>
+                <img th:if="${promotion.imageUrl != null && !promotion.imageUrl.isEmpty()}" 
+                     th:src="${promotion.imageUrl}" class="preview-image" id="imagePreview" alt="Preview">
+            </div>
+            <div class="d-flex gap-2 mt-4">
+                <a href="/b2b/dashboard" class="btn btn-secondary mr-2">
+                    <i class="fas fa-arrow-left mr-2"></i> Cancel
+                </a>
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    <i class="fas fa-save mr-2"></i> Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script>
+    function updatePreview(url) {
+        var preview = document.getElementById('imagePreview');
+        if (preview) {
+            preview.src = url;
+        } else if (url) {
+            var img = document.createElement('img');
+            img.id = 'imagePreview';
+            img.src = url;
+            img.className = 'preview-image';
+            img.alt = 'Preview';
+            document.getElementById('imageUrl').parentNode.appendChild(img);
+        }
+    }
+</script>
+</body>
+</html>

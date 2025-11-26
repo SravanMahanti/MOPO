@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title th:text="'MOPO - ' + ${promotion.title}">MOPO - Promotion</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .promo-hero {
+            position: relative;
+            min-height: 400px;
+            display: flex;
+            align-items: flex-end;
+            background-size: cover;
+            background-position: center;
+            border-radius: 20px;
+            overflow: hidden;
+            margin-top: 30px;
+        }
+        .promo-hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(transparent 30%, rgba(0,0,0,0.95) 100%);
+        }
+        .promo-hero-content {
+            position: relative;
+            z-index: 1;
+            padding: 40px;
+            width: 100%;
+        }
+        .promo-badge {
+            background: var(--mopo-primary);
+            color: #fff;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: inline-block;
+            margin-bottom: 15px;
+        }
+        .promo-title {
+            font-size: 3rem;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 4px 20px rgba(0,0,0,0.5);
+        }
+        .action-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .share-btn {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: none;
+            transition: all 0.2s;
+        }
+        .share-btn:hover {
+            background: var(--mopo-primary);
+            transform: scale(1.1);
+        }
+        .detail-item {
+            display: flex;
+            align-items: center;
+            padding: 15px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .detail-item:last-child {
+            border-bottom: none;
+        }
+        .detail-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 10px;
+            background: rgba(198,40,40,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            color: var(--mopo-primary);
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO</span>
+    </a>
+    <div class="ml-auto">
+        <div class="dropdown">
+            <div class="user-nav" data-toggle="dropdown" style="cursor: pointer; background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 15px;">
+                <span class="text-white" th:text="${user != null ? user.name : 'User'}">User</span>
+            </div>
+            <div class="dropdown-menu dropdown-menu-right">
+                <a class="dropdown-item" href="/b2c/dashboard"><i class="fas fa-home mr-2"></i> Dashboard</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container pb-5">
+    <a href="/b2c/dashboard" class="btn btn-link text-muted mt-4">
+        <i class="fas fa-arrow-left mr-2"></i> Back to Promotions
+    </a>
+
+    <div class="promo-hero" th:style="'background-image: url(' + (${promotion.imageUrl != null && !promotion.imageUrl.isEmpty()} ? ${promotion.imageUrl} : '/img/mopo-logo.svg') + ')'">
+        <div class="promo-hero-content">
+            <span class="promo-badge"><i class="fas fa-fire mr-1"></i> Active Promotion</span>
+            <h1 class="promo-title" th:text="${promotion.title}">Promotion Title</h1>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-lg-8">
+            <div class="action-card mb-4">
+                <h4 class="text-white mb-3">
+                    <i class="fas fa-info-circle mr-2 text-primary"></i> About This Promotion
+                </h4>
+                <p class="text-muted lead" th:text="${promotion.description}">Promotion description goes here.</p>
+                
+                <hr class="border-secondary my-4">
+                
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="fas fa-calendar"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Duration</div>
+                        <div class="text-white font-weight-bold">Limited Time Offer</div>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="fas fa-gift"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Reward</div>
+                        <div class="text-white font-weight-bold">Exclusive Content & Prizes</div>
+                    </div>
+                </div>
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div>
+                        <div class="text-muted small">Participants</div>
+                        <div class="text-white font-weight-bold">1,234 joined</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="action-card text-center mb-4">
+                <h5 class="text-white mb-4">Join This Promotion</h5>
+                <button class="btn btn-primary btn-lg btn-block mb-3">
+                    <i class="fas fa-ticket-alt mr-2"></i> Participate Now
+                </button>
+                <p class="text-muted small mb-0">Free to join • Instant access</p>
+            </div>
+            
+            <div class="action-card">
+                <h5 class="text-white mb-3">Share Promotion</h5>
+                <div class="d-flex gap-2 justify-content-center" style="gap: 10px;">
+                    <button class="share-btn"><i class="fab fa-facebook-f"></i></button>
+                    <button class="share-btn"><i class="fab fa-twitter"></i></button>
+                    <button class="share-btn"><i class="fab fa-whatsapp"></i></button>
+                    <button class="share-btn"><i class="fas fa-link"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="py-4 text-center">
+    <div class="container">
+        <p class="text-muted mb-0">&copy; 2025 MOPO - Movie Promotions. All rights reserved.</p>
+    </div>
+</footer>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>

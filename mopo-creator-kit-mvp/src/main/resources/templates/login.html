@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Login</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 40px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        }
+        .login-tabs {
+            display: flex;
+            margin-bottom: 30px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(0,0,0,0.3);
+        }
+        .login-tab {
+            flex: 1;
+            padding: 12px 20px;
+            text-align: center;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .login-tab:hover {
+            color: #fff;
+            text-decoration: none;
+        }
+        .login-tab.active {
+            background: var(--mopo-primary);
+            color: #fff;
+        }
+        .login-icon {
+            font-size: 3rem;
+            margin-bottom: 20px;
+        }
+        .b2b-icon { color: var(--mopo-accent); }
+        .b2c-icon { color: var(--mopo-primary); }
+        .form-control {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            padding: 12px 15px;
+            height: auto;
+        }
+        .form-control:focus {
+            background: rgba(255,255,255,0.15);
+            border-color: var(--mopo-primary);
+            color: #fff;
+            box-shadow: none;
+        }
+        .form-control::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        .btn-login {
+            padding: 12px 30px;
+            font-weight: 600;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .login-subtitle {
+            color: var(--mopo-muted);
+            margin-bottom: 25px;
+        }
+        .alert {
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-container">
+    <div class="login-card">
+        <div class="text-center">
+            <a href="/" class="navbar-brand d-inline-flex align-items-center mb-3">
+                <img src="/img/mopo-logo.svg" class="brand-logo mr-2" alt="MOPO logo">
+                <span class="h4 mb-0 font-weight-bold text-white">MOPO</span>
+            </a>
+        </div>
+
+        <div class="login-tabs">
+            <a th:href="@{/login/b2c}" class="login-tab" th:classappend="${type == 'b2c'} ? 'active' : ''">
+                <i class="fas fa-user mr-1"></i> Fan Login
+            </a>
+            <a th:href="@{/login/b2b}" class="login-tab" th:classappend="${type == 'b2b'} ? 'active' : ''">
+                <i class="fas fa-building mr-1"></i> Studio Login
+            </a>
+        </div>
+
+        <div class="text-center">
+            <i th:class="${type == 'b2b'} ? 'fas fa-film login-icon b2b-icon' : 'fas fa-ticket-alt login-icon b2c-icon'"></i>
+            <h4 class="text-white font-weight-bold" th:text="${type == 'b2b'} ? 'Studio Portal' : 'Fan Portal'">Portal</h4>
+            <p class="login-subtitle" th:text="${type == 'b2b'} ? 'Manage your movie promotions' : 'Discover exclusive movie promotions'">Description</p>
+        </div>
+
+        <div th:if="${param.error}" class="alert alert-danger">
+            <i class="fas fa-exclamation-circle mr-2"></i> Invalid email or password
+        </div>
+        <div th:if="${param.logout}" class="alert alert-info">
+            <i class="fas fa-check-circle mr-2"></i> You have been logged out
+        </div>
+        <div th:if="${success}" class="alert alert-success">
+            <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
+        </div>
+
+        <form th:action="@{/login}" method="post">
+            <div class="form-group">
+                <label class="text-white">Email</label>
+                <input type="email" name="username" class="form-control" placeholder="Enter your email" required>
+            </div>
+            <div class="form-group">
+                <label class="text-white">Password</label>
+                <input type="password" name="password" class="form-control" placeholder="Enter your password" required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-login">
+                <i class="fas fa-sign-in-alt mr-2"></i> Sign In
+            </button>
+        </form>
+
+        <div class="text-center mt-4">
+            <p class="text-muted mb-0">
+                Don't have an account?
+                <a th:href="@{/register(type=${type})}" class="text-primary font-weight-bold">Register</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>
