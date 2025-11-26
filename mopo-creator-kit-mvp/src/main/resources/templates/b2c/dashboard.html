@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Discover Movies</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .hero-section {
+            background: linear-gradient(135deg, rgba(198,40,40,0.2), rgba(255,209,102,0.1));
+            border-radius: 20px;
+            padding: 50px 40px;
+            margin-bottom: 40px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 60%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(198,40,40,0.1) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .promo-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: none;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+        .promo-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 50px rgba(198,40,40,0.2);
+        }
+        .promo-image-wrap {
+            position: relative;
+            height: 280px;
+            overflow: hidden;
+        }
+        .promo-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s;
+        }
+        .promo-card:hover .promo-image {
+            transform: scale(1.1);
+        }
+        .promo-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            padding: 60px 20px 20px;
+        }
+        .promo-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: var(--mopo-primary);
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+        .user-nav {
+            background: rgba(255,255,255,0.08);
+            border-radius: 25px;
+            padding: 5px 5px 5px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--mopo-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .search-box {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 30px;
+            padding: 12px 20px;
+            color: #fff;
+            width: 300px;
+        }
+        .search-box:focus {
+            background: rgba(255,255,255,0.15);
+            border-color: var(--mopo-primary);
+            outline: none;
+            color: #fff;
+        }
+        .search-box::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        .category-badge {
+            background: rgba(255,255,255,0.1);
+            color: var(--mopo-muted);
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        .category-badge:hover, .category-badge.active {
+            background: var(--mopo-primary);
+            color: #fff;
+            text-decoration: none;
+        }
+        .featured-label {
+            font-size: 0.75rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--mopo-accent);
+            font-weight: 700;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav mr-auto ml-4">
+            <li class="nav-item">
+                <a class="nav-link active" href="/b2c/dashboard">
+                    <i class="fas fa-fire mr-1"></i> Trending
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="#">
+                    <i class="fas fa-star mr-1"></i> Favorites
+                </a>
+            </li>
+        </ul>
+        <form class="form-inline mr-3 d-none d-md-flex">
+            <input type="search" class="search-box" placeholder="Search movies...">
+        </form>
+        <div class="dropdown">
+            <div class="user-nav" data-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-right">
+                <a class="dropdown-item" href="#"><i class="fas fa-user mr-2"></i> Profile</a>
+                <a class="dropdown-item" href="#"><i class="fas fa-heart mr-2"></i> My Favorites</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger">
+                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <div class="hero-section">
+        <div class="row align-items-center">
+            <div class="col-lg-7">
+                <span class="featured-label">Welcome to MOPO</span>
+                <h1 class="text-white display-4 font-weight-bold mt-2">
+                    Discover Amazing Movie Promotions
+                </h1>
+                <p class="text-muted lead mt-3">
+                    Get exclusive access to movie promotions, contests, giveaways, and more from your favorite studios.
+                </p>
+                <div class="mt-4">
+                    <span class="category-badge active mr-2">All</span>
+                    <span class="category-badge mr-2">Action</span>
+                    <span class="category-badge mr-2">Comedy</span>
+                    <span class="category-badge mr-2">Drama</span>
+                    <span class="category-badge">Sci-Fi</span>
+                </div>
+            </div>
+            <div class="col-lg-5 d-none d-lg-block text-center">
+                <i class="fas fa-ticket-alt fa-8x text-white" style="opacity: 0.15;"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="text-white mb-0">
+            <i class="fas fa-film mr-2 text-primary"></i> Current Promotions
+        </h3>
+        <span class="text-muted" th:text="${#lists.size(promotions)} + ' promotions'">0 promotions</span>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-4 col-md-6 mb-4" th:each="promo, iterStat : ${promotions}">
+            <a th:href="@{/b2c/promotions/{id}(id=${promo.id})}" class="text-decoration-none">
+                <div class="card promo-card h-100">
+                    <div class="promo-image-wrap">
+                        <img th:src="${promo.imageUrl != null && !promo.imageUrl.isEmpty()} ? ${promo.imageUrl} : '/img/mopo-logo.svg'" 
+                             class="promo-image" th:alt="${promo.title}">
+                        <span class="promo-badge" th:if="${iterStat.index < 3}">
+                            <i class="fas fa-fire mr-1"></i> HOT
+                        </span>
+                        <div class="promo-overlay">
+                            <h5 class="text-warning font-weight-bold mb-1" th:text="${promo.title}">Title</h5>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted small mb-3" th:text="${promo.description}">Description</p>
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="btn btn-primary btn-sm">
+                                <i class="fas fa-ticket-alt mr-1"></i> View Promotion
+                            </span>
+                            <span class="text-muted small">
+                                <i class="fas fa-eye mr-1"></i> 1.2K
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <div th:if="${#lists.isEmpty(promotions)}" class="col-12">
+            <div class="text-center py-5">
+                <i class="fas fa-ticket-alt fa-4x text-muted mb-3"></i>
+                <h5 class="text-muted">No promotions available yet</h5>
+                <p class="text-muted">Check back soon for exciting movie promotions!</p>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer class="py-4 text-center">
+    <div class="container">
+        <p class="text-muted mb-0">&copy; 2025 MOPO - Movie Promotions. All rights reserved.</p>
+    </div>
+</footer>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>
