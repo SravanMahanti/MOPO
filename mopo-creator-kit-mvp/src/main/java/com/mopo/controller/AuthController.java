@@ -67,8 +67,14 @@ public class AuthController {
             @RequestParam(required = false) String companyName,
             RedirectAttributes redirectAttributes) {
         
+        // Validate B2B users must provide company name
+        if ("b2b".equals(type) && (companyName == null || companyName.trim().isEmpty())) {
+            redirectAttributes.addFlashAttribute("error", "Company name is required for studio registration");
+            return "redirect:/register?type=" + type;
+        }
+
         if (userRepository.existsByEmail(email)) {
-            redirectAttributes.addFlashAttribute("error", "Email already registered");
+            redirectAttributes.addFlashAttribute("error", "Registration failed. Please try again or contact support.");
             return "redirect:/register?type=" + type;
         }
 
