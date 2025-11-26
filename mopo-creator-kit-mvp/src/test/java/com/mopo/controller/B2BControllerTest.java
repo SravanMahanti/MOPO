@@ -87,7 +87,7 @@ class B2BControllerTest {
                 .andExpect(flash().attributeExists("success"));
 
         assertEquals(1, promotionRepository.count());
-        Promotion savedPromotion = promotionRepository.findAll().get(0);
+        Promotion savedPromotion = promotionRepository.findAll().stream().findFirst().orElseThrow();
         assertEquals("New Movie Promo", savedPromotion.getTitle());
         assertEquals("Exciting new movie promotion", savedPromotion.getDescription());
         assertEquals("/img/new-movie.jpg", savedPromotion.getImageUrl());
@@ -104,7 +104,7 @@ class B2BControllerTest {
                 .andExpect(redirectedUrl("/b2b/dashboard"));
 
         assertEquals(1, promotionRepository.count());
-        Promotion savedPromotion = promotionRepository.findAll().get(0);
+        Promotion savedPromotion = promotionRepository.findAll().stream().findFirst().orElseThrow();
         assertEquals("Movie Without Image", savedPromotion.getTitle());
         assertNull(savedPromotion.getImageUrl());
     }
