@@ -9,10 +9,10 @@
     // Theme definitions
     const THEMES = [
         { id: 'dark-red', name: 'Dark Red', icon: 'fa-fire' },
-        { id: 'dark-blue', name: 'Ocean Night', icon: 'fa-water' },
+        { id: 'dark-blue', name: 'Ocean Night', icon: 'fa-cloud-moon' },
         { id: 'dark-purple', name: 'Midnight Violet', icon: 'fa-moon' },
         { id: 'light', name: 'Light Mode', icon: 'fa-sun' },
-        { id: 'ocean', name: 'Teal Waters', icon: 'fa-leaf' }
+        { id: 'ocean', name: 'Teal Waters', icon: 'fa-fish' }
     ];
 
     const STORAGE_KEY = 'mopo-theme';
