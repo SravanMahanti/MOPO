@@ -1,0 +1,293 @@
+/* MOPO Theme System - Color Palettes */
+
+/* ============================================
+   THEME 1: Dark Red (Default - Current Theme)
+   ============================================ */
+[data-theme="dark-red"], :root {
+    --mopo-primary: #c62828;
+    --mopo-dark: #000000;
+    --mopo-accent: #ffd166;
+    --mopo-muted: #9aa2b6;
+    --mopo-bg-start: #0f1724;
+    --mopo-bg-end: #071029;
+    --mopo-navbar-start: #000000;
+    --mopo-navbar-end: #0b1230;
+    --mopo-card-bg-start: rgba(255, 255, 255, 0.03);
+    --mopo-card-bg-end: rgba(255, 255, 255, 0.01);
+    --mopo-text-primary: #e6eef8;
+    --mopo-text-secondary: #9aa2b6;
+    --mopo-border: rgba(255, 255, 255, 0.1);
+    --mopo-btn-hover: #e46e61;
+    --mopo-modal-bg: #1a1a2e;
+    --mopo-input-bg: rgba(255, 255, 255, 0.1);
+    --mopo-dropdown-bg: #1a1a2e;
+}
+
+/* ============================================
+   THEME 2: Dark Blue (Ocean Night)
+   ============================================ */
+[data-theme="dark-blue"] {
+    --mopo-primary: #1565c0;
+    --mopo-dark: #0d1b2a;
+    --mopo-accent: #64b5f6;
+    --mopo-muted: #90a4ae;
+    --mopo-bg-start: #0d1b2a;
+    --mopo-bg-end: #1b263b;
+    --mopo-navbar-start: #0d1b2a;
+    --mopo-navbar-end: #1b263b;
+    --mopo-card-bg-start: rgba(100, 181, 246, 0.08);
+    --mopo-card-bg-end: rgba(100, 181, 246, 0.02);
+    --mopo-text-primary: #e0e7ff;
+    --mopo-text-secondary: #90a4ae;
+    --mopo-border: rgba(100, 181, 246, 0.2);
+    --mopo-btn-hover: #42a5f5;
+    --mopo-modal-bg: #1b263b;
+    --mopo-input-bg: rgba(100, 181, 246, 0.1);
+    --mopo-dropdown-bg: #1b263b;
+}
+
+/* ============================================
+   THEME 3: Dark Purple (Midnight Violet)
+   ============================================ */
+[data-theme="dark-purple"] {
+    --mopo-primary: #7c4dff;
+    --mopo-dark: #1a1a2e;
+    --mopo-accent: #ea80fc;
+    --mopo-muted: #b39ddb;
+    --mopo-bg-start: #1a1a2e;
+    --mopo-bg-end: #16213e;
+    --mopo-navbar-start: #1a1a2e;
+    --mopo-navbar-end: #0f0f23;
+    --mopo-card-bg-start: rgba(124, 77, 255, 0.1);
+    --mopo-card-bg-end: rgba(124, 77, 255, 0.03);
+    --mopo-text-primary: #e8e8ff;
+    --mopo-text-secondary: #b39ddb;
+    --mopo-border: rgba(124, 77, 255, 0.25);
+    --mopo-btn-hover: #b388ff;
+    --mopo-modal-bg: #16213e;
+    --mopo-input-bg: rgba(124, 77, 255, 0.15);
+    --mopo-dropdown-bg: #1a1a2e;
+}
+
+/* ============================================
+   THEME 4: Light Mode (Clean & Bright)
+   ============================================ */
+[data-theme="light"] {
+    --mopo-primary: #d32f2f;
+    --mopo-dark: #ffffff;
+    --mopo-accent: #ff9800;
+    --mopo-muted: #607d8b;
+    --mopo-bg-start: #f5f7fa;
+    --mopo-bg-end: #ffffff;
+    --mopo-navbar-start: #ffffff;
+    --mopo-navbar-end: #f8f9fa;
+    --mopo-card-bg-start: rgba(0, 0, 0, 0.02);
+    --mopo-card-bg-end: rgba(0, 0, 0, 0.01);
+    --mopo-text-primary: #1a1a2e;
+    --mopo-text-secondary: #546e7a;
+    --mopo-border: rgba(0, 0, 0, 0.1);
+    --mopo-btn-hover: #ef5350;
+    --mopo-modal-bg: #ffffff;
+    --mopo-input-bg: rgba(0, 0, 0, 0.05);
+    --mopo-dropdown-bg: #ffffff;
+}
+
+/* ============================================
+   THEME 5: Ocean (Teal Waters)
+   ============================================ */
+[data-theme="ocean"] {
+    --mopo-primary: #00897b;
+    --mopo-dark: #0a192f;
+    --mopo-accent: #4dd0e1;
+    --mopo-muted: #80cbc4;
+    --mopo-bg-start: #0a192f;
+    --mopo-bg-end: #112240;
+    --mopo-navbar-start: #0a192f;
+    --mopo-navbar-end: #0f2942;
+    --mopo-card-bg-start: rgba(0, 137, 123, 0.1);
+    --mopo-card-bg-end: rgba(0, 137, 123, 0.03);
+    --mopo-text-primary: #ccd6f6;
+    --mopo-text-secondary: #8892b0;
+    --mopo-border: rgba(100, 255, 218, 0.15);
+    --mopo-btn-hover: #26a69a;
+    --mopo-modal-bg: #112240;
+    --mopo-input-bg: rgba(100, 255, 218, 0.1);
+    --mopo-dropdown-bg: #112240;
+}
+
+/* ============================================
+   Theme Switcher Component Styles
+   ============================================ */
+.theme-switcher {
+    position: relative;
+    display: inline-block;
+}
+
+.theme-toggle-btn {
+    background: var(--mopo-input-bg);
+    border: 1px solid var(--mopo-border);
+    color: var(--mopo-text-primary);
+    padding: 8px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    transition: all 0.3s ease;
+}
+
+.theme-toggle-btn:hover {
+    background: var(--mopo-primary);
+    border-color: var(--mopo-primary);
+    color: #fff;
+}
+
+.theme-dropdown {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    background: var(--mopo-dropdown-bg);
+    border: 1px solid var(--mopo-border);
+    border-radius: 12px;
+    padding: 10px;
+    min-width: 200px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    z-index: 1050;
+    display: none;
+    margin-top: 8px;
+}
+
+.theme-dropdown.show {
+    display: block;
+    animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.theme-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 15px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: var(--mopo-text-primary);
+}
+
+.theme-option:hover {
+    background: var(--mopo-input-bg);
+}
+
+.theme-option.active {
+    background: var(--mopo-primary);
+    color: #fff;
+}
+
+.theme-color-preview {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    flex-shrink: 0;
+}
+
+.theme-option-name {
+    font-weight: 500;
+    font-size: 0.9rem;
+}
+
+/* Theme-specific preview colors */
+.preview-dark-red { background: linear-gradient(135deg, #c62828, #ffd166); }
+.preview-dark-blue { background: linear-gradient(135deg, #1565c0, #64b5f6); }
+.preview-dark-purple { background: linear-gradient(135deg, #7c4dff, #ea80fc); }
+.preview-light { background: linear-gradient(135deg, #d32f2f, #ff9800); }
+.preview-ocean { background: linear-gradient(135deg, #00897b, #4dd0e1); }
+
+/* ============================================
+   Light Theme Specific Overrides
+   ============================================ */
+[data-theme="light"] .navbar-dark .navbar-nav .nav-link {
+    color: var(--mopo-text-secondary);
+}
+
+[data-theme="light"] .navbar-dark .navbar-nav .nav-link:hover,
+[data-theme="light"] .navbar-dark .navbar-nav .nav-link:focus {
+    color: var(--mopo-primary);
+}
+
+[data-theme="light"] .navbar-brand span {
+    color: var(--mopo-primary) !important;
+}
+
+[data-theme="light"] .text-white {
+    color: var(--mopo-text-primary) !important;
+}
+
+[data-theme="light"] .text-muted {
+    color: var(--mopo-text-secondary) !important;
+}
+
+[data-theme="light"] .btn-outline-light {
+    color: var(--mopo-text-primary);
+    border-color: var(--mopo-border);
+}
+
+[data-theme="light"] .btn-outline-light:hover {
+    background: var(--mopo-primary);
+    border-color: var(--mopo-primary);
+    color: #fff;
+}
+
+[data-theme="light"] .navbar-toggler-icon {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3e%3cpath stroke='rgba(26, 26, 46, 0.8)' stroke-linecap='round' stroke-miterlimit='10' stroke-width='2' d='M4 7h22M4 15h22M4 23h22'/%3e%3c/svg%3e");
+}
+
+[data-theme="light"] .navbar-toggler {
+    border-color: var(--mopo-border);
+}
+
+[data-theme="light"] .card-title.text-warning {
+    color: var(--mopo-primary) !important;
+}
+
+[data-theme="light"] .dropdown-menu {
+    background: var(--mopo-dropdown-bg);
+    border: 1px solid var(--mopo-border);
+}
+
+[data-theme="light"] .dropdown-item {
+    color: var(--mopo-text-primary);
+}
+
+[data-theme="light"] .dropdown-item:hover {
+    background: var(--mopo-input-bg);
+}
+
+[data-theme="light"] .modal-content.bg-dark {
+    background: var(--mopo-modal-bg) !important;
+}
+
+[data-theme="light"] .form-control.bg-secondary {
+    background: var(--mopo-input-bg) !important;
+    color: var(--mopo-text-primary) !important;
+    border: 1px solid var(--mopo-border) !important;
+}
+
+[data-theme="light"] .sidebar {
+    background: linear-gradient(180deg, rgba(0,0,0,0.03), rgba(0,0,0,0.01));
+}
+
+[data-theme="light"] .sidebar-link {
+    color: var(--mopo-text-secondary);
+}
+
+[data-theme="light"] .sidebar-link:hover,
+[data-theme="light"] .sidebar-link.active {
+    color: var(--mopo-primary);
+    background: rgba(0,0,0,0.03);
+}
