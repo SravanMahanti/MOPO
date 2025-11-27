@@ -1,0 +1,170 @@
+package com.mopo.controller;
+
+import com.mopo.entity.Promotion;
+import com.mopo.entity.Supercut;
+import com.mopo.entity.SupercutStatus;
+import com.mopo.entity.User;
+import com.mopo.repository.PromotionRepository;
+import com.mopo.repository.UserRepository;
+import com.mopo.service.InstagramService;
+import com.mopo.service.SupercutService;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Optional;
+
+@Controller
+@RequestMapping("/b2b/supercuts")
+public class SupercutController {
+
+    private final SupercutService supercutService;
+    private final InstagramService instagramService;
+    private final PromotionRepository promotionRepository;
+    private final UserRepository userRepository;
+
+    public SupercutController(SupercutService supercutService, InstagramService instagramService,
+                               PromotionRepository promotionRepository, UserRepository userRepository) {
+        this.supercutService = supercutService;
+        this.instagramService = instagramService;
+        this.promotionRepository = promotionRepository;
+        this.userRepository = userRepository;
+    }
+
+    @GetMapping
+    public String listSupercuts(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("supercuts", supercutService.findAll());
+        model.addAttribute("promotions", promotionRepository.findAll());
+        model.addAttribute("isInstagramConnected", user != null && instagramService.getTokenForUser(user).isPresent());
+        model.addAttribute("isInstagramConfigured", instagramService.isConfigured());
+        model.addAttribute("isFFmpegAvailable", supercutService.isFFmpegAvailable());
+        return "b2b/supercuts";
+    }
+
+    @GetMapping("/create")
+    public String createSupercutPage(@RequestParam(required = false) Long promotionId,
+                                      Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("promotions", promotionRepository.findAll());
+        model.addAttribute("selectedPromotionId", promotionId);
+        model.addAttribute("isFFmpegAvailable", supercutService.isFFmpegAvailable());
+        
+        if (promotionId != null) {
+            promotionRepository.findById(promotionId).ifPresent(p -> model.addAttribute("selectedPromotion", p));
+        }
+        
+        return "b2b/create-supercut";
+    }
+
+    @PostMapping
+    public String createSupercut(@RequestParam String title,
+                                  @RequestParam String videoUrl,
+                                  @RequestParam Integer startTime,
+                                  @RequestParam Integer endTime,
+                                  @RequestParam(required = false) Long promotionId,
+                                  RedirectAttributes redirectAttributes) {
+        try {
+            if (startTime >= endTime) {
+                redirectAttributes.addFlashAttribute("error", "Start time must be less than end time");
+                return "redirect:/b2b/supercuts/create";
+            }
+            
+            // Instagram Reels should be between 3-90 seconds
+            int duration = endTime - startTime;
+            if (duration < 3 || duration > 90) {
+                redirectAttributes.addFlashAttribute("error", "Supercut duration must be between 3-90 seconds for Instagram Reels");
+                return "redirect:/b2b/supercuts/create";
+            }
+
+            Promotion promotion = null;
+            if (promotionId != null) {
+                promotion = promotionRepository.findById(promotionId).orElse(null);
+            }
+
+            Supercut supercut = supercutService.createSupercut(title, videoUrl, startTime, endTime, promotion);
+            
+            // Process the video
+            supercutService.processSupercut(supercut.getId());
+            
+            redirectAttributes.addFlashAttribute("success", "Supercut created successfully!");
+            return "redirect:/b2b/supercuts";
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to create supercut: " + e.getMessage());
+            return "redirect:/b2b/supercuts/create";
+        }
+    }
+
+    @GetMapping("/{id}")
+    public String viewSupercut(@PathVariable Long id, Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        Optional<Supercut> supercutOpt = supercutService.findById(id);
+        
+        if (supercutOpt.isEmpty()) {
+            return "redirect:/b2b/supercuts";
+        }
+        
+        Supercut supercut = supercutOpt.get();
+        model.addAttribute("user", user);
+        model.addAttribute("supercut", supercut);
+        model.addAttribute("isInstagramConnected", user != null && instagramService.getTokenForUser(user).isPresent());
+        model.addAttribute("isInstagramConfigured", instagramService.isConfigured());
+        model.addAttribute("canPublish", supercut.getStatus() == SupercutStatus.READY);
+        
+        return "b2b/view-supercut";
+    }
+
+    @PostMapping("/{id}/publish")
+    public String publishToInstagram(@PathVariable Long id,
+                                      @RequestParam(required = false, defaultValue = "") String caption,
+                                      Authentication authentication,
+                                      RedirectAttributes redirectAttributes) {
+        try {
+            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+            if (user == null) {
+                redirectAttributes.addFlashAttribute("error", "User not found");
+                return "redirect:/b2b/supercuts/" + id;
+            }
+
+            supercutService.publishToInstagram(id, user, caption);
+            redirectAttributes.addFlashAttribute("success", "Successfully published to Instagram!");
+            return "redirect:/b2b/supercuts/" + id;
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute("error", e.getMessage());
+            return "redirect:/b2b/supercuts/" + id;
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to publish to Instagram: " + e.getMessage());
+            return "redirect:/b2b/supercuts/" + id;
+        }
+    }
+
+    @PostMapping("/{id}/delete")
+    public String deleteSupercut(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            supercutService.deleteSupercut(id);
+            redirectAttributes.addFlashAttribute("success", "Supercut deleted successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to delete supercut: " + e.getMessage());
+        }
+        return "redirect:/b2b/supercuts";
+    }
+
+    @PostMapping("/{id}/reprocess")
+    public String reprocessSupercut(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        try {
+            supercutService.processSupercut(id);
+            redirectAttributes.addFlashAttribute("success", "Supercut reprocessed successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to reprocess supercut: " + e.getMessage());
+        }
+        return "redirect:/b2b/supercuts/" + id;
+    }
+}

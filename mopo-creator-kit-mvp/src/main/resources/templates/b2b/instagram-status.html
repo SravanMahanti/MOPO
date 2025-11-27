@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Instagram Status</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .status-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 30px;
+        }
+        .instagram-btn {
+            background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+            border: none;
+            color: white;
+        }
+        .instagram-btn:hover {
+            opacity: 0.9;
+            color: white;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i {
+            margin-right: 12px;
+            width: 20px;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .user-dropdown {
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 15px;
+        }
+        .instagram-icon {
+            font-size: 4rem;
+            background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3">
+                <div data-theme-switcher></div>
+            </li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i>
+                    <span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
+                    <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
+                    <a class="dropdown-item" href="#"><i class="fas fa-cog mr-2"></i> Settings</a>
+                    <div class="dropdown-divider"></div>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger">
+                            <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                        </button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link">
+                <i class="fas fa-tachometer-alt"></i> Dashboard
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-film"></i> My Promotions
+            </a>
+            <a href="/b2b/supercuts" class="sidebar-link">
+                <i class="fas fa-cut"></i> Supercuts
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-chart-line"></i> Analytics
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-cog"></i> Settings
+            </a>
+        </div>
+        <div class="col-md-10 main-content">
+            <div class="mb-4">
+                <a href="/b2b/supercuts" class="btn btn-outline-light btn-sm mb-3">
+                    <i class="fas fa-arrow-left mr-2"></i> Back to Supercuts
+                </a>
+                <h2 class="text-white mb-1"><i class="fab fa-instagram mr-2"></i> Instagram Connection</h2>
+                <p class="text-muted mb-0">Manage your Instagram integration for publishing Reels</p>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="status-card text-center">
+                        <i class="fab fa-instagram instagram-icon mb-3"></i>
+                        
+                        <div th:if="${!isConfigured}">
+                            <h4 class="text-warning mb-3">Instagram Not Configured</h4>
+                            <p class="text-muted">
+                                Instagram integration is not set up. Please contact your administrator to configure 
+                                the INSTAGRAM_CLIENT_ID and INSTAGRAM_CLIENT_SECRET environment variables.
+                            </p>
+                        </div>
+                        
+                        <div th:if="${isConfigured && !isConnected}">
+                            <h4 class="text-muted mb-3">Not Connected</h4>
+                            <p class="text-muted mb-4">
+                                Connect your Instagram Business or Creator account to start publishing Reels 
+                                directly from the MOPO platform.
+                            </p>
+                            <a href="/b2b/instagram/connect" class="btn instagram-btn btn-lg">
+                                <i class="fab fa-instagram mr-2"></i> Connect Instagram
+                            </a>
+                        </div>
+                        
+                        <div th:if="${isConnected}">
+                            <h4 class="text-success mb-3">Connected</h4>
+                            <p class="text-white mb-2">
+                                <strong>@<span th:text="${instagramUsername}">username</span></strong>
+                            </p>
+                            <p class="text-muted small mb-4" th:if="${tokenExpiresAt != null}">
+                                Token expires: <span th:text="${#temporals.format(tokenExpiresAt, 'MMM dd, yyyy')}">Date</span>
+                            </p>
+                            <form th:action="@{/b2b/instagram/disconnect}" method="post">
+                                <button type="submit" class="btn btn-outline-danger">
+                                    <i class="fas fa-unlink mr-2"></i> Disconnect
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="status-card">
+                        <h5 class="text-white mb-3"><i class="fas fa-info-circle mr-2"></i> About Instagram Integration</h5>
+                        <ul class="text-muted">
+                            <li class="mb-2">Publish video supercuts directly as Instagram Reels</li>
+                            <li class="mb-2">Requires a Business or Creator Instagram account</li>
+                            <li class="mb-2">Videos must be 3-90 seconds long</li>
+                            <li class="mb-2">Supported formats: MP4, MOV</li>
+                            <li class="mb-2">Your access token is stored securely and expires after 60 days</li>
+                        </ul>
+                        
+                        <hr class="border-secondary">
+                        
+                        <h6 class="text-white mb-2">Need Help?</h6>
+                        <p class="text-muted small mb-0">
+                            For setup instructions, visit the 
+                            <a href="https://developers.facebook.com/docs/instagram-api/" target="_blank" class="text-info">
+                                Instagram API Documentation
+                            </a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>
