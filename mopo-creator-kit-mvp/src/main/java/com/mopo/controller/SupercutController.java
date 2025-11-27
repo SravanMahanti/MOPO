@@ -119,6 +119,13 @@ public class SupercutController {
         model.addAttribute("isInstagramConfigured", instagramService.isConfigured());
         model.addAttribute("canPublish", supercut.getStatus() == SupercutStatus.READY);
         
+        // Generate default caption
+        String defaultCaption = "";
+        if (supercut.getPromotion() != null) {
+            defaultCaption = supercut.getPromotion().getTitle() + " - Check out our latest trailer!";
+        }
+        model.addAttribute("defaultCaption", defaultCaption);
+        
         return "b2b/view-supercut";
     }
 

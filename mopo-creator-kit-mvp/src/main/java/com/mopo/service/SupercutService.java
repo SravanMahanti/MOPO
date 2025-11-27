@@ -143,9 +143,17 @@ public class SupercutService {
             .orElseThrow(() -> new IllegalStateException("User is not connected to Instagram"));
 
         try {
-            // The video URL must be publicly accessible for Instagram
-            // In production, you would upload to a CDN and use that URL
+            // The video URL must be publicly accessible for Instagram API
+            // Local file paths will not work - in production, upload to a CDN first
             String videoUrl = supercut.getProcessedVideoUrl();
+            
+            // Validate that the URL is publicly accessible (not a local file path)
+            if (videoUrl == null || videoUrl.startsWith("/") || videoUrl.startsWith("file:")) {
+                throw new IllegalStateException(
+                    "Video must be uploaded to a publicly accessible URL for Instagram publishing. " +
+                    "Local file paths are not supported. Consider uploading to a CDN or cloud storage."
+                );
+            }
             
             // Create media container
             String containerId = instagramService.createMediaContainer(token, videoUrl, caption);
@@ -216,7 +224,16 @@ public class SupercutService {
     public boolean isFFmpegAvailable() {
         try {
             ProcessBuilder pb = new ProcessBuilder("ffmpeg", "-version");
+            pb.redirectErrorStream(true);
             Process process = pb.start();
+            
+            // Consume output to prevent process from hanging
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                while (reader.readLine() != null) {
+                    // Discard output
+                }
+            }
+            
             int exitCode = process.waitFor();
             return exitCode == 0;
         } catch (Exception e) {

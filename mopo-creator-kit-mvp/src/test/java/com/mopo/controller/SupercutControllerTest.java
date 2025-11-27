@@ -169,7 +169,8 @@ class SupercutControllerTest {
                 .andExpect(view().name("b2b/view-supercut"))
                 .andExpect(model().attributeExists("supercut"))
                 .andExpect(model().attributeExists("isInstagramConnected"))
-                .andExpect(model().attributeExists("canPublish"));
+                .andExpect(model().attributeExists("canPublish"))
+                .andExpect(model().attributeExists("defaultCaption"));
     }
 
     @Test

@@ -232,7 +232,7 @@
                                 <textarea class="form-control bg-secondary border-0 text-white" 
                                           name="caption" rows="3" 
                                           placeholder="Write a caption for your Instagram Reel..."
-                                          th:text="${supercut.promotion != null ? supercut.promotion.title + ' - Check out our latest trailer!' : ''}"></textarea>
+                                          th:text="${defaultCaption}"></textarea>
                                 <small class="text-muted">Max 2,200 characters. Include hashtags for better reach.</small>
                             </div>
                             <button type="submit" class="btn instagram-btn">
