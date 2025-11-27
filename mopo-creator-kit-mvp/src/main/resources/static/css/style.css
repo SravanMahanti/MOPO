@@ -1,19 +1,17 @@
 /* MOPO custom styles */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap');
-:root{
-  --mopo-primary:#c62828; /* new red */
-  --mopo-dark:#000000; /* deep black */
-  --mopo-accent:#ffd166; /* warm yellow */
-  --mopo-muted:#9aa2b6;
-}
+
+/* Theme variables are loaded from themes.css */
 body{
   font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
-  background: linear-gradient(180deg,#0f1724 0%, #071029 60%);
-  color: #e6eef8;
+  background: linear-gradient(180deg, var(--mopo-bg-start, #0f1724) 0%, var(--mopo-bg-end, #071029) 60%);
+  color: var(--mopo-text-primary, #e6eef8);
   min-height:100vh;
+  transition: background 0.3s ease, color 0.3s ease;
 }
 .mopo-navbar{
-  background: linear-gradient(90deg,var(--mopo-dark), #0b1230);
+  background: linear-gradient(90deg, var(--mopo-navbar-start, var(--mopo-dark)), var(--mopo-navbar-end, #0b1230));
+  transition: background 0.3s ease;
 }
 .navbar-brand{
   display:flex; align-items:center; gap:4px; font-weight:900; letter-spacing:0px; color: var(--mopo-primary) !important; font-size:1.2rem;
@@ -25,10 +23,10 @@ body{
   border-radius:12px;
 }
 .promo-card{
-  background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+  background: linear-gradient(180deg, var(--mopo-card-bg-start, rgba(255,255,255,0.03)), var(--mopo-card-bg-end, rgba(255,255,255,0.01)));
   border: none;
   overflow: hidden;
-  transition: transform .18s ease, box-shadow .18s ease;
+  transition: transform .18s ease, box-shadow .18s ease, background 0.3s ease;
 }
 .promo-card:hover{
   transform: translateY(-6px);
@@ -40,8 +38,8 @@ body{
 .promo-image{ max-width:100%; height:100%; object-fit:cover; filter: saturate(1.05) contrast(1.02); }
 .card-title{ color:var(--mopo-accent); font-weight:700; }
 .card-text{ color:var(--mopo-muted); }
-.btn-primary{ background:var(--mopo-primary); border-color:var(--mopo-primary); }
-.btn-primary:hover{ background:#e46e61; border-color:#e46e61; }
+.btn-primary{ background:var(--mopo-primary); border-color:var(--mopo-primary); transition: background 0.3s ease, border-color 0.3s ease; }
+.btn-primary:hover{ background:var(--mopo-btn-hover, #e46e61); border-color:var(--mopo-btn-hover, #e46e61); }
 footer{ opacity:0.7; }
 
 /* campaign details poster thumbnail */

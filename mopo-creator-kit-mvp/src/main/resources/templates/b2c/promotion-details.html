@@ -6,7 +6,9 @@
     <title th:text="'MOPO - ' + ${promotion.title}">MOPO - Promotion</title>
     <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
     <style>
         .promo-hero {
             position: relative;
@@ -101,7 +103,10 @@
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO</span>
     </a>
-    <div class="ml-auto">
+    <div class="ml-auto d-flex align-items-center">
+        <div class="mr-3">
+            <div data-theme-switcher></div>
+        </div>
         <div class="dropdown">
             <div class="user-nav" data-toggle="dropdown" style="cursor: pointer; background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 15px;">
                 <span class="text-white" th:text="${user != null ? user.name : 'User'}">User</span>
