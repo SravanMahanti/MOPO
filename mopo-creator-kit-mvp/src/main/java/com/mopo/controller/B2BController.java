@@ -42,9 +42,10 @@ public class B2BController {
             @RequestParam String title,
             @RequestParam String description,
             @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String videoUrl,
             RedirectAttributes redirectAttributes) {
         
-        Promotion promotion = new Promotion(title, description, imageUrl);
+        Promotion promotion = new Promotion(title, description, imageUrl, videoUrl);
         promotionRepository.save(promotion);
         redirectAttributes.addFlashAttribute("success", "Promotion created successfully!");
         return "redirect:/b2b/dashboard";
@@ -73,6 +74,7 @@ public class B2BController {
             @RequestParam String title,
             @RequestParam String description,
             @RequestParam(required = false) String imageUrl,
+            @RequestParam(required = false) String videoUrl,
             RedirectAttributes redirectAttributes) {
         
         Optional<Promotion> optPromotion = promotionRepository.findById(id);
@@ -81,6 +83,7 @@ public class B2BController {
             promotion.setTitle(title);
             promotion.setDescription(description);
             promotion.setImageUrl(imageUrl);
+            promotion.setVideoUrl(videoUrl);
             promotionRepository.save(promotion);
             redirectAttributes.addFlashAttribute("success", "Promotion updated successfully!");
         }
