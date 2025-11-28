@@ -234,4 +234,74 @@ class SupercutControllerTest {
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("error"));
     }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testReprocessFailedSupercut() throws Exception {
+        Supercut supercut = new Supercut("Test Supercut", "https://example.com/video.mp4", 0, 30);
+        supercut.setStatus(SupercutStatus.FAILED);
+        supercut.setErrorMessage("Previous error message");
+        supercut = supercutRepository.save(supercut);
+
+        mockMvc.perform(post("/b2b/supercuts/" + supercut.getId() + "/reprocess")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/b2b/supercuts/" + supercut.getId()));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testReprocessPendingSupercut() throws Exception {
+        Supercut supercut = new Supercut("Test Supercut", "https://example.com/video.mp4", 0, 30);
+        supercut.setStatus(SupercutStatus.PENDING);
+        supercut = supercutRepository.save(supercut);
+
+        mockMvc.perform(post("/b2b/supercuts/" + supercut.getId() + "/reprocess")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/b2b/supercuts/" + supercut.getId()));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testViewSupercutWithErrorMessage() throws Exception {
+        Supercut supercut = new Supercut("Test Supercut", "https://example.com/video.mp4", 0, 30);
+        supercut.setStatus(SupercutStatus.FAILED);
+        supercut.setErrorMessage("Video processing failed. Please check that the video URL is accessible.");
+        supercut = supercutRepository.save(supercut);
+
+        mockMvc.perform(get("/b2b/supercuts/" + supercut.getId()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("b2b/view-supercut"))
+                .andExpect(model().attributeExists("supercut"));
+        
+        // Verify the supercut has error message
+        Supercut savedSupercut = supercutRepository.findById(supercut.getId()).orElseThrow();
+        assertNotNull(savedSupercut.getErrorMessage());
+        assertEquals("Video processing failed. Please check that the video URL is accessible.", savedSupercut.getErrorMessage());
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testSupercutStatusTransitions() throws Exception {
+        // Create a supercut and verify initial status
+        Supercut supercut = new Supercut("Test Supercut", "https://example.com/video.mp4", 0, 30);
+        supercut = supercutRepository.save(supercut);
+        assertEquals(SupercutStatus.PENDING, supercut.getStatus());
+
+        // View the supercut
+        mockMvc.perform(get("/b2b/supercuts/" + supercut.getId()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("b2b/view-supercut"));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testReprocessSupercutNotFound() throws Exception {
+        mockMvc.perform(post("/b2b/supercuts/99999/reprocess")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/b2b/supercuts/99999"))
+                .andExpect(flash().attributeExists("error"));
+    }
 }

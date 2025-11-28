@@ -164,7 +164,7 @@
                               th:text="${supercut.status}">READY</span>
                     </div>
                     <div>
-                        <form th:if="${supercut.status.name() == 'FAILED'}" 
+                        <form th:if="${supercut.status.name() == 'FAILED' || supercut.status.name() == 'PENDING' || supercut.status.name() == 'PROCESSING'}" 
                               th:action="@{/b2b/supercuts/{id}/reprocess(id=${supercut.id})}" 
                               method="post" class="d-inline">
                             <button type="submit" class="btn btn-warning mr-2">
@@ -184,6 +184,13 @@
 
             <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
                 <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="close" data-dismiss="alert">
+                    <span>&times;</span>
+                </button>
+            </div>
+
+            <div th:if="${warning}" class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle mr-2"></i> <span th:text="${warning}">Warning</span>
                 <button type="button" class="close" data-dismiss="alert">
                     <span>&times;</span>
                 </button>
@@ -219,7 +226,9 @@
                         <div class="py-5">
                             <i class="fas fa-exclamation-triangle fa-3x text-danger mb-3"></i>
                             <h5 class="text-danger">Processing Failed</h5>
-                            <p class="text-muted small">There was an error processing this video. Please try again.</p>
+                            <p class="text-muted small" th:if="${supercut.errorMessage == null}">There was an error processing this video. Please try again.</p>
+                            <p class="text-warning" th:if="${supercut.errorMessage != null}" th:text="${supercut.errorMessage}">Error details</p>
+                            <p class="text-muted small mt-2">Click the "Reprocess" button above to try again.</p>
                         </div>
                     </div>
 
