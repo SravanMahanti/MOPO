@@ -87,9 +87,15 @@ public class SupercutService {
             throw new IOException("yt-dlp is not installed. Please install yt-dlp to download YouTube videos.");
         }
 
+        // Validate and extract video ID to prevent command injection
         String videoId = extractYouTubeVideoId(youtubeUrl);
         if (videoId == null) {
             throw new IllegalArgumentException("Invalid YouTube URL: " + youtubeUrl);
+        }
+        
+        // Additional validation: video ID should only contain alphanumeric, underscore, and dash
+        if (!videoId.matches("^[a-zA-Z0-9_-]{11}$")) {
+            throw new IllegalArgumentException("Invalid YouTube video ID format");
         }
 
         String outputPath = DOWNLOAD_DIR + videoId + ".mp4";
@@ -101,7 +107,10 @@ public class SupercutService {
             return outputPath;
         }
 
-        logger.info("Downloading YouTube video: {}", youtubeUrl);
+        logger.info("Downloading YouTube video with ID: {}", videoId);
+
+        // Construct a sanitized URL from the validated video ID to prevent injection
+        String sanitizedUrl = "https://www.youtube.com/watch?v=" + videoId;
 
         // Use yt-dlp to download the video
         ProcessBuilder pb = new ProcessBuilder(
@@ -109,7 +118,7 @@ public class SupercutService {
             "-f", "best[ext=mp4]/best",  // Best quality MP4
             "--no-playlist",              // Single video only
             "-o", outputPath,             // Output path
-            youtubeUrl
+            sanitizedUrl                  // Use sanitized URL, not raw user input
         );
         
         pb.redirectErrorStream(true);
