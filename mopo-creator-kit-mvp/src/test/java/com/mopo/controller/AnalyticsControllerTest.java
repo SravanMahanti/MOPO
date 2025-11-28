@@ -107,6 +107,17 @@ class AnalyticsControllerTest {
     @Test
     @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
     void testMovieBoxOffice() throws Exception {
+        // Add some sales data so the template renders properly
+        TicketSales sales = new TicketSales();
+        sales.setMovie(testMovie);
+        sales.setTheatre(testTheatre);
+        sales.setSalesDate(LocalDate.now());
+        sales.setTotalTickets(100);
+        sales.setGrossRevenue(new BigDecimal("20000"));
+        sales.setNetRevenue(new BigDecimal("10000"));
+        sales.setOccupancyPercentage(75.0);
+        ticketSalesRepository.save(sales);
+
         mockMvc.perform(get("/b2b/analytics/box-office/" + testMovie.getId()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("b2b/analytics/box-office-detail"))
@@ -199,6 +210,11 @@ class AnalyticsControllerTest {
     @Test
     @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
     void testMovieTalkDetail() throws Exception {
+        // First fetch ratings to populate the data
+        mockMvc.perform(post("/b2b/analytics/movie-talk/" + testMovie.getId() + "/refresh")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection());
+
         mockMvc.perform(get("/b2b/analytics/movie-talk/" + testMovie.getId()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("b2b/analytics/movie-talk-detail"))
