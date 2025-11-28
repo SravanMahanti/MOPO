@@ -93,10 +93,20 @@ public class SupercutController {
             Supercut supercut = supercutService.createSupercut(title, videoUrl, startTime, endTime, promotion);
             
             // Process the video
-            supercutService.processSupercut(supercut.getId());
+            Supercut processedSupercut = supercutService.processSupercut(supercut.getId());
             
-            redirectAttributes.addFlashAttribute("success", "Supercut created successfully!");
-            return "redirect:/b2b/supercuts";
+            if (processedSupercut.getStatus() == SupercutStatus.READY) {
+                redirectAttributes.addFlashAttribute("success", "Supercut created and processed successfully!");
+            } else if (processedSupercut.getStatus() == SupercutStatus.FAILED) {
+                String errorMessage = processedSupercut.getErrorMessage();
+                if (errorMessage == null || errorMessage.isEmpty()) {
+                    errorMessage = "Video processing failed. Please check the video URL and try again.";
+                }
+                redirectAttributes.addFlashAttribute("warning", "Supercut created but video processing failed: " + errorMessage);
+            } else {
+                redirectAttributes.addFlashAttribute("success", "Supercut created! Video is being processed.");
+            }
+            return "redirect:/b2b/supercuts/" + processedSupercut.getId();
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", "Failed to create supercut: " + e.getMessage());
             return "redirect:/b2b/supercuts/create";
@@ -167,8 +177,16 @@ public class SupercutController {
     @PostMapping("/{id}/reprocess")
     public String reprocessSupercut(@PathVariable Long id, RedirectAttributes redirectAttributes) {
         try {
-            supercutService.processSupercut(id);
-            redirectAttributes.addFlashAttribute("success", "Supercut reprocessed successfully!");
+            Supercut supercut = supercutService.processSupercut(id);
+            if (supercut.getStatus() == SupercutStatus.READY) {
+                redirectAttributes.addFlashAttribute("success", "Supercut reprocessed successfully!");
+            } else if (supercut.getStatus() == SupercutStatus.FAILED) {
+                String errorMessage = supercut.getErrorMessage();
+                if (errorMessage == null || errorMessage.isEmpty()) {
+                    errorMessage = "Video processing failed. Please check the video URL and try again.";
+                }
+                redirectAttributes.addFlashAttribute("error", errorMessage);
+            }
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("error", "Failed to reprocess supercut: " + e.getMessage());
         }

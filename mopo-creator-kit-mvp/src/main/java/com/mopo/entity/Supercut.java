@@ -27,6 +27,7 @@ public class Supercut {
     @Enumerated(EnumType.STRING)
     private SupercutStatus status;
     
+    private String errorMessage;
     private String instagramPostId;
     private LocalDateTime createdAt;
     private LocalDateTime publishedAt;
@@ -112,6 +113,14 @@ public class Supercut {
 
     public void setStatus(SupercutStatus status) {
         this.status = status;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     public String getInstagramPostId() {

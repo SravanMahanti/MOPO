@@ -56,9 +56,15 @@ public class SupercutService {
             .orElseThrow(() -> new IllegalArgumentException("Supercut not found: " + supercutId));
         
         supercut.setStatus(SupercutStatus.PROCESSING);
+        supercut.setErrorMessage(null); // Clear previous error
         supercutRepository.save(supercut);
 
         try {
+            // Check if FFmpeg is available first
+            if (!isFFmpegAvailable()) {
+                throw new IOException("FFmpeg is not installed or not accessible. Please install FFmpeg to enable video processing.");
+            }
+            
             String outputPath = processVideoWithFFmpeg(
                 supercut.getSourceVideoUrl(),
                 supercut.getStartTimeSeconds(),
@@ -67,12 +73,33 @@ public class SupercutService {
             
             supercut.setProcessedVideoUrl(outputPath);
             supercut.setStatus(SupercutStatus.READY);
+            supercut.setErrorMessage(null);
         } catch (Exception e) {
             logger.error("Failed to process supercut: {}", supercutId, e);
             supercut.setStatus(SupercutStatus.FAILED);
+            supercut.setErrorMessage(getDetailedErrorMessage(e));
         }
         
         return supercutRepository.save(supercut);
+    }
+
+    private String getDetailedErrorMessage(Exception e) {
+        String message = e.getMessage();
+        if (message == null || message.isEmpty()) {
+            message = e.getClass().getSimpleName();
+        }
+        
+        // Provide user-friendly error messages
+        if (message.contains("FFmpeg process failed with exit code")) {
+            return "Video processing failed. Please check that the video URL is accessible and in a supported format (MP4, MOV, WebM).";
+        } else if (message.contains("FFmpeg is not installed")) {
+            return message;
+        } else if (message.contains("Connection refused") || message.contains("UnknownHostException")) {
+            return "Could not access the video URL. Please verify the URL is correct and publicly accessible.";
+        } else if (message.contains("No such file")) {
+            return "The source video file could not be found. Please verify the URL is correct.";
+        }
+        return "Video cut failed: " + message;
     }
 
     private String processVideoWithFFmpeg(String inputUrl, Integer startSeconds, Integer endSeconds) 
