@@ -104,11 +104,10 @@ footer{ opacity:0.7; }
   background: rgba(255,255,255,0.3);
 }
 
-/* Main content area with proper scrolling */
+/* Main content area - no overflow-y:auto to prevent nested scroll context */
 .main-content {
   padding: 30px;
   min-height: calc(100vh - 56px);
-  overflow-y: auto;
 }
 
 /* Fallback grid columns - always applied */
