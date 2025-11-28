@@ -77,6 +77,35 @@
             max-width: 100%;
             max-height: 500px;
             border-radius: 8px;
+            cursor: pointer;
+        }
+        /* Video player enhancements */
+        .video-wrapper {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+        .video-wrapper video {
+            width: 100%;
+            max-height: 500px;
+            border-radius: 8px;
+            background: #000;
+        }
+        .video-play-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 4rem;
+            color: rgba(255,255,255,0.8);
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .video-wrapper:hover .video-play-overlay {
+            color: #fff;
+        }
+        .video-wrapper.playing .video-play-overlay {
+            opacity: 0;
         }
         .info-row {
             display: flex;
