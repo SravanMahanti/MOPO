@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Movie Talk Details</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="/js/theme.js"></script>
+    <style>
+        .movie-header {
+            background: linear-gradient(135deg, rgba(0,123,255,0.2), rgba(111,66,193,0.1));
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .movie-poster-small { width: 100px; height: 150px; object-fit: cover; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+        .stats-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+        }
+        .stats-icon { font-size: 2rem; margin-bottom: 10px; }
+        .stats-number { font-size: 1.8rem; font-weight: 800; }
+        .stats-label { color: var(--mopo-muted); font-size: 0.85rem; }
+        .rating-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            transition: transform 0.2s;
+        }
+        .rating-card:hover { transform: translateY(-2px); }
+        .source-logo { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        .source-imdb { background: #f5c518; color: #000; }
+        .source-rt { background: #fa320a; color: #fff; }
+        .source-bms { background: #c4242b; color: #fff; }
+        .source-google { background: #4285f4; color: #fff; }
+        .source-twitter { background: #1da1f2; color: #fff; }
+        .source-letterboxd { background: #00d735; color: #fff; }
+        .rating-big { font-size: 2.5rem; font-weight: 800; color: var(--mopo-accent); }
+        .sentiment-positive { color: #28a745; }
+        .sentiment-mixed { color: #ffc107; }
+        .sentiment-negative { color: #dc3545; }
+        .trending-badge { background: linear-gradient(135deg, #e1306c, #f77737); color: white; padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; }
+        .social-stat { background: rgba(29, 161, 242, 0.1); border-radius: 8px; padding: 15px; }
+        .chart-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex; align-items: center; padding: 12px 20px;
+            color: var(--mopo-muted); text-decoration: none;
+            transition: all 0.2s; border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff; background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary); text-decoration: none;
+        }
+        .sidebar-link i { margin-right: 12px; width: 20px; }
+        .sidebar-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0; }
+        .sidebar-heading { padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted); }
+        .main-content { padding: 30px; }
+        .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3"><div data-theme-switcher></div></li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i><span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt mr-2"></i> Logout</button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-heading">Analytics Suite</div>
+            <a href="/b2b/analytics" class="sidebar-link"><i class="fas fa-chart-pie"></i> Overview</a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link"><i class="fas fa-ticket-alt"></i> Box Office</a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link"><i class="fas fa-shield-alt"></i> Piracy Detection</a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link active"><i class="fas fa-comments"></i> Movie Talk</a>
+        </div>
+        
+        <div class="col-md-10 main-content">
+            <!-- Alerts -->
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+            </div>
+
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb bg-transparent p-0 mb-0">
+                    <li class="breadcrumb-item"><a href="/b2b/analytics" class="text-muted">Analytics</a></li>
+                    <li class="breadcrumb-item"><a href="/b2b/analytics/movie-talk" class="text-muted">Movie Talk</a></li>
+                    <li class="breadcrumb-item active text-white" th:text="${movie.title}">Movie</li>
+                </ol>
+            </nav>
+
+            <!-- Movie Header -->
+            <div class="movie-header">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <img th:src="${movie.posterUrl != null ? movie.posterUrl : '/img/mopo-logo.svg'}" 
+                             class="movie-poster-small" th:alt="${movie.title}">
+                    </div>
+                    <div class="col">
+                        <div class="d-flex align-items-center flex-wrap mb-2">
+                            <h2 class="text-white mb-0 mr-3" th:text="${movie.title}">Movie Title</h2>
+                            <span th:if="${summary.isTrending}" class="trending-badge">
+                                <i class="fas fa-fire mr-1"></i> Trending
+                            </span>
+                        </div>
+                        <p class="text-muted mb-2">Ratings, reviews, and social sentiment from across the web</p>
+                        <form th:action="@{/b2b/analytics/movie-talk/{id}/refresh(id=${movie.id})}" method="post" class="d-inline">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-sync-alt mr-2"></i> Refresh Ratings
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Overall Summary Stats -->
+            <div class="row mb-4">
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-star stats-icon text-warning"></i>
+                        <div class="stats-number text-white" th:text="${summary.averageRating != null ? summary.averageRating + '/10' : 'N/A'}">N/A</div>
+                        <div class="stats-label">Average Rating</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-heart stats-icon" 
+                           th:classappend="${summary.overallSentiment == 'POSITIVE' ? 'text-success' : (summary.overallSentiment == 'MIXED' ? 'text-warning' : 'text-danger')}"></i>
+                        <div class="stats-number text-white" th:text="${summary.sentimentLabel != null ? summary.sentimentLabel : 'N/A'}">N/A</div>
+                        <div class="stats-label">Overall Reception</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fab fa-twitter stats-icon text-info"></i>
+                        <div class="stats-number text-white" th:text="${summary.totalSocialMentions != null && summary.totalSocialMentions > 0 ? #numbers.formatInteger(summary.totalSocialMentions, 1, 'COMMA') : '0'}">0</div>
+                        <div class="stats-label">Social Mentions</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-thumbs-up stats-icon text-success"></i>
+                        <div class="stats-number text-white" th:text="${summary.positivePercentage != null ? summary.positivePercentage + '%' : 'N/A'}">N/A</div>
+                        <div class="stats-label">Positive Sentiment</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Best Rating Highlight -->
+            <div class="chart-card mb-4" th:if="${summary.bestRatingSource != null}">
+                <div class="row align-items-center">
+                    <div class="col-md-8">
+                        <h5 class="text-white mb-2"><i class="fas fa-trophy text-warning mr-2"></i> Highest Rating</h5>
+                        <p class="text-muted mb-0">
+                            <span th:text="${movie.title}">Movie</span> received its highest rating on 
+                            <strong class="text-white" th:text="${summary.bestRatingSource}">Source</strong>
+                        </p>
+                    </div>
+                    <div class="col-md-4 text-right">
+                        <span class="rating-big" th:text="${summary.bestRating}">9.0/10</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ratings Grid -->
+            <h5 class="text-white mb-4"><i class="fas fa-star mr-2"></i> Ratings by Source</h5>
+            <div class="row">
+                <div class="col-lg-4 col-md-6 mb-4" th:each="rating : ${ratings}">
+                    <div class="rating-card h-100">
+                        <div class="d-flex align-items-center mb-3">
+                            <div th:class="${'source-logo mr-3 source-' + rating.source.toLowerCase().replace(' ', '').replace('/', '')}">
+                                <i th:class="${rating.source == 'IMDb' ? 'fab fa-imdb' : 
+                                              (rating.source == 'Twitter/X' ? 'fab fa-twitter' : 
+                                              (rating.source == 'Google Users' ? 'fab fa-google' : 
+                                              (rating.source == 'Rotten Tomatoes' ? 'fas fa-tomato' : 'fas fa-star')))}"></i>
+                            </div>
+                            <div>
+                                <h6 class="text-white mb-0" th:text="${rating.source}">Source</h6>
+                                <small class="text-muted" th:if="${rating.totalRatings != null}">
+                                    <span th:text="${#numbers.formatInteger(rating.totalRatings, 1, 'COMMA')}">0</span> ratings
+                                </small>
+                            </div>
+                        </div>
+                        
+                        <div th:if="${rating.rating != null}" class="mb-3">
+                            <span class="rating-big" th:text="${rating.originalRating}">8.5/10</span>
+                        </div>
+                        
+                        <!-- Social Stats for Twitter -->
+                        <div th:if="${rating.socialMentions != null}" class="social-stat mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted">Social Mentions</span>
+                                <span class="text-info font-weight-bold" th:text="${#numbers.formatInteger(rating.socialMentions, 1, 'COMMA')}">0</span>
+                            </div>
+                            <div th:if="${rating.socialSentiment != null}" class="mt-2">
+                                <small class="text-muted">Sentiment: </small>
+                                <span class="text-success" th:text="${rating.socialSentiment}">85% Positive</span>
+                            </div>
+                            <div th:if="${rating.isTrending}" class="mt-2">
+                                <span class="trending-badge">
+                                    <i class="fas fa-fire mr-1"></i> Trending #<span th:text="${rating.trendingRank}">1</span>
+                                </span>
+                            </div>
+                        </div>
+                        
+                        <p class="text-muted small mb-2" th:text="${rating.summary}">Summary</p>
+                        
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span th:class="${'badge ' + (rating.sentiment == 'POSITIVE' ? 'badge-success' : (rating.sentiment == 'MIXED' ? 'badge-warning' : 'badge-danger'))}"
+                                  th:text="${rating.sentiment}">POSITIVE</span>
+                            <a th:if="${rating.sourceUrl != null}" th:href="${rating.sourceUrl}" target="_blank" class="text-info small">
+                                View Source <i class="fas fa-external-link-alt ml-1"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${ratings == null || ratings.isEmpty()}" class="col-12 text-center py-4">
+                    <i class="fas fa-star fa-3x text-muted mb-3"></i>
+                    <h5 class="text-muted">No ratings found</h5>
+                    <p class="text-muted">Click "Refresh Ratings" to fetch latest data.</p>
+                </div>
+            </div>
+
+            <!-- Ratings Chart -->
+            <div class="chart-card mt-4" th:if="${ratings != null && !ratings.isEmpty()}">
+                <h5 class="text-white mb-4"><i class="fas fa-chart-bar mr-2"></i> Rating Comparison</h5>
+                <canvas id="ratingsChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+<script th:inline="javascript">
+    const ratings = /*[[${ratings}]]*/ [];
+    
+    const ratingData = ratings
+        .filter(r => r.rating != null)
+        .map(r => ({ source: r.source, rating: r.rating }));
+
+    if (ratingData.length > 0) {
+        const ctx = document.getElementById('ratingsChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ratingData.map(r => r.source),
+                datasets: [{
+                    label: 'Rating (out of 10)',
+                    data: ratingData.map(r => r.rating),
+                    backgroundColor: [
+                        'rgba(245, 197, 24, 0.8)',
+                        'rgba(250, 50, 10, 0.8)',
+                        'rgba(196, 36, 43, 0.8)',
+                        'rgba(66, 133, 244, 0.8)',
+                        'rgba(29, 161, 242, 0.8)',
+                        'rgba(0, 215, 53, 0.8)'
+                    ],
+                    borderColor: [
+                        '#f5c518',
+                        '#fa320a',
+                        '#c4242b',
+                        '#4285f4',
+                        '#1da1f2',
+                        '#00d735'
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { 
+                        min: 0, 
+                        max: 10, 
+                        ticks: { color: '#999', stepSize: 2 }, 
+                        grid: { color: 'rgba(255,255,255,0.05)' } 
+                    }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

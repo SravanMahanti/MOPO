@@ -1,0 +1,217 @@
+package com.mopo.controller;
+
+import com.mopo.entity.*;
+import com.mopo.repository.MovieRepository;
+import com.mopo.repository.TheatreRepository;
+import com.mopo.repository.UserRepository;
+import com.mopo.service.BoxOfficeService;
+import com.mopo.service.MovieTalkService;
+import com.mopo.service.PiracyDetectionService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Controller
+@RequestMapping("/b2b/analytics")
+public class AnalyticsController {
+
+    private final BoxOfficeService boxOfficeService;
+    private final PiracyDetectionService piracyDetectionService;
+    private final MovieTalkService movieTalkService;
+    private final MovieRepository movieRepository;
+    private final TheatreRepository theatreRepository;
+    private final UserRepository userRepository;
+
+    public AnalyticsController(BoxOfficeService boxOfficeService, 
+                               PiracyDetectionService piracyDetectionService,
+                               MovieTalkService movieTalkService,
+                               MovieRepository movieRepository,
+                               TheatreRepository theatreRepository,
+                               UserRepository userRepository) {
+        this.boxOfficeService = boxOfficeService;
+        this.piracyDetectionService = piracyDetectionService;
+        this.movieTalkService = movieTalkService;
+        this.movieRepository = movieRepository;
+        this.theatreRepository = theatreRepository;
+        this.userRepository = userRepository;
+    }
+
+    // ============ Box Office Analytics ============
+
+    @GetMapping("/box-office")
+    public String boxOfficeDashboard(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+        return "b2b/analytics/box-office";
+    }
+
+    @GetMapping("/box-office/{movieId}")
+    public String movieBoxOffice(@PathVariable Long movieId, Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        
+        Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+        if (movieOpt.isEmpty()) {
+            return "redirect:/b2b/analytics/box-office";
+        }
+        
+        model.addAttribute("movie", movieOpt.get());
+        model.addAttribute("analytics", boxOfficeService.getBoxOfficeAnalytics(movieId));
+        model.addAttribute("salesHistory", boxOfficeService.getSalesHistory(movieId));
+        
+        return "b2b/analytics/box-office-detail";
+    }
+
+    // ============ Piracy Detection ============
+
+    @GetMapping("/piracy")
+    public String piracyDashboard(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+        return "b2b/analytics/piracy";
+    }
+
+    @GetMapping("/piracy/{movieId}")
+    public String moviePiracy(@PathVariable Long movieId, Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        
+        Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+        if (movieOpt.isEmpty()) {
+            return "redirect:/b2b/analytics/piracy";
+        }
+        
+        model.addAttribute("movie", movieOpt.get());
+        model.addAttribute("reports", piracyDetectionService.getReportsForMovie(movieId));
+        model.addAttribute("statistics", piracyDetectionService.getPiracyStatistics(movieId));
+        
+        return "b2b/analytics/piracy-detail";
+    }
+
+    @PostMapping("/piracy/{movieId}/scan")
+    public String scanForPiracy(@PathVariable Long movieId, 
+                                @RequestParam(required = false) String additionalQuery,
+                                RedirectAttributes redirectAttributes) {
+        try {
+            List<PiracyReport> reports = piracyDetectionService.scanForPiracy(movieId, additionalQuery);
+            redirectAttributes.addFlashAttribute("success", 
+                "Piracy scan completed! Found " + reports.size() + " new potential piracy sources.");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Scan failed: " + e.getMessage());
+        }
+        return "redirect:/b2b/analytics/piracy/" + movieId;
+    }
+
+    @GetMapping("/piracy/{movieId}/export")
+    public ResponseEntity<byte[]> exportPiracyReport(@PathVariable Long movieId) {
+        try {
+            byte[] excelData = piracyDetectionService.generateExcelReport(movieId);
+            
+            Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+            String filename = "piracy-report-" + 
+                (movieOpt.map(m -> m.getTitle().replace(" ", "-")).orElse("unknown")) + 
+                "-" + LocalDate.now() + ".xlsx";
+            
+            return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(excelData);
+        } catch (IOException e) {
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    // ============ Movie Talk / Ratings ============
+
+    @GetMapping("/movie-talk")
+    public String movieTalkDashboard(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+        return "b2b/analytics/movie-talk";
+    }
+
+    @GetMapping("/movie-talk/{movieId}")
+    public String movieTalkDetail(@PathVariable Long movieId, Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        
+        Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+        if (movieOpt.isEmpty()) {
+            return "redirect:/b2b/analytics/movie-talk";
+        }
+        
+        model.addAttribute("movie", movieOpt.get());
+        model.addAttribute("ratings", movieTalkService.getRatingsForMovie(movieId));
+        model.addAttribute("summary", movieTalkService.getMovieTalkSummary(movieId));
+        
+        return "b2b/analytics/movie-talk-detail";
+    }
+
+    @PostMapping("/movie-talk/{movieId}/refresh")
+    public String refreshRatings(@PathVariable Long movieId, RedirectAttributes redirectAttributes) {
+        try {
+            movieTalkService.refreshRatings(movieId);
+            redirectAttributes.addFlashAttribute("success", "Ratings refreshed successfully!");
+        } catch (Exception e) {
+            redirectAttributes.addFlashAttribute("error", "Failed to refresh ratings: " + e.getMessage());
+        }
+        return "redirect:/b2b/analytics/movie-talk/" + movieId;
+    }
+
+    // ============ Unified Analytics Dashboard ============
+
+    @GetMapping
+    public String unifiedDashboard(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        
+        List<Movie> movies = boxOfficeService.getAllMovies();
+        model.addAttribute("movies", movies);
+        
+        // Get quick stats for first movie if available
+        if (!movies.isEmpty()) {
+            Movie firstMovie = movies.get(0);
+            model.addAttribute("selectedMovie", firstMovie);
+            model.addAttribute("boxOfficeAnalytics", boxOfficeService.getBoxOfficeAnalytics(firstMovie.getId()));
+            model.addAttribute("piracyStats", piracyDetectionService.getPiracyStatistics(firstMovie.getId()));
+            model.addAttribute("movieTalkSummary", movieTalkService.getMovieTalkSummary(firstMovie.getId()));
+        }
+        
+        return "b2b/analytics/dashboard";
+    }
+
+    // ============ API endpoints for AJAX ============
+
+    @GetMapping("/api/box-office/{movieId}")
+    @ResponseBody
+    public Map<String, Object> getBoxOfficeData(@PathVariable Long movieId) {
+        return boxOfficeService.getBoxOfficeAnalytics(movieId);
+    }
+
+    @GetMapping("/api/piracy/{movieId}")
+    @ResponseBody
+    public Map<String, Object> getPiracyData(@PathVariable Long movieId) {
+        return piracyDetectionService.getPiracyStatistics(movieId);
+    }
+
+    @GetMapping("/api/movie-talk/{movieId}")
+    @ResponseBody
+    public Map<String, Object> getMovieTalkData(@PathVariable Long movieId) {
+        return movieTalkService.getMovieTalkSummary(movieId);
+    }
+}

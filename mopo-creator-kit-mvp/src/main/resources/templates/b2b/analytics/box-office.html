@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Box Office Analytics</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .page-header {
+            background: linear-gradient(135deg, rgba(40,167,69,0.2), rgba(32,201,151,0.1));
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .movie-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .movie-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+        }
+        .movie-poster {
+            height: 300px;
+            object-fit: cover;
+            width: 100%;
+        }
+        .movie-info {
+            padding: 20px;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i { margin-right: 12px; width: 20px; }
+        .sidebar-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0; }
+        .sidebar-heading { padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted); }
+        .main-content { padding: 30px; }
+        .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
+        .release-badge { background: #28a745; color: white; padding: 5px 10px; border-radius: 20px; font-size: 0.75rem; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3"><div data-theme-switcher></div></li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i>
+                    <span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt mr-2"></i> Logout</button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-heading">Analytics Suite</div>
+            <a href="/b2b/analytics" class="sidebar-link"><i class="fas fa-chart-pie"></i> Overview</a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link active"><i class="fas fa-ticket-alt"></i> Box Office</a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link"><i class="fas fa-shield-alt"></i> Piracy Detection</a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link"><i class="fas fa-comments"></i> Movie Talk</a>
+        </div>
+        
+        <div class="col-md-10 main-content">
+            <div class="page-header">
+                <h2 class="text-white mb-1"><i class="fas fa-ticket-alt mr-2"></i> Box Office Analytics</h2>
+                <p class="text-muted mb-0">Track ticket sales, revenue, and theatre performance for your movies</p>
+            </div>
+
+            <h5 class="text-white mb-4">Select a Movie to View Analytics</h5>
+
+            <div class="row">
+                <div class="col-lg-4 col-md-6 mb-4" th:each="movie : ${movies}">
+                    <a th:href="@{/b2b/analytics/box-office/{id}(id=${movie.id})}" class="text-decoration-none">
+                        <div class="movie-card">
+                            <img th:src="${movie.posterUrl != null && !movie.posterUrl.isEmpty()} ? ${movie.posterUrl} : '/img/mopo-logo.svg'" 
+                                 class="movie-poster" th:alt="${movie.title}">
+                            <div class="movie-info">
+                                <h5 class="text-warning mb-2" th:text="${movie.title}">Movie Title</h5>
+                                <p class="text-muted small mb-2">
+                                    <i class="fas fa-calendar mr-1"></i>
+                                    <span th:text="${movie.releaseDate != null ? #temporals.format(movie.releaseDate, 'MMM dd, yyyy') : 'TBA'}">Release Date</span>
+                                </p>
+                                <p class="text-muted small mb-2" th:if="${movie.language != null}">
+                                    <i class="fas fa-language mr-1"></i>
+                                    <span th:text="${movie.language}">Language</span>
+                                </p>
+                                <span class="release-badge" th:if="${movie.releaseDate != null && movie.releaseDate.isBefore(T(java.time.LocalDate).now())}">
+                                    <i class="fas fa-check-circle mr-1"></i> Released
+                                </span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+
+                <div th:if="${movies == null || movies.isEmpty()}" class="col-12 text-center py-5">
+                    <i class="fas fa-film fa-4x text-muted mb-3"></i>
+                    <h5 class="text-muted">No movies found</h5>
+                    <p class="text-muted">Movies will appear here once added to the system.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+</body>
+</html>
