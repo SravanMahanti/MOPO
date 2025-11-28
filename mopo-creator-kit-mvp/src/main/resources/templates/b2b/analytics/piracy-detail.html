@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Piracy Details</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="/js/theme.js"></script>
+    <style>
+        .movie-header {
+            background: linear-gradient(135deg, rgba(220,53,69,0.2), rgba(253,126,20,0.1));
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .movie-poster-small { width: 100px; height: 150px; object-fit: cover; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+        .stats-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+        }
+        .stats-icon { font-size: 2rem; margin-bottom: 10px; }
+        .stats-number { font-size: 1.8rem; font-weight: 800; }
+        .stats-label { color: var(--mopo-muted); font-size: 0.85rem; }
+        .chart-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+        }
+        .piracy-card {
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-left: 4px solid #dc3545;
+        }
+        .piracy-card.medium { border-left-color: #ffc107; }
+        .piracy-card.low { border-left-color: #17a2b8; }
+        .risk-badge { padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+        .risk-high { background: #dc3545; color: white; }
+        .risk-medium { background: #ffc107; color: black; }
+        .risk-low { background: #17a2b8; color: white; }
+        .content-badge { padding: 3px 10px; border-radius: 15px; font-size: 0.7rem; background: rgba(255,255,255,0.1); color: var(--mopo-muted); margin-right: 5px; }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex; align-items: center; padding: 12px 20px;
+            color: var(--mopo-muted); text-decoration: none;
+            transition: all 0.2s; border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff; background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary); text-decoration: none;
+        }
+        .sidebar-link i { margin-right: 12px; width: 20px; }
+        .sidebar-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0; }
+        .sidebar-heading { padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted); }
+        .main-content { padding: 30px; }
+        .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3"><div data-theme-switcher></div></li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i><span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt mr-2"></i> Logout</button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-heading">Analytics Suite</div>
+            <a href="/b2b/analytics" class="sidebar-link"><i class="fas fa-chart-pie"></i> Overview</a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link"><i class="fas fa-ticket-alt"></i> Box Office</a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link active"><i class="fas fa-shield-alt"></i> Piracy Detection</a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link"><i class="fas fa-comments"></i> Movie Talk</a>
+        </div>
+        
+        <div class="col-md-10 main-content">
+            <!-- Alerts -->
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+            </div>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-circle mr-2"></i> <span th:text="${error}">Error</span>
+                <button type="button" class="close" data-dismiss="alert"><span>&times;</span></button>
+            </div>
+
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb bg-transparent p-0 mb-0">
+                    <li class="breadcrumb-item"><a href="/b2b/analytics" class="text-muted">Analytics</a></li>
+                    <li class="breadcrumb-item"><a href="/b2b/analytics/piracy" class="text-muted">Piracy Detection</a></li>
+                    <li class="breadcrumb-item active text-white" th:text="${movie.title}">Movie</li>
+                </ol>
+            </nav>
+
+            <!-- Movie Header -->
+            <div class="movie-header">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <img th:src="${movie.posterUrl != null ? movie.posterUrl : '/img/mopo-logo.svg'}" 
+                             class="movie-poster-small" th:alt="${movie.title}">
+                    </div>
+                    <div class="col">
+                        <h2 class="text-white mb-2" th:text="${movie.title}">Movie Title</h2>
+                        <p class="text-muted mb-2">Piracy threats detected across the web</p>
+                        <div class="d-flex flex-wrap">
+                            <form th:action="@{/b2b/analytics/piracy/{id}/scan(id=${movie.id})}" method="post" class="mr-2 mb-2">
+                                <input type="hidden" name="additionalQuery" value="">
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="fas fa-search mr-2"></i> Scan for New Threats
+                                </button>
+                            </form>
+                            <a th:href="@{/b2b/analytics/piracy/{id}/export(id=${movie.id})}" class="btn btn-outline-light mb-2">
+                                <i class="fas fa-file-excel mr-2"></i> Export to Excel
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="row mb-4">
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-exclamation-triangle stats-icon text-danger"></i>
+                        <div class="stats-number text-white" th:text="${statistics.totalReports != null ? statistics.totalReports : '0'}">0</div>
+                        <div class="stats-label">Total Threats Found</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-fire stats-icon text-warning"></i>
+                        <div class="stats-number text-white" th:text="${statistics.activeReports != null ? statistics.activeReports : '0'}">0</div>
+                        <div class="stats-label">Active Threats</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-link stats-icon text-info"></i>
+                        <div class="stats-number text-white" th:text="${statistics.byContentType != null ? statistics.byContentType.size() : '0'}">0</div>
+                        <div class="stats-label">Content Types</div>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-shield-alt stats-icon text-success"></i>
+                        <div class="stats-number text-white" th:text="${statistics.byRiskLevel != null && statistics.byRiskLevel['HIGH'] != null ? statistics.byRiskLevel['HIGH'] : '0'}">0</div>
+                        <div class="stats-label">High Risk</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="row mb-4">
+                <div class="col-md-6 mb-4">
+                    <div class="chart-card h-100">
+                        <h5 class="text-white mb-4"><i class="fas fa-chart-pie mr-2"></i> By Content Type</h5>
+                        <canvas id="contentTypeChart" height="250"></canvas>
+                    </div>
+                </div>
+                <div class="col-md-6 mb-4">
+                    <div class="chart-card h-100">
+                        <h5 class="text-white mb-4"><i class="fas fa-signal mr-2"></i> By Risk Level</h5>
+                        <canvas id="riskLevelChart" height="250"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Piracy Reports List -->
+            <div class="chart-card">
+                <h5 class="text-white mb-4"><i class="fas fa-list mr-2"></i> Detected Piracy Sources</h5>
+                
+                <div th:if="${reports == null || reports.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+                    <h5 class="text-muted">No piracy detected!</h5>
+                    <p class="text-muted">Click "Scan for New Threats" to search the web.</p>
+                </div>
+
+                <div th:each="report : ${reports}" 
+                     th:class="${'piracy-card ' + (report.riskLevel == 'MEDIUM' ? 'medium' : (report.riskLevel == 'LOW' ? 'low' : ''))}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h6 class="text-white mb-1">
+                                <i class="fas fa-globe mr-2"></i>
+                                <span th:text="${report.websiteName}">Website</span>
+                            </h6>
+                            <p class="text-muted small mb-2" th:text="${report.pageTitle}">Page Title</p>
+                            <a th:href="${report.websiteUrl}" target="_blank" class="text-info small">
+                                <span th:text="${#strings.abbreviate(report.websiteUrl, 60)}">URL</span>
+                                <i class="fas fa-external-link-alt ml-1"></i>
+                            </a>
+                        </div>
+                        <div class="text-right">
+                            <span th:class="${'risk-badge risk-' + report.riskLevel.toLowerCase()}" th:text="${report.riskLevel}">HIGH</span>
+                            <div class="mt-2">
+                                <span class="content-badge" th:text="${report.contentType}">TORRENT</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-muted small mb-2 mt-2" th:text="${report.description}">Description</p>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">
+                            <i class="fas fa-clock mr-1"></i>
+                            Detected: <span th:text="${#temporals.format(report.detectedAt, 'MMM dd, yyyy HH:mm')}">Date</span>
+                        </small>
+                        <span th:if="${report.isActive}" class="badge badge-danger">Active</span>
+                        <span th:unless="${report.isActive}" class="badge badge-secondary">Inactive</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+<script th:inline="javascript">
+    const byContentType = /*[[${statistics.byContentType}]]*/ {};
+    const byRiskLevel = /*[[${statistics.byRiskLevel}]]*/ {};
+
+    // Content Type Chart
+    if (Object.keys(byContentType).length > 0) {
+        const contentCtx = document.getElementById('contentTypeChart').getContext('2d');
+        new Chart(contentCtx, {
+            type: 'doughnut',
+            data: {
+                labels: Object.keys(byContentType),
+                datasets: [{
+                    data: Object.values(byContentType),
+                    backgroundColor: ['#dc3545', '#fd7e14', '#ffc107', '#17a2b8', '#6f42c1', '#28a745']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { color: '#fff', padding: 15 } } }
+            }
+        });
+    }
+
+    // Risk Level Chart
+    if (Object.keys(byRiskLevel).length > 0) {
+        const riskCtx = document.getElementById('riskLevelChart').getContext('2d');
+        new Chart(riskCtx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(byRiskLevel),
+                datasets: [{
+                    label: 'Number of Threats',
+                    data: Object.values(byRiskLevel),
+                    backgroundColor: ['#dc3545', '#ffc107', '#17a2b8']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

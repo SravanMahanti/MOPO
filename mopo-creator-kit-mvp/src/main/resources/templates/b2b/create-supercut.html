@@ -123,9 +123,24 @@
             <a href="/b2b/supercuts" class="sidebar-link active">
                 <i class="fas fa-cut"></i> Supercuts
             </a>
-            <a href="#" class="sidebar-link">
-                <i class="fas fa-chart-line"></i> Analytics
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">Analytics Suite</div>
+            
+            <a href="/b2b/analytics" class="sidebar-link">
+                <i class="fas fa-chart-pie"></i> Overview
             </a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link">
+                <i class="fas fa-ticket-alt"></i> Box Office
+            </a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link">
+                <i class="fas fa-shield-alt"></i> Piracy Detection
+            </a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link">
+                <i class="fas fa-comments"></i> Movie Talk
+            </a>
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
             <a href="#" class="sidebar-link">
                 <i class="fas fa-cog"></i> Settings
             </a>
@@ -179,9 +194,12 @@
                                 <label class="text-white">Video URL <span class="text-danger">*</span></label>
                                 <input type="url" class="form-control bg-secondary border-0 text-white" 
                                        name="videoUrl" id="videoUrl"
-                                       placeholder="https://example.com/trailer.mp4" required
+                                       placeholder="https://www.youtube.com/watch?v=... or direct video URL" required
                                        th:value="${selectedPromotion != null ? selectedPromotion.videoUrl : ''}">
-                                <small class="text-muted">Enter a direct link to the video file (MP4, MOV, WebM)</small>
+                                <small class="text-muted">
+                                    <i class="fab fa-youtube text-danger mr-1"></i> YouTube links supported! 
+                                    Or enter a direct link to a video file (MP4, MOV, WebM)
+                                </small>
                             </div>
 
                             <div class="form-group">

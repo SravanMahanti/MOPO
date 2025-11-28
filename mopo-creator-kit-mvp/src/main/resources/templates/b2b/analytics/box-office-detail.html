@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Box Office Details</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="/js/theme.js"></script>
+    <style>
+        .movie-header {
+            background: linear-gradient(135deg, rgba(40,167,69,0.2), rgba(32,201,151,0.1));
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .movie-poster-small {
+            width: 120px;
+            height: 180px;
+            object-fit: cover;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+        }
+        .stats-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            text-align: center;
+            height: 100%;
+        }
+        .stats-icon { font-size: 2rem; margin-bottom: 10px; }
+        .stats-number { font-size: 1.8rem; font-weight: 800; }
+        .stats-label { color: var(--mopo-muted); font-size: 0.85rem; }
+        .chart-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+        }
+        .table-dark-custom {
+            background: rgba(255,255,255,0.03);
+        }
+        .table-dark-custom th {
+            background: rgba(255,255,255,0.08);
+            border-color: rgba(255,255,255,0.1);
+        }
+        .table-dark-custom td {
+            border-color: rgba(255,255,255,0.05);
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex; align-items: center; padding: 12px 20px;
+            color: var(--mopo-muted); text-decoration: none;
+            transition: all 0.2s; border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff; background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary); text-decoration: none;
+        }
+        .sidebar-link i { margin-right: 12px; width: 20px; }
+        .sidebar-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0; }
+        .sidebar-heading { padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted); }
+        .main-content { padding: 30px; }
+        .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
+        .city-badge { display: inline-block; padding: 5px 15px; margin: 3px; border-radius: 20px; background: rgba(40,167,69,0.2); color: #28a745; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3"><div data-theme-switcher></div></li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i><span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt mr-2"></i> Logout</button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-heading">Analytics Suite</div>
+            <a href="/b2b/analytics" class="sidebar-link"><i class="fas fa-chart-pie"></i> Overview</a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link active"><i class="fas fa-ticket-alt"></i> Box Office</a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link"><i class="fas fa-shield-alt"></i> Piracy Detection</a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link"><i class="fas fa-comments"></i> Movie Talk</a>
+        </div>
+        
+        <div class="col-md-10 main-content">
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb bg-transparent p-0 mb-0">
+                    <li class="breadcrumb-item"><a href="/b2b/analytics" class="text-muted">Analytics</a></li>
+                    <li class="breadcrumb-item"><a href="/b2b/analytics/box-office" class="text-muted">Box Office</a></li>
+                    <li class="breadcrumb-item active text-white" th:text="${movie.title}">Movie</li>
+                </ol>
+            </nav>
+
+            <!-- Movie Header -->
+            <div class="movie-header">
+                <div class="row align-items-center">
+                    <div class="col-auto">
+                        <img th:src="${movie.posterUrl != null ? movie.posterUrl : '/img/mopo-logo.svg'}" 
+                             class="movie-poster-small" th:alt="${movie.title}">
+                    </div>
+                    <div class="col">
+                        <h2 class="text-white mb-2" th:text="${movie.title}">Movie Title</h2>
+                        <p class="text-muted mb-1">
+                            <i class="fas fa-user mr-1"></i> Director: <span th:text="${movie.director}">Director</span> |
+                            <i class="fas fa-calendar ml-2 mr-1"></i> <span th:text="${movie.releaseDate != null ? #temporals.format(movie.releaseDate, 'MMM dd, yyyy') : 'TBA'}">Date</span> |
+                            <i class="fas fa-language ml-2 mr-1"></i> <span th:text="${movie.language}">Language</span>
+                        </p>
+                        <p class="text-muted small mb-0" th:if="${analytics.daysSinceRelease != null}">
+                            <i class="fas fa-clock mr-1"></i> <span th:text="${analytics.daysSinceRelease}">0</span> days since release
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Key Metrics -->
+            <div class="row mb-4">
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-ticket-alt stats-icon text-success"></i>
+                        <div class="stats-number text-white" th:text="${analytics.totalTickets != null ? #numbers.formatInteger(analytics.totalTickets, 1, 'COMMA') : '0'}">0</div>
+                        <div class="stats-label">Total Tickets Sold</div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-rupee-sign stats-icon text-warning"></i>
+                        <div class="stats-number text-white" th:text="${analytics.totalGrossRevenue != null ? '₹' + #numbers.formatDecimal(analytics.totalGrossRevenue / 10000000, 1, 2) + ' Cr' : '₹0'}">₹0</div>
+                        <div class="stats-label">Gross Revenue</div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-hand-holding-usd stats-icon text-info"></i>
+                        <div class="stats-number text-white" th:text="${analytics.totalNetRevenue != null ? '₹' + #numbers.formatDecimal(analytics.totalNetRevenue / 10000000, 1, 2) + ' Cr' : '₹0'}">₹0</div>
+                        <div class="stats-label">Producer Share (Net)</div>
+                    </div>
+                </div>
+                <div class="col-lg-3 col-md-6 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-percentage stats-icon text-primary"></i>
+                        <div class="stats-number text-white" th:text="${analytics.averageOccupancy != null ? #numbers.formatDecimal(analytics.averageOccupancy, 1, 1) + '%' : '0%'}">0%</div>
+                        <div class="stats-label">Avg. Occupancy</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Additional Stats -->
+            <div class="row mb-4">
+                <div class="col-md-4 mb-3">
+                    <div class="stats-card">
+                        <i class="fas fa-building stats-icon text-secondary"></i>
+                        <div class="stats-number text-white" th:text="${analytics.theatreCount != null ? analytics.theatreCount : '0'}">0</div>
+                        <div class="stats-label">Theatres Screening</div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3" th:if="${analytics.averagePerDay != null}">
+                    <div class="stats-card">
+                        <i class="fas fa-chart-line stats-icon text-success"></i>
+                        <div class="stats-number text-white" th:text="${'₹' + #numbers.formatDecimal(analytics.averagePerDay / 10000000, 1, 2) + ' Cr'}">₹0</div>
+                        <div class="stats-label">Average Per Day</div>
+                    </div>
+                </div>
+                <div class="col-md-4 mb-3" th:if="${analytics.daysSinceRelease != null}">
+                    <div class="stats-card">
+                        <i class="fas fa-calendar-check stats-icon text-info"></i>
+                        <div class="stats-number text-white" th:text="${analytics.daysSinceRelease}">0</div>
+                        <div class="stats-label">Days in Theatres</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Row -->
+            <div class="row mb-4">
+                <div class="col-lg-8 mb-4">
+                    <div class="chart-card h-100">
+                        <h5 class="text-white mb-4"><i class="fas fa-chart-line mr-2"></i> Daily Revenue Trend</h5>
+                        <canvas id="revenueChart" height="300"></canvas>
+                    </div>
+                </div>
+                <div class="col-lg-4 mb-4">
+                    <div class="chart-card h-100">
+                        <h5 class="text-white mb-4"><i class="fas fa-map-marker-alt mr-2"></i> Revenue by City</h5>
+                        <canvas id="cityChart" height="300"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Theatres Table -->
+            <div class="chart-card mb-4" th:if="${analytics.topTheatres != null && !analytics.topTheatres.isEmpty()}">
+                <h5 class="text-white mb-4"><i class="fas fa-trophy mr-2"></i> Top Performing Theatres</h5>
+                <div class="table-responsive">
+                    <table class="table table-dark-custom text-white">
+                        <thead>
+                            <tr>
+                                <th>Rank</th>
+                                <th>Theatre Name</th>
+                                <th>Tickets Sold</th>
+                                <th>Revenue</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="theatre : ${analytics.topTheatres}">
+                                <td>
+                                    <span th:if="${theatre.rank == 1}" class="text-warning"><i class="fas fa-trophy"></i></span>
+                                    <span th:if="${theatre.rank == 2}" class="text-secondary"><i class="fas fa-medal"></i></span>
+                                    <span th:if="${theatre.rank == 3}" class="text-danger"><i class="fas fa-award"></i></span>
+                                    <span th:text="${theatre.rank}">1</span>
+                                </td>
+                                <td th:text="${theatre.name}">Theatre Name</td>
+                                <td th:text="${#numbers.formatInteger(theatre.tickets, 1, 'COMMA')}">0</td>
+                                <td th:text="${'₹' + #numbers.formatDecimal(theatre.revenue / 100000, 1, 2) + ' L'}">₹0</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- City Distribution -->
+            <div class="chart-card" th:if="${analytics.cityBreakdown != null && !analytics.cityBreakdown.isEmpty()}">
+                <h5 class="text-white mb-4"><i class="fas fa-city mr-2"></i> City-wise Distribution</h5>
+                <div>
+                    <span class="city-badge" th:each="city : ${analytics.cityBreakdown}">
+                        <span th:text="${city.city}">City</span>: 
+                        <span th:text="${'₹' + #numbers.formatDecimal(city.revenue / 100000, 1, 1) + 'L'}">₹0</span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+
+<script th:inline="javascript">
+    const chartDates = /*[[${analytics.chartDates}]]*/ [];
+    const chartRevenue = /*[[${analytics.chartRevenue}]]*/ [];
+    const chartTickets = /*[[${analytics.chartTickets}]]*/ [];
+    const cityBreakdown = /*[[${analytics.cityBreakdown}]]*/ [];
+
+    // Revenue Line Chart
+    if (chartDates.length > 0) {
+        const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+        new Chart(revenueCtx, {
+            type: 'line',
+            data: {
+                labels: chartDates.map(d => new Date(d).toLocaleDateString('en-IN', {month: 'short', day: 'numeric'})),
+                datasets: [{
+                    label: 'Revenue (₹ Lakhs)',
+                    data: chartRevenue.map(r => r / 100000),
+                    borderColor: '#28a745',
+                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                    fill: true,
+                    tension: 0.4
+                }, {
+                    label: 'Tickets (×100)',
+                    data: chartTickets.map(t => t / 100),
+                    borderColor: '#ffc107',
+                    backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                    fill: false,
+                    tension: 0.4,
+                    yAxisID: 'y1'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#fff' } } },
+                scales: {
+                    x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    y: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Revenue (₹ Lakhs)', color: '#28a745' } },
+                    y1: { position: 'right', ticks: { color: '#999' }, grid: { display: false }, title: { display: true, text: 'Tickets (×100)', color: '#ffc107' } }
+                }
+            }
+        });
+    }
+
+    // City Doughnut Chart
+    if (cityBreakdown.length > 0) {
+        const cityCtx = document.getElementById('cityChart').getContext('2d');
+        new Chart(cityCtx, {
+            type: 'doughnut',
+            data: {
+                labels: cityBreakdown.map(c => c.city),
+                datasets: [{
+                    data: cityBreakdown.map(c => c.revenue / 100000),
+                    backgroundColor: ['#28a745', '#20c997', '#17a2b8', '#007bff', '#6f42c1', '#e83e8c', '#fd7e14', '#ffc107', '#dc3545', '#6c757d']
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { color: '#fff', padding: 15 } }
+                }
+            }
+        });
+    }
+</script>
+</body>
+</html>

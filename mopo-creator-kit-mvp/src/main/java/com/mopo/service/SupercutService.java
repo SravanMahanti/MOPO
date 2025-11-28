@@ -21,12 +21,20 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class SupercutService {
 
     private static final Logger logger = LoggerFactory.getLogger(SupercutService.class);
     private static final String OUTPUT_DIR = System.getProperty("java.io.tmpdir") + "/mopo-supercuts/";
+    private static final String DOWNLOAD_DIR = System.getProperty("java.io.tmpdir") + "/mopo-downloads/";
+    
+    // YouTube URL patterns
+    private static final Pattern YOUTUBE_PATTERN = Pattern.compile(
+        "(?:https?://)?(?:www\\.)?(?:youtube\\.com/watch\\?v=|youtu\\.be/)([a-zA-Z0-9_-]{11})"
+    );
 
     private final SupercutRepository supercutRepository;
     private final InstagramService instagramService;
@@ -39,6 +47,118 @@ public class SupercutService {
         File dir = new File(OUTPUT_DIR);
         if (!dir.exists()) {
             dir.mkdirs();
+        }
+        
+        // Create download directory for YouTube videos
+        File downloadDir = new File(DOWNLOAD_DIR);
+        if (!downloadDir.exists()) {
+            downloadDir.mkdirs();
+        }
+    }
+
+    /**
+     * Check if a URL is a YouTube URL
+     */
+    public boolean isYouTubeUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+        return YOUTUBE_PATTERN.matcher(url).find();
+    }
+
+    /**
+     * Extract YouTube video ID from URL
+     */
+    public String extractYouTubeVideoId(String url) {
+        if (url == null) return null;
+        Matcher matcher = YOUTUBE_PATTERN.matcher(url);
+        if (matcher.find()) {
+            return matcher.group(1);
+        }
+        return null;
+    }
+
+    /**
+     * Download YouTube video using yt-dlp
+     * Returns the path to the downloaded video
+     */
+    public String downloadYouTubeVideo(String youtubeUrl) throws IOException, InterruptedException {
+        if (!isYtDlpAvailable()) {
+            throw new IOException("yt-dlp is not installed. Please install yt-dlp to download YouTube videos.");
+        }
+
+        String videoId = extractYouTubeVideoId(youtubeUrl);
+        if (videoId == null) {
+            throw new IllegalArgumentException("Invalid YouTube URL: " + youtubeUrl);
+        }
+
+        String outputPath = DOWNLOAD_DIR + videoId + ".mp4";
+        
+        // Check if already downloaded
+        File existingFile = new File(outputPath);
+        if (existingFile.exists() && existingFile.length() > 0) {
+            logger.info("YouTube video already downloaded: {}", outputPath);
+            return outputPath;
+        }
+
+        logger.info("Downloading YouTube video: {}", youtubeUrl);
+
+        // Use yt-dlp to download the video
+        ProcessBuilder pb = new ProcessBuilder(
+            "yt-dlp",
+            "-f", "best[ext=mp4]/best",  // Best quality MP4
+            "--no-playlist",              // Single video only
+            "-o", outputPath,             // Output path
+            youtubeUrl
+        );
+        
+        pb.redirectErrorStream(true);
+        Process process = pb.start();
+        
+        StringBuilder output = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                logger.debug("yt-dlp: {}", line);
+                output.append(line).append("\n");
+            }
+        }
+        
+        int exitCode = process.waitFor();
+        if (exitCode != 0) {
+            logger.error("yt-dlp failed: {}", output);
+            throw new IOException("Failed to download YouTube video. yt-dlp exit code: " + exitCode);
+        }
+        
+        // Verify download
+        File downloadedFile = new File(outputPath);
+        if (!downloadedFile.exists() || downloadedFile.length() == 0) {
+            throw new IOException("YouTube video download failed - file not created");
+        }
+        
+        logger.info("YouTube video downloaded successfully: {}", outputPath);
+        return outputPath;
+    }
+
+    /**
+     * Check if yt-dlp is available
+     */
+    public boolean isYtDlpAvailable() {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("yt-dlp", "--version");
+            pb.redirectErrorStream(true);
+            Process process = pb.start();
+            
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                while (reader.readLine() != null) {
+                    // Discard output
+                }
+            }
+            
+            int exitCode = process.waitFor();
+            return exitCode == 0;
+        } catch (Exception e) {
+            return false;
         }
     }
 
@@ -65,8 +185,18 @@ public class SupercutService {
                 throw new IOException("FFmpeg is not installed or not accessible. Please install FFmpeg to enable video processing.");
             }
             
+            String inputUrl = supercut.getSourceVideoUrl();
+            
+            // If it's a YouTube URL, download the video first
+            if (isYouTubeUrl(inputUrl)) {
+                if (!isYtDlpAvailable()) {
+                    throw new IOException("yt-dlp is not installed. Please install yt-dlp to process YouTube videos.");
+                }
+                inputUrl = downloadYouTubeVideo(inputUrl);
+            }
+            
             String outputPath = processVideoWithFFmpeg(
-                supercut.getSourceVideoUrl(),
+                inputUrl,
                 supercut.getStartTimeSeconds(),
                 supercut.getEndTimeSeconds()
             );
@@ -93,6 +223,12 @@ public class SupercutService {
         if (message.contains("FFmpeg process failed with exit code")) {
             return "Video processing failed. Please check that the video URL is accessible and in a supported format (MP4, MOV, WebM).";
         } else if (message.contains("FFmpeg is not installed")) {
+            return message;
+        } else if (message.contains("yt-dlp is not installed")) {
+            return "yt-dlp is required to download YouTube videos. Please install yt-dlp on the server.";
+        } else if (message.contains("Failed to download YouTube video")) {
+            return "Could not download the YouTube video. Please check if the video is available and not restricted.";
+        } else if (message.contains("Invalid YouTube URL")) {
             return message;
         } else if (message.contains("Connection refused") || message.contains("UnknownHostException")) {
             return "Could not access the video URL. Please verify the URL is correct and publicly accessible.";
