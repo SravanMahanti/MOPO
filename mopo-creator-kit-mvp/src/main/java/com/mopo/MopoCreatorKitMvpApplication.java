@@ -46,7 +46,7 @@ public class MopoCreatorKitMvpApplication {
                 userRepository.save(new User(
                     "Demo Fan",
                     "fan@mopo.com",
-                    passwordEncoder.encode("fan123"),
+                    passwordEncoder.encode("pass123"),
                     UserRole.B2C_USER,
                     null
                 ));
