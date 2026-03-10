@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <title>MOPO - Film Rights Valuation</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .valuation-hero {
+            background: linear-gradient(135deg, rgba(198,40,40,0.2), rgba(255,209,102,0.15));
+            border-radius: 20px;
+            padding: 40px;
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+        .valuation-hero::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 60%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(198,40,40,0.15) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .input-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 30px;
+            transition: all 0.3s ease;
+        }
+        .input-card:hover {
+            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+        }
+        .form-group label {
+            color: #fff;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+            display: block;
+        }
+        .form-control, .form-control:focus {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #fff;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+        .form-control:focus {
+            background: rgba(255,255,255,0.15);
+            border-color: var(--mopo-primary);
+            box-shadow: 0 0 0 3px rgba(198,40,40,0.2);
+        }
+        .form-control::placeholder {
+            color: rgba(255,255,255,0.5);
+        }
+        select.form-control {
+            cursor: pointer;
+            background-color: rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        select.form-control option {
+            color: #000;
+        }
+        .btn-calculate {
+            background: linear-gradient(135deg, var(--mopo-primary), #e63946);
+            border: none;
+            padding: 14px 32px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(198,40,40,0.3);
+        }
+        .btn-calculate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(198,40,40,0.4);
+        }
+        .btn-calculate:active {
+            transform: translateY(0);
+        }
+        .valuation-results {
+            display: none;
+            margin-top: 30px;
+        }
+        .valuation-results.show {
+            display: block;
+            animation: fadeInUp 0.5s ease;
+        }
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .valuation-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .valuation-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--mopo-primary);
+        }
+        .valuation-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 40px rgba(0,0,0,0.3);
+            border-color: rgba(198,40,40,0.3);
+        }
+        .platform-name {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .platform-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            background: linear-gradient(135deg, var(--mopo-primary), #e63946);
+        }
+        .valuation-type-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 15px;
+        }
+        .badge-avod {
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+            border: 1px solid rgba(40, 167, 69, 0.3);
+        }
+        .badge-svod {
+            background: rgba(0, 123, 255, 0.2);
+            color: #007bff;
+            border: 1px solid rgba(0, 123, 255, 0.3);
+        }
+        .badge-fast {
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+            border: 1px solid rgba(255, 193, 7, 0.3);
+        }
+        .value-range {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #fff;
+            margin: 15px 0;
+            line-height: 1.2;
+        }
+        .value-details {
+            color: var(--mopo-muted);
+            font-size: 0.9rem;
+            margin-top: 10px;
+        }
+        .territory-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 6px;
+            font-size: 0.8rem;
+            margin-left: 10px;
+        }
+        .fast-suitability {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+        .suitability-stars {
+            color: #ffc107;
+            font-size: 1.2rem;
+            margin-left: 8px;
+        }
+        .deal-grader-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+            border-radius: 16px;
+            padding: 30px;
+            margin-top: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .deal-grade-display {
+            text-align: center;
+            padding: 30px;
+            border-radius: 12px;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+        }
+        .deal-grade-title {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 10px;
+        }
+        .deal-grade-description {
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+        .deal-comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .comparison-item {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 10px;
+        }
+        .comparison-label {
+            font-size: 0.85rem;
+            color: var(--mopo-muted);
+            margin-bottom: 5px;
+        }
+        .comparison-value {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        .loading-spinner.show {
+            display: block;
+        }
+        .spinner {
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top: 4px solid var(--mopo-primary);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .sidebar-link.valuation-active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i {
+            margin-right: 12px;
+            width: 20px;
+        }
+        .user-dropdown {
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 15px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ml-auto align-items-center">
+            <li class="nav-item mr-3">
+                <div data-theme-switcher></div>
+            </li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
+                    <i class="fas fa-user-circle mr-2"></i>
+                    <span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-right">
+                    <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
+                    <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
+                    <a class="dropdown-item" href="#"><i class="fas fa-cog mr-2"></i> Settings</a>
+                    <div class="dropdown-divider"></div>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger">
+                            <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                        </button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link">
+                <i class="fas fa-tachometer-alt"></i> Dashboard
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-film"></i> My Promotions
+            </a>
+            <a href="/b2b/supercuts" class="sidebar-link">
+                <i class="fas fa-cut"></i> Supercuts
+            </a>
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">Analytics Suite</div>
+            
+            <a href="/b2b/analytics" class="sidebar-link">
+                <i class="fas fa-chart-pie"></i> Overview
+            </a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link">
+                <i class="fas fa-ticket-alt"></i> Box Office
+            </a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link">
+                <i class="fas fa-shield-alt"></i> Piracy Detection
+            </a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link">
+                <i class="fas fa-comments"></i> Movie Talk
+            </a>
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">Rights Valuation</div>
+            
+            <a href="/b2b/valuation" class="sidebar-link valuation-active">
+                <i class="fas fa-calculator"></i> Valuation Engine
+            </a>
+            
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-cog"></i> Settings
+            </a>
+        </div>
+        <div class="col-md-10 main-content">
+            <div class="valuation-hero">
+                <div class="d-flex justify-content-between align-items-center flex-wrap">
+                    <div style="position: relative; z-index: 1;">
+                        <span class="welcome-badge mb-2">Film Rights Valuation</span>
+                        <h2 class="text-white mt-2 mb-1">Know Your Film's Worth</h2>
+                        <p class="text-muted mb-0">Get instant valuations for your film across major streaming platforms</p>
+                    </div>
+                    <div style="position: relative; z-index: 1;">
+                        <i class="fas fa-chart-line" style="font-size: 4rem; opacity: 0.3;"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-card">
+                <h4 class="text-white mb-4"><i class="fas fa-film mr-2"></i>Film Information</h4>
+                <form id="valuationForm">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="genre"><i class="fas fa-tags mr-1"></i>Genre *</label>
+                                <select class="form-control" id="genre" name="genre" required>
+                                    <option value="">Select Genre</option>
+                                    <option value="Horror">Horror</option>
+                                    <option value="Thriller">Thriller</option>
+                                    <option value="Action">Action</option>
+                                    <option value="Comedy">Comedy</option>
+                                    <option value="Drama">Drama</option>
+                                    <option value="Sci-Fi">Sci-Fi</option>
+                                    <option value="Romance">Romance</option>
+                                    <option value="Crime">Crime</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="runtime"><i class="fas fa-clock mr-1"></i>Runtime (minutes) *</label>
+                                <input type="number" class="form-control" id="runtime" name="runtimeMinutes" 
+                                       placeholder="e.g., 90" min="1" max="300" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="releaseYear"><i class="fas fa-calendar mr-1"></i>Release Year</label>
+                                <input type="number" class="form-control" id="releaseYear" name="releaseYear" 
+                                       placeholder="e.g., 2023" min="1900" max="2030">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="imdbId"><i class="fab fa-imdb mr-1"></i>IMDb Link (Optional)</label>
+                                <input type="text" class="form-control" id="imdbId" name="imdbId" 
+                                       placeholder="e.g., tt1234567">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-center mt-4">
+                        <button type="submit" class="btn btn-calculate text-white">
+                            <i class="fas fa-calculator mr-2"></i>Calculate Valuation
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="loading-spinner" id="loadingSpinner">
+                <div class="spinner"></div>
+                <p class="text-white">Calculating valuations...</p>
+            </div>
+
+            <div class="valuation-results" id="valuationResults">
+                <h4 class="text-white mb-4"><i class="fas fa-chart-bar mr-2"></i>Valuation Results</h4>
+                <div id="valuationCards"></div>
+            </div>
+
+            <div class="deal-grader-card">
+                <h4 class="text-white mb-4"><i class="fas fa-gavel mr-2"></i>Deal Grader</h4>
+                <p class="text-muted mb-4">Enter an offer you received to see how it compares to market rates</p>
+                <form id="dealGraderForm">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="dealPlatform">Platform</label>
+                                <select class="form-control" id="dealPlatform" name="platform" required>
+                                    <option value="">Select Platform</option>
+                                    <option value="Tubi">Tubi</option>
+                                    <option value="Pluto TV">Pluto TV</option>
+                                    <option value="The Roku Channel">The Roku Channel</option>
+                                    <option value="Amazon Prime">Amazon Prime</option>
+                                    <option value="Netflix">Netflix</option>
+                                    <option value="Hulu">Hulu</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="dealAmount">Offer Amount ($)</label>
+                                <input type="number" class="form-control" id="dealAmount" name="offerAmount" 
+                                       placeholder="e.g., 2000" min="0" step="0.01" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label for="dealTerm">Term (Years)</label>
+                                <input type="number" class="form-control" id="dealTerm" name="termYears" 
+                                       placeholder="e.g., 3" min="1" max="10" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="dealTerritory">Territory</label>
+                                <select class="form-control" id="dealTerritory" name="territory" required>
+                                    <option value="US">United States</option>
+                                    <option value="UK">United Kingdom</option>
+                                    <option value="DE">Germany</option>
+                                    <option value="CA">Canada</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <button type="submit" class="btn btn-calculate text-white w-100">
+                                <i class="fas fa-check-circle mr-2"></i>Grade Deal
+                            </button>
+                        </div>
+                    </div>
+                </form>
+                <div id="dealGradeResult"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script>
+let currentFilmMetadataId = null;
+
+// Format currency
+function formatCurrency(amount) {
+    return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+    }).format(amount);
+}
+
+// Valuation form submission
+$('#valuationForm').on('submit', function(e) {
+    e.preventDefault();
+    
+    const genre = $('#genre').val();
+    const runtime = $('#runtime').val();
+    
+    if (!genre || !runtime) {
+        alert('Please fill in all required fields (Genre and Runtime).');
+        return;
+    }
+    
+    const formData = {
+        genre: genre,
+        runtimeMinutes: parseInt(runtime),
+        releaseYear: $('#releaseYear').val() && $('#releaseYear').val().trim() !== '' ? parseInt($('#releaseYear').val()) : null,
+        imdbId: $('#imdbId').val() && $('#imdbId').val().trim() !== '' ? $('#imdbId').val().trim() : null
+    };
+
+    $('#loadingSpinner').addClass('show');
+    $('#valuationResults').removeClass('show');
+    $('#valuationCards').empty();
+
+    $.ajax({
+        url: '/b2b/valuation/calculate',
+        method: 'POST',
+        data: formData,
+        xhrFields: {
+            withCredentials: true
+        },
+        success: function(response) {
+            $('#loadingSpinner').removeClass('show');
+            
+            if (response.success && response.results) {
+                displayValuations(response.results);
+                if (response.results.length > 0 && response.results[0].filmMetadataId) {
+                    currentFilmMetadataId = response.results[0].filmMetadataId;
+                }
+            } else {
+                alert('Error: ' + (response.message || 'Unknown error'));
+            }
+        },
+        error: function(xhr, status, error) {
+            $('#loadingSpinner').removeClass('show');
+            console.error('AJAX Error:', status, error);
+            console.error('Response:', xhr.responseText);
+            alert('Error calculating valuation: ' + (xhr.responseJSON?.message || error || 'Please try again.'));
+        }
+    });
+});
+
+// Display valuation results
+function displayValuations(results) {
+    const cardsContainer = $('#valuationCards');
+    cardsContainer.empty();
+
+    // Group by valuation type
+    const avodResults = results.filter(r => r.valuationType === 'AVOD');
+    const svodResults = results.filter(r => r.valuationType === 'SVOD');
+
+    if (avodResults.length > 0) {
+        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-tv mr-2"></i>AVOD Platforms (Advertising-Based)</h5>');
+        avodResults.forEach(result => {
+            cardsContainer.append(createValuationCard(result));
+        });
+    }
+
+    if (svodResults.length > 0) {
+        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-crown mr-2"></i>SVOD Platforms (Subscription-Based)</h5>');
+        svodResults.forEach(result => {
+            cardsContainer.append(createValuationCard(result));
+        });
+    }
+
+    // FAST Channel info
+    if (results.length > 0 && results[0].fastChannelSuitability) {
+        const suitability = results[0].fastChannelSuitability;
+        const stars = suitability === 'High' ? '⭐⭐⭐⭐⭐' : suitability === 'Medium' ? '⭐⭐⭐' : '⭐⭐';
+        cardsContainer.append(`
+            <div class="valuation-card">
+                <div class="platform-name">
+                    <div class="platform-icon"><i class="fas fa-satellite-dish"></i></div>
+                    FAST Channel Suitability
+                </div>
+                <span class="valuation-type-badge badge-fast">FAST</span>
+                <div class="fast-suitability">
+                    <strong class="text-white">${suitability}</strong>
+                    <span class="suitability-stars">${stars}</span>
+                    <p class="text-muted mt-2 mb-0">Your film is ${suitability.toLowerCase()} suitable for FAST (Free Ad-Supported TV) channels</p>
+                </div>
+            </div>
+        `);
+    }
+
+    $('#valuationResults').addClass('show');
+}
+
+// Create valuation card HTML
+function createValuationCard(result) {
+    const badgeClass = result.valuationType === 'AVOD' ? 'badge-avod' : 'badge-svod';
+    const periodText = result.period === 'per_year' ? '/ year' : ' (flat fee)';
+    const viewsText = result.estimatedViews ? `<div class="value-details">Est. ${result.estimatedViews.toLocaleString()} views</div>` : '';
+    const confidenceText = result.confidenceScore ? `${(result.confidenceScore * 100).toFixed(0)}%` : 'N/A';
+    
+    return `
+        <div class="valuation-card">
+            <div class="platform-name">
+                <div class="platform-icon"><i class="fas fa-play-circle"></i></div>
+                ${result.platform || 'Unknown Platform'}
+                <span class="territory-badge">${result.territory || 'N/A'}</span>
+            </div>
+            <span class="valuation-type-badge ${badgeClass}">${result.valuationType || 'N/A'}</span>
+            <div class="value-range">
+                ${formatCurrency(result.minValue || 0)} - ${formatCurrency(result.maxValue || 0)}${periodText}
+            </div>
+            ${viewsText}
+            <div class="value-details">
+                <i class="fas fa-info-circle mr-1"></i>
+                Confidence: ${confidenceText} | 
+                Currency: ${result.currency || 'USD'}
+            </div>
+        </div>
+    `;
+}
+
+// Deal grader form submission
+$('#dealGraderForm').on('submit', function(e) {
+    e.preventDefault();
+    
+    if (!currentFilmMetadataId) {
+        alert('Please calculate a valuation first before grading a deal.');
+        return;
+    }
+
+    const formData = {
+        filmMetadataId: currentFilmMetadataId,
+        platform: $('#dealPlatform').val(),
+        offerAmount: parseFloat($('#dealAmount').val()),
+        termYears: parseInt($('#dealTerm').val()),
+        territory: $('#dealTerritory').val()
+    };
+
+    $.ajax({
+        url: '/b2b/valuation/grade-deal',
+        method: 'POST',
+        data: formData,
+        xhrFields: {
+            withCredentials: true
+        },
+        success: function(response) {
+            if (response.success && response.deal) {
+                displayDealGrade(response);
+            } else {
+                alert('Error grading deal: ' + response.message);
+            }
+        },
+        error: function() {
+            alert('Error grading deal. Please try again.');
+        }
+    });
+});
+
+// Display deal grade result
+function displayDealGrade(response) {
+    const deal = response.deal;
+    const variance = deal.marketVariancePercent;
+    const varianceAbs = Math.abs(variance);
+    const isPositive = variance >= 0;
+    
+    const gradeColors = {
+        'EXCELLENT': '#28a745',
+        'GOOD': '#20c997',
+        'FAIR': '#ffc107',
+        'BAD': '#fd7e14',
+        'VERY_BAD': '#dc3545'
+    };
+    
+    const color = response.gradeColor || gradeColors[deal.dealGrade] || '#6c757d';
+    
+    const resultHtml = `
+        <div class="deal-grade-display" style="background: ${color}20; border: 2px solid ${color};">
+            <div class="deal-grade-title" style="color: ${color};">
+                ${deal.dealGrade.replace('_', ' ')}
+            </div>
+            <div class="deal-grade-description" style="color: #fff;">
+                ${response.gradeDescription || 'Deal graded'}
+            </div>
+            <div class="deal-comparison">
+                <div class="comparison-item">
+                    <div class="comparison-label">Your Offer</div>
+                    <div class="comparison-value" style="color: ${color};">
+                        ${formatCurrency(deal.offerAmount)}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.85rem; margin-top: 5px;">
+                        For ${deal.termYears} year${deal.termYears > 1 ? 's' : ''}
+                    </div>
+                </div>
+                <div class="comparison-item">
+                    <div class="comparison-label">Market Rate</div>
+                    <div class="comparison-value" style="color: #fff;">
+                        ${formatCurrency(deal.marketValueMin)} - ${formatCurrency(deal.marketValueMax)}
+                    </div>
+                    <div class="text-muted" style="font-size: 0.85rem; margin-top: 5px;">
+                        Total for ${deal.termYears} year${deal.termYears > 1 ? 's' : ''}
+                    </div>
+                </div>
+            </div>
+            <div class="text-center mt-4">
+                <div style="font-size: 1.2rem; color: ${color}; font-weight: 700;">
+                    ${isPositive ? '+' : ''}${varianceAbs.toFixed(1)}% ${isPositive ? 'above' : 'below'} market rate
+                </div>
+            </div>
+        </div>
+    `;
+    
+    $('#dealGradeResult').html(resultHtml);
+}
+</script>
+
+</body>
+</html>
+

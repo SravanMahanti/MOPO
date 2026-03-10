@@ -1,0 +1,1118 @@
+{
+  "info": {
+    "name": "MOPO Creator Kit MVP — Full API Collection",
+    "_postman_id": "mopo-creator-kit-mvp-2026",
+    "description": "Complete Postman collection for the MOPO Creator Kit MVP application.\n\nBase URL: http://localhost:8081\n\nDemo Credentials:\n- B2B Studio: studio@mopo.com / studio123\n- B2C Fan: fan@mopo.com / pass123\n\nNote: This is a Spring Security form-login app. Most endpoints require session-based authentication. Use the Login requests first, then subsequent requests will use the session cookie.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "b2bEmail",
+      "value": "studio@mopo.com"
+    },
+    {
+      "key": "b2bPassword",
+      "value": "studio123"
+    },
+    {
+      "key": "b2cEmail",
+      "value": "fan@mopo.com"
+    },
+    {
+      "key": "b2cPassword",
+      "value": "pass123"
+    },
+    {
+      "key": "movieId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "🔓 Authentication",
+      "description": "Login, Register, and Logout endpoints. Run login first to establish a session cookie for subsequent requests.",
+      "item": [
+        {
+          "name": "Login - B2B Studio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{b2bEmail}}",
+                  "description": "Spring Security uses 'username' field (mapped to email)"
+                },
+                {
+                  "key": "password",
+                  "value": "{{b2bPassword}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            },
+            "description": "Login as B2B Studio user. Redirects to /b2b/dashboard on success. The session cookie will be saved automatically."
+          }
+        },
+        {
+          "name": "Login - B2C Fan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{b2cEmail}}"
+                },
+                {
+                  "key": "password",
+                  "value": "{{b2cPassword}}"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            },
+            "description": "Login as B2C Fan user. Redirects to /b2c/dashboard on success."
+          }
+        },
+        {
+          "name": "Register - New B2B User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "name",
+                  "value": "New Studio User"
+                },
+                {
+                  "key": "email",
+                  "value": "newstudio@mopo.com"
+                },
+                {
+                  "key": "password",
+                  "value": "password123"
+                },
+                {
+                  "key": "type",
+                  "value": "b2b"
+                },
+                {
+                  "key": "companyName",
+                  "value": "My Production House"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["register"]
+            },
+            "description": "Register a new B2B studio user. Company name is required for B2B."
+          }
+        },
+        {
+          "name": "Register - New B2C User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "name",
+                  "value": "New Fan"
+                },
+                {
+                  "key": "email",
+                  "value": "newfan@mopo.com"
+                },
+                {
+                  "key": "password",
+                  "value": "password123"
+                },
+                {
+                  "key": "type",
+                  "value": "b2c"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["register"]
+            },
+            "description": "Register a new B2C fan user."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["logout"]
+            },
+            "description": "Log out the current user. Redirects to /login?logout."
+          }
+        },
+        {
+          "name": "Login Page (GET)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          }
+        },
+        {
+          "name": "Login Page - B2B (GET)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/login/b2b",
+              "host": ["{{baseUrl}}"],
+              "path": ["login", "b2b"]
+            }
+          }
+        },
+        {
+          "name": "Login Page - B2C (GET)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/login/b2c",
+              "host": ["{{baseUrl}}"],
+              "path": ["login", "b2c"]
+            }
+          }
+        },
+        {
+          "name": "Register Page (GET)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["register"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📺 B2B - Studio Dashboard",
+      "description": "B2B Studio dashboard and promotion management. Login as B2B user first.",
+      "item": [
+        {
+          "name": "Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "dashboard"]
+            },
+            "description": "B2B main dashboard showing all promotions and user info."
+          }
+        },
+        {
+          "name": "Create Promotion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "title",
+                  "value": "My New Movie Promotion"
+                },
+                {
+                  "key": "description",
+                  "value": "Check out the latest blockbuster!"
+                },
+                {
+                  "key": "imageUrl",
+                  "value": "https://example.com/poster.jpg"
+                },
+                {
+                  "key": "videoUrl",
+                  "value": "https://youtube.com/watch?v=example"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/promotions",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "promotions"]
+            },
+            "description": "Create a new movie promotion."
+          }
+        },
+        {
+          "name": "Edit Promotion Page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/promotions/1/edit",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "promotions", "1", "edit"]
+            }
+          }
+        },
+        {
+          "name": "Update Promotion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "title",
+                  "value": "Updated Movie Title"
+                },
+                {
+                  "key": "description",
+                  "value": "Updated description"
+                },
+                {
+                  "key": "imageUrl",
+                  "value": "https://example.com/new-poster.jpg"
+                },
+                {
+                  "key": "videoUrl",
+                  "value": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/promotions/1/edit",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "promotions", "1", "edit"]
+            }
+          }
+        },
+        {
+          "name": "Delete Promotion",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/promotions/1/delete",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "promotions", "1", "delete"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🎬 B2B - Supercuts (Video Studio)",
+      "description": "Create, process, and publish video supercuts. Login as B2B user first.",
+      "item": [
+        {
+          "name": "List All Supercuts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts"]
+            }
+          }
+        },
+        {
+          "name": "Create Supercut Page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/create",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "create"]
+            }
+          }
+        },
+        {
+          "name": "Create Supercut Page (with Promotion)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/create?promotionId=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "create"],
+              "query": [
+                {
+                  "key": "promotionId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Supercut",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "title",
+                  "value": "Pushpa 2 Trailer Clip"
+                },
+                {
+                  "key": "videoUrl",
+                  "value": "https://www.youtube.com/watch?v=Q1NKMPhP8PY"
+                },
+                {
+                  "key": "startTime",
+                  "value": "10"
+                },
+                {
+                  "key": "endTime",
+                  "value": "40"
+                },
+                {
+                  "key": "promotionId",
+                  "value": "1"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts"]
+            },
+            "description": "Create a new supercut. Duration must be 3-90 seconds. Requires FFmpeg (and yt-dlp for YouTube URLs)."
+          }
+        },
+        {
+          "name": "View Supercut Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "1"]
+            }
+          }
+        },
+        {
+          "name": "Publish Supercut to Instagram",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "caption",
+                  "value": "Check out this amazing clip! #MOPO #Pushpa2"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/1/publish",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "1", "publish"]
+            },
+            "description": "Publish a READY supercut to Instagram as a Reel. Requires Instagram connection."
+          }
+        },
+        {
+          "name": "Reprocess Supercut",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/1/reprocess",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "1", "reprocess"]
+            }
+          }
+        },
+        {
+          "name": "Delete Supercut",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/supercuts/1/delete",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "supercuts", "1", "delete"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📸 B2B - Instagram Integration",
+      "description": "Connect, disconnect, and check Instagram status. Requires Instagram API credentials configured.",
+      "item": [
+        {
+          "name": "Connect Instagram (Initiates OAuth)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/instagram/connect",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "instagram", "connect"]
+            },
+            "description": "Initiates the Instagram OAuth2 flow. Redirects to Instagram authorization page."
+          }
+        },
+        {
+          "name": "Instagram OAuth Callback",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/instagram/callback?code=AUTHORIZATION_CODE_HERE",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "instagram", "callback"],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "AUTHORIZATION_CODE_HERE",
+                  "description": "Authorization code from Instagram redirect"
+                }
+              ]
+            },
+            "description": "Handles the callback from Instagram after user authorization. Exchanges code for token."
+          }
+        },
+        {
+          "name": "Disconnect Instagram",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/instagram/disconnect",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "instagram", "disconnect"]
+            }
+          }
+        },
+        {
+          "name": "Instagram Connection Status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/instagram/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "instagram", "status"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📊 B2B - Analytics: Box Office",
+      "description": "Box office analytics — ticket sales, revenue, theatre performance. Login as B2B first.",
+      "item": [
+        {
+          "name": "Box Office - Movie List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/box-office",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "box-office"]
+            }
+          }
+        },
+        {
+          "name": "Box Office - Movie Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/box-office/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "box-office", "{{movieId}}"]
+            },
+            "description": "Full box office analytics for a movie — revenue, tickets, daily trends, city breakdown, top theatres."
+          }
+        },
+        {
+          "name": "Box Office - API (JSON)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/api/box-office/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "api", "box-office", "{{movieId}}"]
+            },
+            "description": "Returns box office analytics as JSON for AJAX consumption."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏴‍☠️ B2B - Analytics: Piracy Detection",
+      "description": "Detect and track pirated movie content. Scan, view reports, export to Excel.",
+      "item": [
+        {
+          "name": "Piracy - Movie List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/piracy",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "piracy"]
+            }
+          }
+        },
+        {
+          "name": "Piracy - Movie Detail / Reports",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/piracy/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "piracy", "{{movieId}}"]
+            },
+            "description": "View all piracy reports for a movie, with breakdown by risk level and content type."
+          }
+        },
+        {
+          "name": "Piracy - Run Scan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "additionalQuery",
+                  "value": "full movie HD download",
+                  "description": "Optional additional search query"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/piracy/{{movieId}}/scan",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "piracy", "{{movieId}}", "scan"]
+            },
+            "description": "Trigger a piracy scan for the specified movie. Generates 5-15 simulated reports."
+          }
+        },
+        {
+          "name": "Piracy - Export Excel Report",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/piracy/{{movieId}}/export",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "piracy", "{{movieId}}", "export"]
+            },
+            "description": "Download an Excel (.xlsx) report with all piracy findings. Contains 'Piracy Report' and 'Summary' sheets."
+          }
+        },
+        {
+          "name": "Piracy - API (JSON)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/api/piracy/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "api", "piracy", "{{movieId}}"]
+            },
+            "description": "Returns piracy statistics as JSON — total reports, active reports, breakdown by content type and risk level."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🗣️ B2B - Analytics: Movie Talk / Ratings",
+      "description": "Aggregated movie ratings from IMDb, Rotten Tomatoes, BookMyShow, Google, Twitter, Letterboxd.",
+      "item": [
+        {
+          "name": "Movie Talk - Movie List",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/movie-talk",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "movie-talk"]
+            }
+          }
+        },
+        {
+          "name": "Movie Talk - Movie Detail / Ratings",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/movie-talk/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "movie-talk", "{{movieId}}"]
+            },
+            "description": "View all ratings from multiple sources, overall sentiment, social mentions."
+          }
+        },
+        {
+          "name": "Movie Talk - Refresh Ratings",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/movie-talk/{{movieId}}/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "movie-talk", "{{movieId}}", "refresh"]
+            },
+            "description": "Re-fetch ratings from all sources (simulated data refresh)."
+          }
+        },
+        {
+          "name": "Movie Talk - API (JSON)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics/api/movie-talk/{{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics", "api", "movie-talk", "{{movieId}}"]
+            },
+            "description": "Returns movie talk summary as JSON — average rating, sentiment, social mentions."
+          }
+        }
+      ]
+    },
+    {
+      "name": "📈 B2B - Analytics: Unified Dashboard",
+      "description": "Unified analytics dashboard combining all analytics modules.",
+      "item": [
+        {
+          "name": "Unified Analytics Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/analytics",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "analytics"]
+            },
+            "description": "Aggregated view showing box office, piracy, and movie talk for the first movie."
+          }
+        }
+      ]
+    },
+    {
+      "name": "💰 B2B - Valuation Engine",
+      "description": "Film valuation calculator, deal grader, and royalty upload.",
+      "item": [
+        {
+          "name": "Valuation Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation"]
+            }
+          }
+        },
+        {
+          "name": "Calculate Valuation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "movieId",
+                  "value": "{{movieId}}",
+                  "description": "Optional. If omitted, a new movie entity may be created."
+                },
+                {
+                  "key": "genre",
+                  "value": "Horror",
+                  "description": "Required. Options: Horror, Thriller, Action, Comedy, Drama, Sci-Fi"
+                },
+                {
+                  "key": "runtimeMinutes",
+                  "value": "90",
+                  "description": "Required. Film runtime in minutes."
+                },
+                {
+                  "key": "releaseYear",
+                  "value": "2025",
+                  "description": "Optional. Release year (1900-2030)."
+                },
+                {
+                  "key": "imdbId",
+                  "value": "",
+                  "description": "Optional. IMDb ID for the film."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation/calculate",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation", "calculate"]
+            },
+            "description": "Calculate AVOD + SVOD valuations across 6 platforms (Tubi, Pluto TV, Roku Channel, Amazon Prime, Netflix, Hulu). Returns JSON."
+          }
+        },
+        {
+          "name": "Get Valuation Results",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation/results?movieId={{movieId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation", "results"],
+              "query": [
+                {
+                  "key": "movieId",
+                  "value": "{{movieId}}"
+                }
+              ]
+            },
+            "description": "Retrieve previously calculated valuation results for a movie."
+          }
+        },
+        {
+          "name": "Grade a Deal",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "filmMetadataId",
+                  "value": "1",
+                  "description": "Film metadata ID (from valuation calculation)"
+                },
+                {
+                  "key": "platform",
+                  "value": "Tubi",
+                  "description": "Platform name: Tubi, Pluto TV, The Roku Channel, Amazon Prime, Netflix, Hulu"
+                },
+                {
+                  "key": "offerAmount",
+                  "value": "5000.00",
+                  "description": "The deal offer amount in USD"
+                },
+                {
+                  "key": "termYears",
+                  "value": "2",
+                  "description": "License term in years"
+                },
+                {
+                  "key": "territory",
+                  "value": "US",
+                  "description": "Territory: US, UK, DE"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation/grade-deal",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation", "grade-deal"]
+            },
+            "description": "Grade a distribution deal offer against market rates. Returns grade (EXCELLENT/GOOD/FAIR/BAD/VERY_BAD), variance %, and color."
+          }
+        },
+        {
+          "name": "Get Deal History",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation/deals",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation", "deals"]
+            },
+            "description": "Get all previously graded deals for the current user."
+          }
+        },
+        {
+          "name": "Upload Royalty Statement (PDF)",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "Royalty statement PDF file"
+                },
+                {
+                  "key": "platform",
+                  "value": "Amazon Prime",
+                  "type": "text",
+                  "description": "Platform the royalty is from"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/b2b/valuation/royalty/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2b", "valuation", "royalty", "upload"]
+            },
+            "description": "Upload a royalty statement PDF for processing. OCR not yet implemented — returns acknowledgment."
+          }
+        }
+      ]
+    },
+    {
+      "name": "🎥 B2C - Fan Dashboard",
+      "description": "Fan-facing endpoints. Login as B2C user first.",
+      "item": [
+        {
+          "name": "Fan Dashboard",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2c/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2c", "dashboard"]
+            },
+            "description": "Fan dashboard showing all movie promotions."
+          }
+        },
+        {
+          "name": "View Promotion Detail",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2c/promotions/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2c", "promotions", "1"]
+            },
+            "description": "View full details of a specific promotion."
+          }
+        },
+        {
+          "name": "View Promotion Detail (Promotion 2)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2c/promotions/2",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2c", "promotions", "2"]
+            }
+          }
+        },
+        {
+          "name": "View Promotion Detail (Promotion 3)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/b2c/promotions/3",
+              "host": ["{{baseUrl}}"],
+              "path": ["b2c", "promotions", "3"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🏗️ Legacy Campaign API (REST/JSON)",
+      "description": "Original campaign and asset generation REST API. No authentication required for API endpoints.",
+      "item": [
+        {
+          "name": "Create Campaign (API)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Summer Blockbuster 2025\",\n  \"client\": \"Mythri Movie Makers\",\n  \"imageUrl\": \"https://example.com/poster.jpg\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "campaigns"]
+            },
+            "description": "Create a new campaign via REST API."
+          }
+        },
+        {
+          "name": "Get Campaign (API)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/campaigns/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "campaigns", "1"]
+            },
+            "description": "Get campaign details with all generated assets."
+          }
+        },
+        {
+          "name": "Generate Marketing Assets (API)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/generate/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "generate", "1"]
+            },
+            "description": "Auto-generate 4 marketing assets: Vertical Video Ad, Square Feed Ad, Bumper Ad, Quote Card. Max 10 assets per campaign (Pro tier limit)."
+          }
+        },
+        {
+          "name": "Create Campaign (UI Form)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "name",
+                  "value": "My Campaign"
+                },
+                {
+                  "key": "client",
+                  "value": "Studio XYZ"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/campaigns",
+              "host": ["{{baseUrl}}"],
+              "path": ["campaigns"]
+            }
+          }
+        },
+        {
+          "name": "Campaign Detail Page (UI)",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/campaigns/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["campaigns", "1"]
+            }
+          }
+        },
+        {
+          "name": "Generate Assets (UI)",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/generate/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["generate", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🗄️ Public / Static Resources",
+      "description": "Public endpoints that don't require authentication.",
+      "item": [
+        {
+          "name": "Home Page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            }
+          }
+        },
+        {
+          "name": "H2 Database Console",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/h2-console",
+              "host": ["{{baseUrl}}"],
+              "path": ["h2-console"]
+            },
+            "description": "In-memory H2 database console. JDBC URL: jdbc:h2:mem:mopod, Username: sa, Password: (empty)"
+          }
+        }
+      ]
+    }
+  ]
+}
+
