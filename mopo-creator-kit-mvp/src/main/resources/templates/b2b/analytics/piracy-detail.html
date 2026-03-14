@@ -46,6 +46,13 @@
         .risk-medium { background: #ffc107; color: black; }
         .risk-low { background: #17a2b8; color: white; }
         .content-badge { padding: 3px 10px; border-radius: 15px; font-size: 0.7rem; background: rgba(255,255,255,0.1); color: var(--mopo-muted); margin-right: 5px; }
+        .ai-confidence-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); margin-top: 6px; }
+        .ai-confidence-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+        .ai-fill-high   { background: #dc3545; }
+        .ai-fill-medium { background: #ffc107; }
+        .ai-fill-low    { background: #17a2b8; }
+        .ai-badge { background: linear-gradient(135deg, #6f42c1, #0d6efd); color: white; padding: 2px 8px; border-radius: 12px; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px; vertical-align: middle; }
+        .ai-summary { font-size: 0.78rem; color: var(--mopo-muted); font-style: italic; margin-top: 4px; }
         .sidebar {
             background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
             min-height: calc(100vh - 56px);
@@ -142,7 +149,8 @@
                             <form th:action="@{/b2b/analytics/piracy/{id}/scan(id=${movie.id})}" method="post" class="mr-2 mb-2">
                                 <input type="hidden" name="additionalQuery" value="">
                                 <button type="submit" class="btn btn-danger">
-                                    <i class="fas fa-search mr-2"></i> Scan for New Threats
+                                    <i class="fas fa-robot mr-2"></i> AI Scan for Threats
+                                    <span class="ai-badge ml-2">AI</span>
                                 </button>
                             </form>
                             <a th:href="@{/b2b/analytics/piracy/{id}/export(id=${movie.id})}" class="btn btn-outline-light mb-2">
@@ -218,6 +226,7 @@
                             <h6 class="text-white mb-1">
                                 <i class="fas fa-globe mr-2"></i>
                                 <span th:text="${report.websiteName}">Website</span>
+                                <span class="ai-badge ml-1">AI</span>
                             </h6>
                             <p class="text-muted small mb-2" th:text="${report.pageTitle}">Page Title</p>
                             <a th:href="${report.websiteUrl}" target="_blank" class="text-info small">
@@ -230,9 +239,23 @@
                             <div class="mt-2">
                                 <span class="content-badge" th:text="${report.contentType}">TORRENT</span>
                             </div>
+                            <!-- AI Confidence Score -->
+                            <div class="mt-2" th:if="${report.aiConfidenceScore != null}">
+                                <small class="text-muted">AI Confidence: <strong th:text="${#numbers.formatDecimal(report.aiConfidenceScore * 100, 1, 0) + '%'}">0%</strong></small>
+                                <div class="ai-confidence-bar">
+                                    <div th:class="${'ai-confidence-fill ' + (report.aiConfidenceScore >= 0.70 ? 'ai-fill-high' : (report.aiConfidenceScore >= 0.40 ? 'ai-fill-medium' : 'ai-fill-low'))}"
+                                         th:style="${'width:' + #numbers.formatDecimal(report.aiConfidenceScore * 100, 1, 0) + '%'}">
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <p class="text-muted small mb-2 mt-2" th:text="${report.description}">Description</p>
+                    <!-- AI Analysis Summary -->
+                    <p class="ai-summary mb-2" th:if="${report.aiAnalysisSummary != null}">
+                        <i class="fas fa-brain mr-1" style="color:#6f42c1;"></i>
+                        <span th:text="${report.aiAnalysisSummary}">AI summary</span>
+                    </p>
                     <div class="d-flex justify-content-between align-items-center">
                         <small class="text-muted">
                             <i class="fas fa-clock mr-1"></i>

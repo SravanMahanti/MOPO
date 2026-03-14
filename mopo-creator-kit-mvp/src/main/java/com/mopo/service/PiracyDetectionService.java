@@ -24,6 +24,7 @@ public class PiracyDetectionService {
 
     private final PiracyReportRepository piracyReportRepository;
     private final MovieRepository movieRepository;
+    private final AiPiracyAnalysisService aiPiracyAnalysisService;
 
     // Common piracy-related keywords
     private static final String[] PIRACY_KEYWORDS = {
@@ -39,9 +40,11 @@ public class PiracyDetectionService {
     };
 
     public PiracyDetectionService(PiracyReportRepository piracyReportRepository,
-                                   MovieRepository movieRepository) {
+                                   MovieRepository movieRepository,
+                                   AiPiracyAnalysisService aiPiracyAnalysisService) {
         this.piracyReportRepository = piracyReportRepository;
         this.movieRepository = movieRepository;
+        this.aiPiracyAnalysisService = aiPiracyAnalysisService;
     }
 
     /**
@@ -73,8 +76,10 @@ public class PiracyDetectionService {
     }
 
     /**
-     * Simulates piracy detection for demo purposes
-     * In production, this would integrate with:
+     * Simulates piracy detection for demo purposes.
+     * Content type, risk level and description are now determined by the
+     * AI analysis model rather than chosen at random.
+     * In production this would integrate with:
      * - Google Custom Search API
      * - Web scraping services
      * - DMCA monitoring services
@@ -89,9 +94,6 @@ public class PiracyDetectionService {
             "movierulz.com", "filmyzilla.com", "mp4moviez.net", "khatrimaza.org"
         };
 
-        String[] contentTypes = {"TORRENT", "STREAMING", "DOWNLOAD", "CAM_PRINT"};
-        String[] riskLevels = {"HIGH", "MEDIUM", "LOW"};
-
         // Generate 5-15 simulated reports
         int numReports = 5 + random.nextInt(11);
         
@@ -105,17 +107,26 @@ public class PiracyDetectionService {
                 continue;
             }
 
+            String pageTitle = movie.getTitle() + " Full Movie Download HD";
+            String description = "Found pirated content of " + movie.getTitle() +
+                                 " available for illegal download/streaming on " + site;
+
+            // Use the AI model to classify this candidate
+            AiPiracyAnalysisService.AiAnalysisResult aiResult =
+                aiPiracyAnalysisService.analyze(url, site, pageTitle, description);
+
             PiracyReport report = new PiracyReport();
             report.setMovie(movie);
             report.setSearchQuery(searchQuery);
             report.setWebsiteUrl(url);
             report.setWebsiteName(site);
-            report.setPageTitle(movie.getTitle() + " Full Movie Download HD");
-            report.setDescription("Found pirated content of " + movie.getTitle() + " available for illegal " +
-                                contentTypes[random.nextInt(contentTypes.length)].toLowerCase());
-            report.setContentType(contentTypes[random.nextInt(contentTypes.length)]);
-            report.setDetectionSource("Web Scan");
-            report.setRiskLevel(riskLevels[random.nextInt(riskLevels.length)]);
+            report.setPageTitle(pageTitle);
+            report.setDescription(description);
+            report.setContentType(aiResult.getContentType());
+            report.setDetectionSource("AI Web Scan");
+            report.setRiskLevel(aiResult.getRiskLevel());
+            report.setAiConfidenceScore(aiResult.getConfidenceScore());
+            report.setAiAnalysisSummary(aiResult.getAnalysisSummary());
             report.setReportBatchId(batchId);
             report.setIsActive(true);
             report.setDetectedAt(LocalDateTime.now());
@@ -190,7 +201,7 @@ public class PiracyDetectionService {
             Row headerRow = sheet.createRow(0);
             String[] headers = {
                 "S.No", "Website Name", "Website URL", "Page Title", 
-                "Content Type", "Risk Level", "Detection Source",
+                "Content Type", "Risk Level", "AI Confidence (%)", "Detection Source",
                 "Description", "Detected At", "Status"
             };
             
@@ -213,10 +224,13 @@ public class PiracyDetectionService {
                 row.createCell(3).setCellValue(report.getPageTitle() != null ? report.getPageTitle() : "");
                 row.createCell(4).setCellValue(report.getContentType() != null ? report.getContentType() : "");
                 row.createCell(5).setCellValue(report.getRiskLevel() != null ? report.getRiskLevel() : "");
-                row.createCell(6).setCellValue(report.getDetectionSource() != null ? report.getDetectionSource() : "");
-                row.createCell(7).setCellValue(report.getDescription() != null ? report.getDescription() : "");
-                row.createCell(8).setCellValue(report.getDetectedAt() != null ? report.getDetectedAt().format(formatter) : "");
-                row.createCell(9).setCellValue(Boolean.TRUE.equals(report.getIsActive()) ? "Active" : "Inactive");
+                row.createCell(6).setCellValue(report.getAiConfidenceScore() != null
+                    ? Math.round(report.getAiConfidenceScore() * 100) + "%"
+                    : "N/A");
+                row.createCell(7).setCellValue(report.getDetectionSource() != null ? report.getDetectionSource() : "");
+                row.createCell(8).setCellValue(report.getDescription() != null ? report.getDescription() : "");
+                row.createCell(9).setCellValue(report.getDetectedAt() != null ? report.getDetectedAt().format(formatter) : "");
+                row.createCell(10).setCellValue(Boolean.TRUE.equals(report.getIsActive()) ? "Active" : "Inactive");
                 
                 rowNum++;
             }

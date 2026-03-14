@@ -45,6 +45,12 @@ public class PiracyReport {
     // For bulk report generation
     private String reportBatchId;
 
+    // AI analysis fields
+    private Double aiConfidenceScore; // 0.0 – 1.0 piracy probability from AI model
+
+    @Column(length = 1000)
+    private String aiAnalysisSummary; // Human-readable explanation from AI model
+
     public PiracyReport() {
         this.detectedAt = LocalDateTime.now();
         this.isActive = true;
@@ -169,5 +175,21 @@ public class PiracyReport {
 
     public void setReportBatchId(String reportBatchId) {
         this.reportBatchId = reportBatchId;
+    }
+
+    public Double getAiConfidenceScore() {
+        return aiConfidenceScore;
+    }
+
+    public void setAiConfidenceScore(Double aiConfidenceScore) {
+        this.aiConfidenceScore = aiConfidenceScore;
+    }
+
+    public String getAiAnalysisSummary() {
+        return aiAnalysisSummary;
+    }
+
+    public void setAiAnalysisSummary(String aiAnalysisSummary) {
+        this.aiAnalysisSummary = aiAnalysisSummary;
     }
 }
