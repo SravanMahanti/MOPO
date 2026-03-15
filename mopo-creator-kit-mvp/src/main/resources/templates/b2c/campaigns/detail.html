@@ -60,22 +60,30 @@
             border-color: rgba(34,197,94,0.4);
             background: linear-gradient(180deg, rgba(34,197,94,0.08), rgba(34,197,94,0.02));
         }
+        .action-card.repeatable-done {
+            border-color: rgba(59,130,246,0.4);
+            background: linear-gradient(180deg, rgba(59,130,246,0.08), rgba(59,130,246,0.02));
+        }
         .action-icon {
             width: 48px;
             height: 48px;
             border-radius: 12px;
-            background: rgba(198,40,40,0.2);
-            color: var(--mopo-primary);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 1.25rem;
             margin-bottom: 12px;
         }
-        .action-card.completed .action-icon {
-            background: rgba(34,197,94,0.2);
-            color: #22c55e;
-        }
+        .action-icon.default { background: rgba(198,40,40,0.2); color: var(--mopo-primary); }
+        .action-icon.whatsapp { background: rgba(37,211,102,0.2); color: #25d366; }
+        .action-icon.instagram { background: rgba(225,48,108,0.2); color: #e1306c; }
+        .action-icon.twitter { background: rgba(29,161,242,0.2); color: #1da1f2; }
+        .action-icon.refer { background: rgba(168,85,247,0.2); color: #a855f7; }
+        .action-icon.review { background: rgba(251,191,36,0.2); color: #fbbf24; }
+        .action-icon.trailer { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .action-icon.checkin { background: rgba(34,197,94,0.2); color: #22c55e; }
+        .action-icon.fanart { background: rgba(236,72,153,0.2); color: #ec4899; }
+        .action-card.completed .action-icon { background: rgba(34,197,94,0.2); color: #22c55e; }
         .entry-tracker {
             background: linear-gradient(135deg, rgba(255,209,102,0.15), rgba(198,40,40,0.1));
             border: 1px solid rgba(255,209,102,0.3);
@@ -90,6 +98,81 @@
             text-align: center;
         }
         .winner-banner i { font-size: 3rem; color: #ffd166; }
+        .referral-box {
+            background: rgba(168,85,247,0.08);
+            border: 1px solid rgba(168,85,247,0.3);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .referral-link-input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #fff;
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            border-radius: 8px;
+            width: 100%;
+            cursor: text;
+        }
+        .share-btn { border-radius: 12px; font-weight: 600; padding: 10px 20px; }
+        .share-btn.whatsapp { background: #25d366; border: none; color: #fff; }
+        .share-btn.whatsapp:hover { background: #1ebe57; color: #fff; }
+        .share-btn.instagram { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); border: none; color: #fff; }
+        .share-btn.instagram:hover { opacity: 0.9; color: #fff; }
+        .share-btn.twitter { background: #1da1f2; border: none; color: #fff; }
+        .share-btn.twitter:hover { background: #0d8ddb; color: #fff; }
+        .trailer-container {
+            position: relative;
+            padding-bottom: 56.25%;
+            height: 0;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #000;
+        }
+        .trailer-container iframe {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            border: none;
+        }
+        .fanart-form textarea {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff;
+            border-radius: 10px;
+        }
+        .fanart-form input {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff;
+            border-radius: 10px;
+        }
+        .fanart-gallery-item {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .checkin-streak {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+        .checkin-dot {
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.3);
+        }
+        .checkin-dot.filled {
+            background: rgba(34,197,94,0.3);
+            color: #22c55e;
+        }
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; }
         .user-nav {
             background: rgba(255,255,255,0.08);
             border-radius: 25px;
@@ -109,18 +192,12 @@
             font-weight: 700;
             font-size: 0.9rem;
         }
-        .nav-badge {
-            background: var(--mopo-primary);
-            color: #fff;
-            border-radius: 10px;
-            padding: 1px 7px;
-            font-size: 0.7rem;
-            font-weight: 700;
-            margin-left: 5px;
-        }
     </style>
 </head>
 <body>
+
+<!-- Toast container for notifications -->
+<div class="toast-container" id="toastContainer"></div>
 
 <nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
     <a class="navbar-brand fw-bold" href="/b2c/dashboard">
@@ -132,25 +209,13 @@
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
         <ul class="navbar-nav me-auto ms-4">
-            <li class="nav-item">
-                <a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link active" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a>
-            </li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
         </ul>
-        <div class="me-3 d-flex align-items-center">
-            <div data-theme-switcher></div>
-        </div>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
         <div class="dropdown">
             <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
                 <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
@@ -163,9 +228,7 @@
                 <div class="dropdown-divider"></div>
                 <form th:action="@{/logout}" method="post" class="m-0">
                     <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                    <button type="submit" class="dropdown-item text-danger">
-                        <i class="fas fa-sign-out-alt me-2"></i> Logout
-                    </button>
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
                 </form>
             </div>
         </div>
@@ -198,7 +261,7 @@
                     <p class="text-muted" th:if="${campaign.description != null}" th:text="${campaign.description}">Description</p>
                     <div class="d-flex flex-wrap gap-4 text-muted small">
                         <span th:if="${campaign.startDate != null}">
-                            <i class="fas fa-calendar-play me-1"></i> Started <span th:text="${#temporals.format(campaign.startDate, 'MMM d, yyyy')}">date</span>
+                            <i class="fas fa-calendar me-1"></i> Started <span th:text="${#temporals.format(campaign.startDate, 'MMM d, yyyy')}">date</span>
                         </span>
                         <span th:if="${campaign.endDate != null}">
                             <i class="fas fa-calendar-times me-1"></i> Ends <span th:text="${#temporals.format(campaign.endDate, 'MMM d, yyyy')}">date</span>
@@ -211,13 +274,15 @@
         </div>
     </div>
 
-    <!-- Your Entries Tracker (shown when user has entered, or when logged in on active campaign) -->
+    <!-- Your Entries Tracker -->
     <div th:if="${user != null && (hasEntered || campaign.status.name() == 'ACTIVE')}" class="mb-4" id="entries-section">
         <div class="entry-tracker">
             <div class="d-flex justify-content-between align-items-center mb-2">
                 <h6 class="text-warning mb-0"><i class="fas fa-ticket-alt me-2"></i> Your Entries</h6>
-                <span id="entry-count" class="fw-bold text-white fs-4" th:text="${userEntryCount}">0</span>
-                <span id="entry-badge" class="badge bg-success d-none ms-2">+1 earned!</span>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="entry-count" class="fw-bold text-white fs-4" th:text="${userEntryCount}">0</span>
+                    <span id="entry-badge" class="badge bg-success d-none">+0 earned!</span>
+                </div>
             </div>
             <p class="text-muted small mb-0">You have <strong id="entry-count-text" th:text="${userEntryCount}">0</strong> entries. Complete more actions to increase your chances!</p>
             <div th:if="${campaign.maxEntries != null && campaign.maxEntries > 0}" class="progress mt-2" style="height: 8px; background: rgba(255,255,255,0.1);">
@@ -227,38 +292,297 @@
         </div>
     </div>
 
-    <!-- Campaign has ended (winners not yet selected) -->
+    <!-- Campaign has ended -->
     <div th:if="${campaign.status.name() == 'ENDED'}" class="alert alert-secondary mb-4">
         <i class="fas fa-hourglass-half me-2"></i> <strong>Campaign has ended.</strong> Winners will be announced soon. Stay tuned!
     </div>
 
-    <!-- Entry Actions -->
+    <!-- ════════════════════════════════════════════════ -->
+    <!-- ENTRY ACTIONS - The Heart of Fan Participation  -->
+    <!-- ════════════════════════════════════════════════ -->
     <div th:if="${campaign.status.name() == 'ACTIVE' && campaign.isLive()}" class="mb-5">
-        <h5 class="text-white mb-3"><i class="fas fa-bolt me-2 text-warning"></i> Earn More Entries</h5>
+        <h5 class="text-white mb-3"><i class="fas fa-bolt me-2 text-warning"></i> Earn Entries</h5>
         <p class="text-muted mb-4">Complete these actions to boost your chances of winning. Every action earns you entries!</p>
         <div class="row g-3">
             <div class="col-md-6 col-lg-4" th:each="action : ${enabledActions}">
-                <div class="action-card h-100" th:classappend="${completedActions != null && completedActions.contains(action.actionType)} ? 'completed' : ''">
-                    <div class="action-icon">
-                        <i th:class="${campaignService.getActionTypeIcon(action.actionType)}"></i>
-                    </div>
-                    <h6 class="text-white mb-1" th:text="${campaignService.getActionTypeLabel(action.actionType)}">Action</h6>
-                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+1 entry</p>
+
+                <!-- ═══ ONE-CLICK ENTER ═══ -->
+                <div th:if="${action.actionType.name() == 'ONE_CLICK_ENTER'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon default"><i class="fas fa-hand-pointer"></i></div>
+                    <h6 class="text-white mb-1">Enter Campaign</h6>
+                    <p class="text-muted small mb-1" th:text="${campaignService.getActionTypeDescription(action.actionType)}">desc</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entry'">+1 entry</p>
                     <th:block th:if="${user != null}">
-                        <button th:if="${completedActions != null && completedActions.contains(action.actionType)}"
+                        <button th:if="${completedActions.contains(action.actionType)}"
                                 class="btn btn-success btn-sm w-100" disabled>
-                            <i class="fas fa-check me-1"></i> Completed
+                            <i class="fas fa-check me-1"></i> Entered
                         </button>
-                        <button th:unless="${completedActions != null && completedActions.contains(action.actionType)}"
+                        <button th:unless="${completedActions.contains(action.actionType)}"
                                 class="btn btn-primary btn-sm w-100 entry-action-btn"
-                                th:data-action-type="${action.actionType.name()}"
-                                th:data-campaign-id="${campaign.id}">
-                            <i th:class="${campaignService.getActionTypeIcon(action.actionType)} + ' me-1'"></i>
-                            <span th:text="${campaignService.getActionTypeLabel(action.actionType)}">Do it</span>
+                                data-action-type="ONE_CLICK_ENTER" th:data-campaign-id="${campaign.id}">
+                            <i class="fas fa-hand-pointer me-1"></i> Enter Now
                         </button>
                     </th:block>
                     <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
                         <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ SHARE ON WHATSAPP ═══ -->
+                <div th:if="${action.actionType.name() == 'SHARE_WHATSAPP'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon whatsapp"><i class="fab fa-whatsapp"></i></div>
+                    <h6 class="text-white mb-1">Share on WhatsApp</h6>
+                    <p class="text-muted small mb-1">Share this campaign with your contacts</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+3 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Shared
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn share-btn whatsapp btn-sm w-100 share-action-btn"
+                                data-platform="whatsapp" th:data-campaign-id="${campaign.id}"
+                                th:data-share-text="${'Check out this campaign: ' + campaign.title + ' - Win ' + (campaign.prizeDescription != null ? campaign.prizeDescription : 'amazing prizes') + '! '}">
+                            <i class="fab fa-whatsapp me-1"></i> Share on WhatsApp
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ SHARE ON INSTAGRAM ═══ -->
+                <div th:if="${action.actionType.name() == 'SHARE_INSTAGRAM'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon instagram"><i class="fab fa-instagram"></i></div>
+                    <h6 class="text-white mb-1">Share on Instagram</h6>
+                    <p class="text-muted small mb-1">Copy link and share on your Instagram Story</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+3 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Shared
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn share-btn instagram btn-sm w-100 share-action-btn"
+                                data-platform="instagram" th:data-campaign-id="${campaign.id}">
+                            <i class="fab fa-instagram me-1"></i> Copy Link for Instagram
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ SHARE ON TWITTER ═══ -->
+                <div th:if="${action.actionType.name() == 'SHARE_TWITTER'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon twitter"><i class="fab fa-twitter"></i></div>
+                    <h6 class="text-white mb-1">Share on Twitter/X</h6>
+                    <p class="text-muted small mb-1">Tweet about this campaign</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+2 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Shared
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn share-btn twitter btn-sm w-100 share-action-btn"
+                                data-platform="twitter" th:data-campaign-id="${campaign.id}"
+                                th:data-share-text="${'I just entered the ' + campaign.title + ' campaign on @MOPO! ' + (campaign.prizeDescription != null ? campaign.prizeDescription : '') + ' '}">
+                            <i class="fab fa-twitter me-1"></i> Tweet
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ REFER A FRIEND ═══ -->
+                <div th:if="${action.actionType.name() == 'REFER_FRIEND'}" class="action-card h-100"
+                     th:classappend="${referralCount != null && referralCount > 0} ? 'repeatable-done' : ''">
+                    <div class="action-icon refer"><i class="fas fa-user-plus"></i></div>
+                    <h6 class="text-white mb-1">Refer a Friend</h6>
+                    <p class="text-muted small mb-1">Invite friends — earn entries for each one who joins</p>
+                    <p class="text-warning small mb-2" th:text="'+' + ${action.entriesAwarded} + ' entries per referral'">+5 entries per referral</p>
+                    <th:block th:if="${user != null}">
+                        <div th:if="${referralCount != null && referralCount > 0}" class="mb-2">
+                            <span class="badge bg-info"><i class="fas fa-users me-1"></i> <span th:text="${referralCount}">0</span> friends referred</span>
+                        </div>
+                        <div class="referral-box mb-2">
+                            <label class="text-muted small d-block mb-1">Your referral link:</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="referral-link-input" th:value="${referralUrl}" readonly id="referralLinkInput">
+                                <button class="btn btn-outline-warning btn-sm" onclick="copyReferralLink()" type="button">
+                                    <i class="fas fa-copy"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <small class="text-muted d-block">Share this link. When a friend enters, you earn +<span th:text="${action.entriesAwarded}">5</span> entries!</small>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ WRITE A REVIEW ═══ -->
+                <div th:if="${action.actionType.name() == 'WRITE_REVIEW'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon review"><i class="fas fa-pen"></i></div>
+                    <h6 class="text-white mb-1">Write a Review</h6>
+                    <p class="text-muted small mb-1" th:if="${campaign.movie != null}"
+                       th:text="${'Write a review for ' + campaign.movie.title}">Write a review for the movie</p>
+                    <p class="text-muted small mb-1" th:if="${campaign.movie == null}">Write a review for the campaign movie</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+3 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Review Credited
+                        </button>
+                        <th:block th:unless="${completedActions.contains(action.actionType)}">
+                            <div th:if="${hasMovieReview != null && hasMovieReview}" class="mb-2">
+                                <button class="btn btn-primary btn-sm w-100 review-claim-btn"
+                                        th:data-campaign-id="${campaign.id}">
+                                    <i class="fas fa-check-circle me-1"></i> Claim Review Entries
+                                </button>
+                            </div>
+                            <div th:unless="${hasMovieReview != null && hasMovieReview}">
+                                <a th:if="${campaign.movie != null}"
+                                   th:href="@{/b2c/movies/{id}(id=${campaign.movie.id})}"
+                                   class="btn btn-outline-warning btn-sm w-100">
+                                    <i class="fas fa-pen me-1"></i> Go Write a Review
+                                </a>
+                                <span th:if="${campaign.movie == null}" class="text-muted small">No movie linked to this campaign</span>
+                            </div>
+                        </th:block>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ WATCH TRAILER ═══ -->
+                <div th:if="${action.actionType.name() == 'WATCH_TRAILER'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon trailer"><i class="fas fa-play-circle"></i></div>
+                    <h6 class="text-white mb-1">Watch Trailer</h6>
+                    <p class="text-muted small mb-1">Watch the full trailer to earn entries</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+2 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Watched
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn btn-danger btn-sm w-100"
+                                data-bs-toggle="modal" data-bs-target="#trailerModal">
+                            <i class="fas fa-play me-1"></i> Watch Now
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ DAILY CHECK-IN ═══ -->
+                <div th:if="${action.actionType.name() == 'DAILY_CHECK_IN'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon checkin"><i class="fas fa-calendar-check"></i></div>
+                    <h6 class="text-white mb-1">Daily Check-in</h6>
+                    <p class="text-muted small mb-1">Come back every day for bonus entries</p>
+                    <p class="text-warning small mb-2" th:text="'+' + ${action.entriesAwarded} + ' entry per day'">+1 entry/day</p>
+                    <th:block th:if="${user != null}">
+                        <div th:if="${dailyCheckInCount != null && dailyCheckInCount > 0}" class="mb-2">
+                            <div class="checkin-streak">
+                                <th:block th:each="i : ${#numbers.sequence(1, T(java.lang.Math).min(dailyCheckInCount, 7))}">
+                                    <div class="checkin-dot filled"><i class="fas fa-check"></i></div>
+                                </th:block>
+                                <th:block th:if="${dailyCheckInCount < 7}" th:each="i : ${#numbers.sequence(dailyCheckInCount + 1, 7)}">
+                                    <div class="checkin-dot"><span th:text="${i}">0</span></div>
+                                </th:block>
+                            </div>
+                            <small class="text-info mt-1 d-block"><span th:text="${dailyCheckInCount}">0</span> day(s) checked in</small>
+                        </div>
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Checked in Today
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn btn-outline-success btn-sm w-100 daily-checkin-btn"
+                                th:data-campaign-id="${campaign.id}">
+                            <i class="fas fa-calendar-check me-1"></i> Check in Today
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ COMPLETE QUIZ ═══ -->
+                <div th:if="${action.actionType.name() == 'COMPLETE_QUIZ'}" class="action-card h-100"
+                     th:classappend="${completedActions.contains(action.actionType)} ? 'completed' : ''">
+                    <div class="action-icon default"><i class="fas fa-question-circle"></i></div>
+                    <h6 class="text-white mb-1">Complete Quiz</h6>
+                    <p class="text-muted small mb-1">Answer movie trivia questions</p>
+                    <p class="text-warning small mb-3" th:text="'+' + ${action.entriesAwarded} + ' entries'">+2 entries</p>
+                    <th:block th:if="${user != null}">
+                        <button th:if="${completedActions.contains(action.actionType)}"
+                                class="btn btn-success btn-sm w-100" disabled>
+                            <i class="fas fa-check me-1"></i> Completed
+                        </button>
+                        <button th:unless="${completedActions.contains(action.actionType)}"
+                                class="btn btn-primary btn-sm w-100 entry-action-btn"
+                                data-action-type="COMPLETE_QUIZ" th:data-campaign-id="${campaign.id}">
+                            <i class="fas fa-question-circle me-1"></i> Start Quiz
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+                <!-- ═══ SUBMIT FAN ART / UGC ═══ -->
+                <div th:if="${action.actionType.name() == 'SUBMIT_FAN_ART'}" class="action-card h-100"
+                     th:classappend="${fanArtCount != null && fanArtCount > 0} ? 'repeatable-done' : ''">
+                    <div class="action-icon fanart"><i class="fas fa-paint-brush"></i></div>
+                    <h6 class="text-white mb-1">Submit Fan Art / UGC</h6>
+                    <p class="text-muted small mb-1">Submit fan art, video reactions, or creative content</p>
+                    <p class="text-warning small mb-2" th:text="'+' + ${action.entriesAwarded} + ' entries per submission'">+5 entries per submission</p>
+                    <th:block th:if="${user != null}">
+                        <div th:if="${fanArtCount != null && fanArtCount > 0}" class="mb-2">
+                            <span class="badge bg-pink" style="background: #ec4899;"><i class="fas fa-paint-brush me-1"></i> <span th:text="${fanArtCount}">0</span> submission(s)</span>
+                        </div>
+                        <button class="btn btn-outline-light btn-sm w-100"
+                                data-bs-toggle="modal" data-bs-target="#fanArtModal">
+                            <i class="fas fa-upload me-1"></i> Submit Work
+                        </button>
+                    </th:block>
+                    <a th:if="${user == null}" href="/login" class="btn btn-outline-primary btn-sm w-100">
+                        <i class="fas fa-sign-in-alt me-1"></i> Log in to Enter
+                    </a>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Fan Art Gallery -->
+    <div th:if="${fanArtSubmissions != null && !fanArtSubmissions.isEmpty()}" class="mb-5">
+        <h5 class="text-white mb-3"><i class="fas fa-palette me-2 text-pink" style="color: #ec4899;"></i> Fan Submissions</h5>
+        <div class="row g-3">
+            <div class="col-md-6 col-lg-4" th:each="submission : ${fanArtSubmissions}">
+                <div class="fanart-gallery-item">
+                    <div class="d-flex align-items-center mb-2">
+                        <div class="user-avatar me-2" style="width:28px;height:28px;font-size:0.7rem;"
+                             th:text="${submission.user != null ? #strings.substring(submission.user.name, 0, 1) : '?'}">?</div>
+                        <small class="text-white" th:text="${submission.user != null ? submission.user.name : 'Anonymous'}">Name</small>
+                    </div>
+                    <p th:if="${submission.submissionText != null}" class="text-muted small mb-1" th:text="${submission.submissionText}">text</p>
+                    <a th:if="${submission.submissionUrl != null && !submission.submissionUrl.isEmpty()}"
+                       th:href="${submission.submissionUrl}" target="_blank" class="text-info small">
+                        <i class="fas fa-external-link-alt me-1"></i> View submission
                     </a>
                 </div>
             </div>
@@ -277,11 +601,7 @@
         <div class="table-responsive">
             <table class="table table-dark table-hover">
                 <thead>
-                    <tr>
-                        <th>Rank</th>
-                        <th>Winner</th>
-                        <th>Entries</th>
-                    </tr>
+                    <tr><th>Rank</th><th>Winner</th><th>Entries</th></tr>
                 </thead>
                 <tbody>
                     <tr th:each="w : ${winners}">
@@ -302,6 +622,79 @@
     </a>
 </main>
 
+<!-- ═══ Trailer Modal ═══ -->
+<div class="modal fade" id="trailerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content bg-dark border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title text-white"><i class="fas fa-play-circle me-2 text-danger"></i> Watch Trailer</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body p-0">
+                <div th:if="${campaign != null && campaign.movie != null && campaign.movie.trailerUrl != null}" class="trailer-container" id="trailerContainer">
+                    <div class="d-flex align-items-center justify-content-center h-100 text-muted" id="trailerPlaceholder">
+                        <div class="text-center">
+                            <i class="fas fa-play-circle fa-4x mb-3"></i>
+                            <p>Click play to start watching</p>
+                            <button class="btn btn-danger" id="playTrailerBtn">
+                                <i class="fas fa-play me-2"></i> Play Trailer
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div th:unless="${campaign != null && campaign.movie != null && campaign.movie.trailerUrl != null}"
+                     class="p-5 text-center text-muted">
+                    <i class="fas fa-film fa-3x mb-3"></i>
+                    <p>Trailer not available yet</p>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <div id="trailerProgress" class="text-muted small me-auto d-none">
+                    <i class="fas fa-clock me-1"></i> Watching: <span id="trailerTimer">0</span>s / 15s
+                    <div class="progress mt-1" style="height: 4px; width: 200px; background: rgba(255,255,255,0.1);">
+                        <div id="trailerProgressBar" class="progress-bar bg-danger" style="width: 0%;"></div>
+                    </div>
+                </div>
+                <button type="button" id="claimTrailerBtn" class="btn btn-success d-none"
+                        th:data-campaign-id="${campaign != null ? campaign.id : 0}">
+                    <i class="fas fa-check me-1"></i> Claim Entries
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ Fan Art Submission Modal ═══ -->
+<div class="modal fade" id="fanArtModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-dark border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title text-white"><i class="fas fa-paint-brush me-2" style="color: #ec4899;"></i> Submit Fan Art / UGC</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body fanart-form">
+                <p class="text-muted small">Share your fan art, video reactions, memes, or creative content related to this campaign. Each submission earns entries!</p>
+                <div class="mb-3">
+                    <label class="form-label text-white small">Link to your work (optional)</label>
+                    <input type="url" id="fanArtUrl" class="form-control" placeholder="https://instagram.com/p/... or YouTube/TikTok link">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-white small">Description</label>
+                    <textarea id="fanArtText" class="form-control" rows="3"
+                              placeholder="Describe your submission... e.g., 'Fan art poster of Pushpa 3 in watercolor style'"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="submitFanArtBtn"
+                        th:data-campaign-id="${campaign != null ? campaign.id : 0}">
+                    <i class="fas fa-upload me-1"></i> Submit
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <main class="container py-5" th:if="${campaign == null}">
     <div class="text-center py-5">
         <i class="fas fa-exclamation-circle fa-4x text-muted mb-3"></i>
@@ -318,45 +711,300 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/js/notifications.js"></script>
-<script>
+<script th:inline="javascript">
+/*<![CDATA[*/
+var campaignId = /*[[${campaign != null ? campaign.id : 0}]]*/ 0;
+var shareUrl = /*[[${shareUrl != null ? shareUrl : ''}]]*/ '';
+var trailerUrl = /*[[${campaign != null && campaign.movie != null && campaign.movie.trailerUrl != null ? campaign.movie.trailerUrl : ''}]]*/ '';
+
+function getCsrf() {
+    return {
+        token: document.querySelector('meta[name="_csrf"]').content,
+        header: document.querySelector('meta[name="_csrf_header"]').content
+    };
+}
+
+function showToast(message, type) {
+    var container = document.getElementById('toastContainer');
+    var toast = document.createElement('div');
+    toast.className = 'toast show align-items-center text-white bg-' + (type || 'success') + ' border-0';
+    toast.setAttribute('role', 'alert');
+    toast.innerHTML = '<div class="d-flex"><div class="toast-body">' + message + '</div>' +
+        '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>';
+    container.appendChild(toast);
+    setTimeout(function() { toast.remove(); }, 4000);
+}
+
+function updateEntryCount(totalEntries, entriesEarned) {
+    var el = document.getElementById('entry-count');
+    var txt = document.getElementById('entry-count-text');
+    var badge = document.getElementById('entry-badge');
+    if (el) el.textContent = totalEntries;
+    if (txt) txt.textContent = totalEntries;
+    if (badge) {
+        badge.textContent = '+' + entriesEarned + ' earned!';
+        badge.classList.remove('d-none');
+        setTimeout(function() { badge.classList.add('d-none'); }, 3000);
+    }
+    var section = document.getElementById('entries-section');
+    if (section) section.classList.remove('d-none');
+}
+
+function postAction(url, body) {
+    var csrf = getCsrf();
+    var params = new URLSearchParams(body);
+    return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', [csrf.header]: csrf.token },
+        body: params.toString()
+    }).then(function(r) { return r.json(); });
+}
+
+// ──── One-Click Enter & Quiz ────
 document.querySelectorAll('.entry-action-btn').forEach(function(btn) {
     btn.addEventListener('click', function() {
         var actionType = this.dataset.actionType;
-        var campaignId = this.dataset.campaignId;
-        var csrfToken = document.querySelector('meta[name="_csrf"]').content;
-        var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+        var cid = this.dataset.campaignId;
         var button = this;
+        button.disabled = true;
 
-        fetch('/b2c/campaigns/' + campaignId + '/enter', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                [csrfHeader]: csrfToken
-            },
-            body: 'actionType=' + encodeURIComponent(actionType)
-        })
-        .then(function(r) { return r.json(); })
+        postAction('/b2c/campaigns/' + cid + '/enter', { actionType: actionType })
         .then(function(data) {
             if (data.success) {
-                button.classList.add('btn-success');
-                button.classList.remove('btn-primary', 'btn-outline-primary');
-                button.disabled = true;
+                button.className = 'btn btn-success btn-sm w-100';
                 button.innerHTML = '<i class="fas fa-check me-1"></i> Completed';
-                var entryCount = document.getElementById('entry-count');
-                if (entryCount) entryCount.textContent = data.totalEntries;
-                var entryCountText = document.getElementById('entry-count-text');
-                if (entryCountText) entryCountText.textContent = data.totalEntries;
-                var entryBadge = document.getElementById('entry-badge');
-                if (entryBadge) entryBadge.classList.remove('d-none');
-                var entriesSection = document.getElementById('entries-section');
-                if (entriesSection) entriesSection.classList.remove('d-none');
+                updateEntryCount(data.totalEntries, data.entriesEarned);
+                showToast('You earned +' + data.entriesEarned + ' entries!');
             } else {
-                alert(data.error || 'Could not complete action');
+                showToast(data.error || 'Could not complete action', 'danger');
+                button.disabled = false;
             }
         })
-        .catch(function(err) { alert('Something went wrong'); });
+        .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
     });
 });
+
+// ──── Share Actions ────
+document.querySelectorAll('.share-action-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var platform = this.dataset.platform;
+        var cid = this.dataset.campaignId;
+        var shareText = this.dataset.shareText || '';
+        var button = this;
+        var fullShareUrl = shareUrl;
+
+        if (platform === 'whatsapp') {
+            window.open('https://wa.me/?text=' + encodeURIComponent(shareText + fullShareUrl), '_blank');
+        } else if (platform === 'twitter') {
+            window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(fullShareUrl), '_blank');
+        } else if (platform === 'instagram') {
+            navigator.clipboard.writeText(fullShareUrl).then(function() {
+                showToast('Link copied! Now share it on your Instagram Story', 'info');
+            });
+        }
+
+        button.disabled = true;
+        postAction('/b2c/campaigns/' + cid + '/share', { platform: platform })
+        .then(function(data) {
+            if (data.success) {
+                button.className = 'btn btn-success btn-sm w-100';
+                button.innerHTML = '<i class="fas fa-check me-1"></i> Shared';
+                updateEntryCount(data.totalEntries, data.entriesEarned);
+                showToast('You earned +' + data.entriesEarned + ' entries for sharing!');
+            } else {
+                showToast(data.error || 'Could not record share', 'danger');
+                button.disabled = false;
+            }
+        })
+        .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
+    });
+});
+
+// ──── Daily Check-in ────
+document.querySelectorAll('.daily-checkin-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var cid = this.dataset.campaignId;
+        var button = this;
+        button.disabled = true;
+
+        postAction('/b2c/campaigns/' + cid + '/daily-checkin', {})
+        .then(function(data) {
+            if (data.success) {
+                button.className = 'btn btn-success btn-sm w-100';
+                button.innerHTML = '<i class="fas fa-check me-1"></i> Checked in Today';
+                updateEntryCount(data.totalEntries, data.entriesEarned);
+                showToast('Daily check-in complete! Day ' + data.checkInCount + ' streak');
+            } else {
+                showToast(data.error || 'Could not check in', 'danger');
+                button.disabled = false;
+            }
+        })
+        .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
+    });
+});
+
+// ──── Review Claim ────
+document.querySelectorAll('.review-claim-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        var cid = this.dataset.campaignId;
+        var button = this;
+        button.disabled = true;
+
+        postAction('/b2c/campaigns/' + cid + '/review-entry', {})
+        .then(function(data) {
+            if (data.success) {
+                button.className = 'btn btn-success btn-sm w-100';
+                button.innerHTML = '<i class="fas fa-check me-1"></i> Review Credited';
+                updateEntryCount(data.totalEntries, data.entriesEarned);
+                showToast('You earned +' + data.entriesEarned + ' entries for your review!');
+            } else {
+                if (data.redirectUrl) {
+                    showToast('Please write a review first', 'warning');
+                    setTimeout(function() { window.location.href = data.redirectUrl; }, 1500);
+                } else {
+                    showToast(data.error || 'Could not claim review entries', 'danger');
+                    button.disabled = false;
+                }
+            }
+        })
+        .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
+    });
+});
+
+// ──── Watch Trailer ────
+(function() {
+    var trailerStarted = false;
+    var trailerSeconds = 0;
+    var trailerInterval = null;
+    var REQUIRED_SECONDS = 15;
+
+    var playBtn = document.getElementById('playTrailerBtn');
+    if (playBtn) {
+        playBtn.addEventListener('click', function() {
+            var container = document.getElementById('trailerContainer');
+            var placeholder = document.getElementById('trailerPlaceholder');
+            if (!trailerUrl) {
+                showToast('Trailer not available', 'warning');
+                return;
+            }
+
+            var embedUrl = trailerUrl;
+            if (trailerUrl.includes('youtube.com/watch')) {
+                var vid = new URL(trailerUrl).searchParams.get('v');
+                if (vid) embedUrl = 'https://www.youtube.com/embed/' + vid + '?autoplay=1';
+            } else if (trailerUrl.includes('youtu.be/')) {
+                var vid = trailerUrl.split('youtu.be/')[1].split('?')[0];
+                embedUrl = 'https://www.youtube.com/embed/' + vid + '?autoplay=1';
+            }
+
+            if (placeholder) placeholder.remove();
+
+            var iframe = document.createElement('iframe');
+            iframe.src = embedUrl;
+            iframe.allow = 'autoplay; encrypted-media';
+            iframe.allowFullscreen = true;
+            container.appendChild(iframe);
+
+            document.getElementById('trailerProgress').classList.remove('d-none');
+            trailerStarted = true;
+            trailerInterval = setInterval(function() {
+                trailerSeconds++;
+                document.getElementById('trailerTimer').textContent = trailerSeconds;
+                var pct = Math.min(100, (trailerSeconds / REQUIRED_SECONDS) * 100);
+                document.getElementById('trailerProgressBar').style.width = pct + '%';
+                if (trailerSeconds >= REQUIRED_SECONDS) {
+                    clearInterval(trailerInterval);
+                    document.getElementById('claimTrailerBtn').classList.remove('d-none');
+                }
+            }, 1000);
+        });
+    }
+
+    var claimBtn = document.getElementById('claimTrailerBtn');
+    if (claimBtn) {
+        claimBtn.addEventListener('click', function() {
+            var cid = this.dataset.campaignId;
+            var button = this;
+            button.disabled = true;
+
+            postAction('/b2c/campaigns/' + cid + '/watch-trailer', {})
+            .then(function(data) {
+                if (data.success) {
+                    button.className = 'btn btn-success';
+                    button.innerHTML = '<i class="fas fa-check me-1"></i> Entries Earned';
+                    updateEntryCount(data.totalEntries, data.entriesEarned);
+                    showToast('You earned +' + data.entriesEarned + ' entries for watching!');
+                    var modal = bootstrap.Modal.getInstance(document.getElementById('trailerModal'));
+                    if (modal) setTimeout(function() { modal.hide(); }, 1500);
+                } else {
+                    showToast(data.error || 'Could not claim entries', 'danger');
+                    button.disabled = false;
+                }
+            })
+            .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
+        });
+    }
+
+    var trailerModal = document.getElementById('trailerModal');
+    if (trailerModal) {
+        trailerModal.addEventListener('hidden.bs.modal', function() {
+            if (trailerInterval) clearInterval(trailerInterval);
+            var iframe = trailerModal.querySelector('iframe');
+            if (iframe) iframe.remove();
+        });
+    }
+})();
+
+// ──── Fan Art Submission ────
+(function() {
+    var submitBtn = document.getElementById('submitFanArtBtn');
+    if (submitBtn) {
+        submitBtn.addEventListener('click', function() {
+            var cid = this.dataset.campaignId;
+            var url = document.getElementById('fanArtUrl').value.trim();
+            var text = document.getElementById('fanArtText').value.trim();
+            var button = this;
+
+            if (!url && !text) {
+                showToast('Please provide a link or description', 'warning');
+                return;
+            }
+
+            button.disabled = true;
+
+            postAction('/b2c/campaigns/' + cid + '/submit-fan-art', {
+                submissionUrl: url,
+                submissionText: text
+            })
+            .then(function(data) {
+                if (data.success) {
+                    updateEntryCount(data.totalEntries, data.entriesEarned);
+                    showToast('Fan art submitted! You earned +' + data.entriesEarned + ' entries. Total submissions: ' + data.submissionCount);
+                    document.getElementById('fanArtUrl').value = '';
+                    document.getElementById('fanArtText').value = '';
+                    var modal = bootstrap.Modal.getInstance(document.getElementById('fanArtModal'));
+                    if (modal) modal.hide();
+                    button.disabled = false;
+                } else {
+                    showToast(data.error || 'Could not submit', 'danger');
+                    button.disabled = false;
+                }
+            })
+            .catch(function() { showToast('Something went wrong', 'danger'); button.disabled = false; });
+        });
+    }
+})();
+
+// ──── Referral Link Copy ────
+function copyReferralLink() {
+    var input = document.getElementById('referralLinkInput');
+    if (input) {
+        navigator.clipboard.writeText(input.value).then(function() {
+            showToast('Referral link copied! Share it with friends to earn entries', 'info');
+        });
+    }
+}
+/*]]>*/
 </script>
 </body>
 </html>

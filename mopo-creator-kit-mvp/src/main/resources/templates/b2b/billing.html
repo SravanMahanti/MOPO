@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - Billing &amp; Subscription</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .plan-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 32px 28px;
+            text-align: center;
+            transition: all 0.25s cubic-bezier(0.16,1,0.3,1);
+            position: relative;
+        }
+        .plan-card:hover {
+            border-color: rgba(255,255,255,0.15);
+            transform: translateY(-4px);
+            box-shadow: 0 16px 48px rgba(0,0,0,0.35);
+        }
+        .plan-card.current {
+            border-color: var(--mopo-primary);
+            box-shadow: 0 0 0 1px var(--mopo-primary), 0 12px 40px rgba(198,40,40,0.15);
+        }
+        .plan-card.recommended {
+            border-color: var(--mopo-accent);
+        }
+        .plan-badge {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--mopo-primary);
+            color: #fff;
+            padding: 4px 16px;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .plan-badge.recommended {
+            background: var(--mopo-accent);
+            color: #000;
+        }
+        .plan-name {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+        }
+        .plan-price {
+            font-size: 2.5rem;
+            font-weight: 800;
+            color: #fff;
+            line-height: 1;
+        }
+        .plan-price span {
+            font-size: 1rem;
+            font-weight: 400;
+            color: var(--mopo-muted);
+        }
+        .plan-description {
+            color: var(--mopo-muted);
+            font-size: 0.9rem;
+            margin: 16px 0 24px;
+        }
+        .plan-features {
+            list-style: none;
+            padding: 0;
+            margin: 0 0 28px;
+            text-align: left;
+        }
+        .plan-features li {
+            padding: 8px 0;
+            color: rgba(255,255,255,0.8);
+            font-size: 0.9rem;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .plan-features li i {
+            width: 20px;
+            margin-right: 8px;
+        }
+        .plan-features li i.fa-check {
+            color: #4caf50;
+        }
+        .plan-features li i.fa-times {
+            color: rgba(255,255,255,0.2);
+        }
+        .plan-features li.disabled {
+            color: rgba(255,255,255,0.3);
+        }
+        .subscription-status {
+            background: linear-gradient(135deg, rgba(198,40,40,0.12), rgba(255,209,102,0.06));
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 16px;
+            padding: 28px;
+            margin-bottom: 32px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-badge.active {
+            background: rgba(76,175,80,0.15);
+            color: #4caf50;
+        }
+        .status-badge.free {
+            background: rgba(255,255,255,0.1);
+            color: var(--mopo-muted);
+        }
+        .status-badge.past-due {
+            background: rgba(255,152,0,0.15);
+            color: #ff9800;
+        }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i {
+            margin-right: 12px;
+            width: 20px;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .user-dropdown {
+            background: rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 8px 15px;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto align-items-center">
+            <li class="nav-item me-3">
+                <div data-theme-switcher></div>
+            </li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user-circle me-2"></i>
+                    <span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
+                    <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
+                    <a class="dropdown-item" href="/b2b/billing"><i class="fas fa-credit-card me-2"></i> Billing</a>
+                    <div class="dropdown-divider"></div>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger">
+                            <i class="fas fa-sign-out-alt me-2"></i> Logout
+                        </button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link">
+                <i class="fas fa-tachometer-alt"></i> Dashboard
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-film"></i> My Promotions
+            </a>
+            <a href="/b2b/campaigns" class="sidebar-link">
+                <i class="fas fa-bullhorn"></i> Campaigns
+            </a>
+            <a href="/b2b/supercuts" class="sidebar-link">
+                <i class="fas fa-cut"></i> Supercuts
+            </a>
+
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">Analytics Suite</div>
+
+            <a href="/b2b/analytics" class="sidebar-link">
+                <i class="fas fa-chart-pie"></i> Overview
+            </a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link">
+                <i class="fas fa-ticket-alt"></i> Box Office
+            </a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link">
+                <i class="fas fa-shield-alt"></i> Piracy Detection
+            </a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link">
+                <i class="fas fa-comments"></i> Movie Talk
+            </a>
+
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <a href="/b2b/billing" class="sidebar-link active">
+                <i class="fas fa-credit-card"></i> Billing
+            </a>
+            <a href="#" class="sidebar-link">
+                <i class="fas fa-cog"></i> Settings
+            </a>
+        </div>
+
+        <div class="col-md-10 main-content">
+            <h2 class="text-white mb-1"><i class="fas fa-credit-card me-2"></i> Billing &amp; Subscription</h2>
+            <p class="text-muted mb-4">Manage your subscription plan and billing details.</p>
+
+            <div th:if="${param.success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i> Your subscription has been activated successfully!
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <div th:if="${param.cancelled}" class="alert alert-warning alert-dismissible fade show" role="alert">
+                <i class="fas fa-info-circle me-2"></i> Checkout was cancelled. You can try again anytime.
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i> <span th:text="${error}">Error</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <!-- Current Subscription Status -->
+            <div class="subscription-status">
+                <div class="d-flex justify-content-between align-items-center flex-wrap">
+                    <div>
+                        <h5 class="text-white mb-1">Current Plan</h5>
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="plan-name mb-0" th:text="${currentTier}">FREE</span>
+                            <span th:if="${currentSubscription != null}" class="status-badge"
+                                  th:classappend="${currentSubscription.status.name() == 'ACTIVE' ? 'active' : (currentSubscription.status.name() == 'PAST_DUE' ? 'past-due' : 'free')}"
+                                  th:text="${currentSubscription.status}">ACTIVE</span>
+                            <span th:if="${currentSubscription == null}" class="status-badge free">FREE TIER</span>
+                        </div>
+                    </div>
+                    <div th:if="${currentSubscription != null}" class="text-end">
+                        <p class="text-muted mb-0 small">
+                            Current period ends:
+                            <span th:text="${currentSubscription.currentPeriodEnd != null ? #temporals.format(currentSubscription.currentPeriodEnd, 'MMM dd, yyyy') : 'N/A'}">Jan 1, 2026</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Subscription Plans -->
+            <h4 class="text-white mb-3">Choose Your Plan</h4>
+            <div class="row g-4 mb-5">
+                <div th:each="plan : ${plans}" class="col-lg-3 col-md-6">
+                    <div class="plan-card"
+                         th:classappend="${plan.tier.name() == currentTier ? 'current' : ''} + ' ' + ${plan.tier.name() == 'PRO' ? 'recommended' : ''}">
+
+                        <span th:if="${plan.tier.name() == currentTier}" class="plan-badge">Current Plan</span>
+                        <span th:if="${plan.tier.name() != currentTier && plan.tier.name() == 'PRO'}" class="plan-badge recommended">Recommended</span>
+
+                        <div class="plan-name" th:text="${plan.name}">Starter</div>
+                        <div class="plan-price">
+                            <span th:if="${plan.monthlyPriceUsd.intValue() > 0}">$</span>
+                            <span th:text="${plan.monthlyPriceUsd.intValue() == 0 ? 'Free' : plan.monthlyPriceUsd.intValue()}">99</span>
+                            <span th:if="${plan.monthlyPriceUsd.intValue() > 0}">/mo</span>
+                        </div>
+                        <p class="plan-description" th:text="${plan.description}">For indie filmmakers</p>
+
+                        <ul class="plan-features">
+                            <li>
+                                <i class="fas" th:classappend="${plan.maxCampaigns != null ? 'fa-check' : 'fa-infinity'}"></i>
+                                <span th:text="${plan.maxCampaigns != null ? plan.maxCampaigns + ' campaigns' : 'Unlimited campaigns'}">5 campaigns</span>
+                            </li>
+                            <li>
+                                <i class="fas" th:classappend="${plan.maxMovies != null ? 'fa-check' : 'fa-infinity'}"></i>
+                                <span th:text="${plan.maxMovies != null ? plan.maxMovies + ' movies' : 'Unlimited movies'}">10 movies</span>
+                            </li>
+                            <li th:classappend="${plan.piracyDetection ? '' : 'disabled'}">
+                                <i class="fas" th:classappend="${plan.piracyDetection ? 'fa-check' : 'fa-times'}"></i>
+                                Piracy Detection
+                            </li>
+                            <li th:classappend="${plan.aiValuation ? '' : 'disabled'}">
+                                <i class="fas" th:classappend="${plan.aiValuation ? 'fa-check' : 'fa-times'}"></i>
+                                AI Valuation Engine
+                            </li>
+                            <li th:classappend="${plan.advancedAnalytics ? '' : 'disabled'}">
+                                <i class="fas" th:classappend="${plan.advancedAnalytics ? 'fa-check' : 'fa-times'}"></i>
+                                Advanced Analytics
+                            </li>
+                        </ul>
+
+                        <div th:if="${plan.tier.name() == currentTier}">
+                            <button class="btn btn-outline-light w-100" disabled>Current Plan</button>
+                        </div>
+                        <div th:if="${plan.tier.name() != currentTier && plan.monthlyPriceUsd.intValue() == 0}">
+                            <button class="btn btn-outline-light w-100" disabled>Free Tier</button>
+                        </div>
+                        <div th:if="${plan.tier.name() != currentTier && plan.monthlyPriceUsd.intValue() > 0}">
+                            <form th:if="${stripeEnabled}" th:action="@{/b2b/billing/subscribe}" method="post">
+                                <input type="hidden" name="planId" th:value="${plan.id}">
+                                <button type="submit" class="btn w-100"
+                                        th:classappend="${plan.tier.name() == 'PRO' ? 'btn-warning' : 'btn-primary'}">
+                                    <i class="fas fa-arrow-up me-1"></i> Upgrade
+                                </button>
+                            </form>
+                            <div th:if="${!stripeEnabled}" class="text-center">
+                                <button class="btn btn-secondary w-100" disabled>
+                                    <i class="fas fa-lock me-1"></i> Coming Soon
+                                </button>
+                                <small class="text-muted d-block mt-2">Billing setup in progress</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Enterprise Contact -->
+            <div class="subscription-status text-center">
+                <h5 class="text-white mb-2">Need a Custom Plan?</h5>
+                <p class="text-muted mb-3">For large studios with custom requirements, volume discounts, or dedicated support.</p>
+                <a href="mailto:sales@mopo.com" class="btn btn-outline-light">
+                    <i class="fas fa-envelope me-2"></i> Contact Sales
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -96,27 +96,148 @@ public class CampaignService {
 
     @Transactional
     public CampaignEntry enterCampaign(Long campaignId, User user, EntryActionType actionType) {
-        Campaign campaign = campaignRepository.findById(campaignId)
-                .orElseThrow(() -> new IllegalArgumentException("Campaign not found"));
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction matchingAction = validateActionEnabled(campaignId, actionType);
 
-        if (!campaign.isLive()) {
-            throw new IllegalStateException("Campaign is not currently accepting entries");
+        if (!actionType.isRepeatable()) {
+            if (entryRepository.existsByCampaignIdAndUserIdAndActionType(campaignId, user.getId(), actionType)) {
+                throw new IllegalStateException("You have already completed this action");
+            }
         }
-
-        Optional<CampaignEntry> existing = entryRepository
-                .findByCampaignIdAndUserIdAndActionType(campaignId, user.getId(), actionType);
-        if (existing.isPresent()) {
-            throw new IllegalStateException("You have already completed this action");
-        }
-
-        List<CampaignEntryAction> enabledActions = entryActionRepository.findByCampaignIdAndEnabledTrue(campaignId);
-        CampaignEntryAction matchingAction = enabledActions.stream()
-                .filter(a -> a.getActionType() == actionType)
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("This action is not available for this campaign"));
 
         CampaignEntry entry = new CampaignEntry(campaign, user, actionType, matchingAction.getEntriesAwarded());
         return entryRepository.save(entry);
+    }
+
+    @Transactional
+    public CampaignEntry dailyCheckIn(Long campaignId, User user) {
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.DAILY_CHECK_IN);
+        LocalDate today = LocalDate.now();
+
+        if (entryRepository.existsByCampaignIdAndUserIdAndActionTypeAndEntryDate(
+                campaignId, user.getId(), EntryActionType.DAILY_CHECK_IN, today)) {
+            throw new IllegalStateException("You have already checked in today. Come back tomorrow!");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, user, EntryActionType.DAILY_CHECK_IN, action.getEntriesAwarded());
+        entry.setEntryDate(today);
+        return entryRepository.save(entry);
+    }
+
+    @Transactional
+    public CampaignEntry shareOnPlatform(Long campaignId, User user, EntryActionType shareType) {
+        if (shareType != EntryActionType.SHARE_WHATSAPP
+                && shareType != EntryActionType.SHARE_INSTAGRAM
+                && shareType != EntryActionType.SHARE_TWITTER) {
+            throw new IllegalArgumentException("Invalid share action type");
+        }
+
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, shareType);
+
+        if (entryRepository.existsByCampaignIdAndUserIdAndActionType(campaignId, user.getId(), shareType)) {
+            throw new IllegalStateException("You have already shared on this platform");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, user, shareType, action.getEntriesAwarded());
+        return entryRepository.save(entry);
+    }
+
+    public String generateReferralCode(Long campaignId, Long userId) {
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("mopo:" + campaignId + ":" + userId).getBytes());
+    }
+
+    public Map<String, Long> parseReferralCode(String code) {
+        try {
+            String decoded = new String(Base64.getUrlDecoder().decode(code));
+            String[] parts = decoded.split(":");
+            if (parts.length == 3 && "mopo".equals(parts[0])) {
+                return Map.of("campaignId", Long.parseLong(parts[1]), "userId", Long.parseLong(parts[2]));
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
+    @Transactional
+    public CampaignEntry processReferral(Long campaignId, User referrer, User referredUser) {
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.REFER_FRIEND);
+
+        if (referrer.getId().equals(referredUser.getId())) {
+            throw new IllegalStateException("You cannot refer yourself");
+        }
+
+        if (entryRepository.existsByCampaignIdAndUserIdAndActionTypeAndReferredUserId(
+                campaignId, referrer.getId(), EntryActionType.REFER_FRIEND, referredUser.getId())) {
+            throw new IllegalStateException("You have already earned a referral for this user");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, referrer, EntryActionType.REFER_FRIEND, action.getEntriesAwarded());
+        entry.setReferralCode(generateReferralCode(campaignId, referrer.getId()));
+        entry.setReferredUser(referredUser);
+        return entryRepository.save(entry);
+    }
+
+    @Transactional
+    public CampaignEntry enterViaReview(Long campaignId, User user) {
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.WRITE_REVIEW);
+
+        if (entryRepository.existsByCampaignIdAndUserIdAndActionType(
+                campaignId, user.getId(), EntryActionType.WRITE_REVIEW)) {
+            throw new IllegalStateException("You have already earned entries for writing a review");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, user, EntryActionType.WRITE_REVIEW, action.getEntriesAwarded());
+        return entryRepository.save(entry);
+    }
+
+    @Transactional
+    public CampaignEntry watchTrailer(Long campaignId, User user) {
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.WATCH_TRAILER);
+
+        if (entryRepository.existsByCampaignIdAndUserIdAndActionType(
+                campaignId, user.getId(), EntryActionType.WATCH_TRAILER)) {
+            throw new IllegalStateException("You have already earned entries for watching the trailer");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, user, EntryActionType.WATCH_TRAILER, action.getEntriesAwarded());
+        return entryRepository.save(entry);
+    }
+
+    @Transactional
+    public CampaignEntry submitFanArt(Long campaignId, User user, String submissionUrl, String submissionText) {
+        Campaign campaign = validateLiveCampaign(campaignId);
+        CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.SUBMIT_FAN_ART);
+
+        if ((submissionUrl == null || submissionUrl.isBlank())
+                && (submissionText == null || submissionText.isBlank())) {
+            throw new IllegalArgumentException("Please provide a URL or description for your submission");
+        }
+
+        CampaignEntry entry = new CampaignEntry(campaign, user, EntryActionType.SUBMIT_FAN_ART, action.getEntriesAwarded());
+        entry.setSubmissionUrl(submissionUrl);
+        entry.setSubmissionText(submissionText);
+        return entryRepository.save(entry);
+    }
+
+    private Campaign validateLiveCampaign(Long campaignId) {
+        Campaign campaign = campaignRepository.findById(campaignId)
+                .orElseThrow(() -> new IllegalArgumentException("Campaign not found"));
+        if (!campaign.isLive()) {
+            throw new IllegalStateException("Campaign is not currently accepting entries");
+        }
+        return campaign;
+    }
+
+    private CampaignEntryAction validateActionEnabled(Long campaignId, EntryActionType actionType) {
+        return entryActionRepository.findByCampaignIdAndEnabledTrue(campaignId).stream()
+                .filter(a -> a.getActionType() == actionType)
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("This action is not available for this campaign"));
     }
 
     public int getUserEntryCount(Long campaignId, Long userId) {
@@ -132,10 +253,40 @@ public class CampaignService {
     }
 
     public Set<EntryActionType> getCompletedActions(Long campaignId, Long userId) {
-        return entryRepository.findByCampaignIdAndUserId(campaignId, userId)
-                .stream()
+        List<CampaignEntry> entries = entryRepository.findByCampaignIdAndUserId(campaignId, userId);
+        Set<EntryActionType> completed = entries.stream()
                 .map(CampaignEntry::getActionType)
                 .collect(Collectors.toSet());
+        // Daily check-in is only "completed" if done today
+        if (completed.contains(EntryActionType.DAILY_CHECK_IN)) {
+            boolean checkedInToday = entries.stream()
+                    .anyMatch(e -> e.getActionType() == EntryActionType.DAILY_CHECK_IN
+                            && LocalDate.now().equals(e.getEntryDate()));
+            if (!checkedInToday) {
+                completed.remove(EntryActionType.DAILY_CHECK_IN);
+            }
+        }
+        return completed;
+    }
+
+    public long getDailyCheckInCount(Long campaignId, Long userId) {
+        return entryRepository.countDailyCheckIns(campaignId, userId);
+    }
+
+    public long getReferralCount(Long campaignId, Long userId) {
+        return entryRepository.countReferrals(campaignId, userId);
+    }
+
+    public long getFanArtCount(Long campaignId, Long userId) {
+        return entryRepository.countFanArtSubmissions(campaignId, userId);
+    }
+
+    public List<CampaignEntry> getFanArtSubmissions(Long campaignId) {
+        return entryRepository.findByCampaignIdAndActionType(campaignId, EntryActionType.SUBMIT_FAN_ART);
+    }
+
+    public String getShareUrl(Long campaignId, String baseUrl) {
+        return baseUrl + "/b2c/campaigns/" + campaignId;
     }
 
     // ──── Winner Selection ────
@@ -300,16 +451,24 @@ public class CampaignService {
     }
 
     public String getCampaignTypeLabel(CampaignType type) {
-        return switch (type) {
+        return type != null ? switch (type) {
             case MEET_AND_GREET -> "Meet & Greet";
             case PREMIERE_TICKETS -> "Premiere Tickets";
-            case SIGNED_MERCHANDISE -> "Signed Merchandise";
+            case SIGNED_MERCHANDISE -> "Signed Merch";
             case VIDEO_CALL_WITH_STAR -> "Video Call with Star";
             case EXCLUSIVE_SCREENING -> "Exclusive Screening";
             case FAN_EVENT -> "Fan Event";
             case EARLY_TRAILER_ACCESS -> "Early Trailer Access";
             case CUSTOM_PRIZE -> "Custom Prize";
-        };
+        } : "";
+    }
+
+    public String getCampaignTypeDescription(CampaignType type) {
+        return type != null ? type.getDescription() : "";
+    }
+
+    public String getCampaignTypeExample(CampaignType type) {
+        return type != null ? type.getExample() : "";
     }
 
     public String getWinnerSelectionMethodLabel(WinnerSelectionMethod method) {
@@ -331,6 +490,7 @@ public class CampaignService {
             case WATCH_TRAILER -> "Watch Trailer";
             case COMPLETE_QUIZ -> "Complete Quiz";
             case DAILY_CHECK_IN -> "Daily Check-in";
+            case SUBMIT_FAN_ART -> "Submit Fan Art / UGC";
         };
     }
 
@@ -345,6 +505,22 @@ public class CampaignService {
             case WATCH_TRAILER -> "fas fa-play-circle";
             case COMPLETE_QUIZ -> "fas fa-question-circle";
             case DAILY_CHECK_IN -> "fas fa-calendar-check";
+            case SUBMIT_FAN_ART -> "fas fa-paint-brush";
+        };
+    }
+
+    public String getActionTypeDescription(EntryActionType type) {
+        return switch (type) {
+            case ONE_CLICK_ENTER -> "One click to enter the campaign";
+            case SHARE_WHATSAPP -> "Share this campaign on WhatsApp";
+            case SHARE_INSTAGRAM -> "Share this campaign on Instagram";
+            case SHARE_TWITTER -> "Tweet about this campaign";
+            case REFER_FRIEND -> "Invite friends to join — earn entries for each signup";
+            case WRITE_REVIEW -> "Write a review for the campaign movie";
+            case WATCH_TRAILER -> "Watch the full movie trailer";
+            case COMPLETE_QUIZ -> "Answer quiz questions correctly";
+            case DAILY_CHECK_IN -> "Check in daily for bonus entries";
+            case SUBMIT_FAN_ART -> "Submit fan art, video reactions, or creative content";
         };
     }
 }

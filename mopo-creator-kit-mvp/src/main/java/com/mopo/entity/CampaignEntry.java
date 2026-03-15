@@ -1,11 +1,11 @@
 package com.mopo.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "campaign_entry",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"campaign_id", "user_id", "action_type"}))
+@Table(name = "campaign_entry")
 public class CampaignEntry {
 
     @Id
@@ -28,6 +28,21 @@ public class CampaignEntry {
     private Integer entriesEarned;
 
     private LocalDateTime enteredAt;
+
+    private LocalDate entryDate;
+
+    @Column(length = 100)
+    private String referralCode;
+
+    @ManyToOne
+    @JoinColumn(name = "referred_user_id")
+    private User referredUser;
+
+    @Column(length = 500)
+    private String submissionUrl;
+
+    @Column(length = 2000)
+    private String submissionText;
 
     public CampaignEntry() {
         this.enteredAt = LocalDateTime.now();
@@ -58,4 +73,19 @@ public class CampaignEntry {
 
     public LocalDateTime getEnteredAt() { return enteredAt; }
     public void setEnteredAt(LocalDateTime enteredAt) { this.enteredAt = enteredAt; }
+
+    public LocalDate getEntryDate() { return entryDate; }
+    public void setEntryDate(LocalDate entryDate) { this.entryDate = entryDate; }
+
+    public String getReferralCode() { return referralCode; }
+    public void setReferralCode(String referralCode) { this.referralCode = referralCode; }
+
+    public User getReferredUser() { return referredUser; }
+    public void setReferredUser(User referredUser) { this.referredUser = referredUser; }
+
+    public String getSubmissionUrl() { return submissionUrl; }
+    public void setSubmissionUrl(String submissionUrl) { this.submissionUrl = submissionUrl; }
+
+    public String getSubmissionText() { return submissionText; }
+    public void setSubmissionText(String submissionText) { this.submissionText = submissionText; }
 }

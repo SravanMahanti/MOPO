@@ -256,9 +256,14 @@
                                 </span>
                                 <span th:if="${campaign.startDate == null && campaign.endDate == null}" class="text-muted">No dates set</span>
                             </div>
-                            <a th:href="@{/b2b/campaigns/{id}(id=${campaign.id})}" class="btn btn-outline-light btn-sm w-100">
-                                <i class="fas fa-eye me-1"></i> View
-                            </a>
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/b2b/campaigns/{id}(id=${campaign.id})}" class="btn btn-outline-light btn-sm flex-fill">
+                                    <i class="fas fa-eye me-1"></i> View
+                                </a>
+                                <a th:href="@{/b2b/campaigns/{id}/analytics(id=${campaign.id})}" class="btn btn-outline-info btn-sm">
+                                    <i class="fas fa-chart-line"></i>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>

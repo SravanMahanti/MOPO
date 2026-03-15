@@ -21,4 +21,7 @@ public interface FanActivityRepository extends JpaRepository<FanActivity, Long> 
 
     @Query("SELECT fa FROM FanActivity fa WHERE fa.user.id IN :userIds ORDER BY fa.activityAt DESC")
     List<FanActivity> findByUserIdInOrderByActivityAtDesc(@Param("userIds") List<Long> userIds);
+
+    @Query("SELECT COUNT(fa) FROM FanActivity fa WHERE fa.promotion IS NOT NULL AND fa.activityType <> 'VIEW_PROMOTION'")
+    long countPromotionEngagements();
 }

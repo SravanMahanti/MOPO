@@ -206,6 +206,9 @@
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        <a th:href="@{/b2b/campaigns/{id}/analytics(id=${campaign.id})}" class="btn btn-outline-info">
+                            <i class="fas fa-chart-line me-1"></i> Full Analytics
+                        </a>
                         <form th:if="${campaign.status.name() == 'DRAFT'}" th:action="@{/b2b/campaigns/{id}/activate(id=${campaign.id})}" method="post" class="d-inline">
                             <button type="submit" class="btn btn-success">
                                 <i class="fas fa-play-circle me-1"></i> Go Live
@@ -229,7 +232,12 @@
 
             <!-- Analytics Dashboard -->
             <div th:if="${analytics != null}" class="mb-4">
-                <h4 class="text-white mb-3"><i class="fas fa-chart-bar me-2"></i> Analytics</h4>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="text-white mb-0"><i class="fas fa-chart-bar me-2"></i> Analytics</h4>
+                    <a th:href="@{/b2b/campaigns/{id}/analytics(id=${campaign.id})}" class="btn btn-outline-warning btn-sm">
+                        <i class="fas fa-chart-line me-1"></i> Full Analytics Dashboard
+                    </a>
+                </div>
                 <div class="row mb-4">
                     <div class="col-md-3 col-6 mb-3">
                         <div class="stats-card">

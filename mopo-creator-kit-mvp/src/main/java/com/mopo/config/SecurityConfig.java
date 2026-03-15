@@ -11,6 +11,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 
 @Configuration
 @EnableWebSecurity
@@ -25,8 +26,13 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
+            .csrf(csrf -> csrf
+                .ignoringRequestMatchers(new AntPathRequestMatcher("/webhooks/**"))
+            )
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll()
+                .requestMatchers("/webhooks/**").permitAll()
+                .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/b2b/**").hasRole("B2B_USER")
                 .requestMatchers("/b2c/**").hasRole("B2C_USER")
                 .anyRequest().authenticated()
@@ -50,9 +56,12 @@ public class SecurityConfig {
         return (request, response, authentication) -> {
             var authorities = authentication.getAuthorities();
             String redirectUrl = "/";
-            
+
             for (var authority : authorities) {
-                if (authority.getAuthority().equals("ROLE_B2B_USER")) {
+                if (authority.getAuthority().equals("ROLE_ADMIN")) {
+                    redirectUrl = "/b2b/dashboard";
+                    break;
+                } else if (authority.getAuthority().equals("ROLE_B2B_USER")) {
                     redirectUrl = "/b2b/dashboard";
                     break;
                 } else if (authority.getAuthority().equals("ROLE_B2C_USER")) {
@@ -60,7 +69,7 @@ public class SecurityConfig {
                     break;
                 }
             }
-            
+
             response.sendRedirect(redirectUrl);
         };
     }

@@ -2,8 +2,10 @@ package com.mopo.controller;
 
 import com.mopo.entity.Promotion;
 import com.mopo.entity.User;
+import com.mopo.repository.FanActivityRepository;
+import com.mopo.repository.FanCommentRepository;
 import com.mopo.repository.PromotionRepository;
-import com.mopo.repository.UserRepository;
+import com.mopo.service.TenantService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.Optional;
 
 @Controller
@@ -21,19 +24,38 @@ import java.util.Optional;
 public class B2BController {
 
     private final PromotionRepository promotionRepository;
-    private final UserRepository userRepository;
+    private final TenantService tenantService;
+    private final FanActivityRepository fanActivityRepository;
+    private final FanCommentRepository fanCommentRepository;
 
-    public B2BController(PromotionRepository promotionRepository, UserRepository userRepository) {
+    public B2BController(PromotionRepository promotionRepository,
+                          TenantService tenantService,
+                          FanActivityRepository fanActivityRepository,
+                          FanCommentRepository fanCommentRepository) {
         this.promotionRepository = promotionRepository;
-        this.userRepository = userRepository;
+        this.tenantService = tenantService;
+        this.fanActivityRepository = fanActivityRepository;
+        this.fanCommentRepository = fanCommentRepository;
     }
 
     @GetMapping("/dashboard")
     public String dashboard(Authentication authentication, Model model) {
-        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        User user = tenantService.resolveUser(authentication);
         model.addAttribute("user", user);
-        model.addAttribute("promotions", promotionRepository.findAll());
-        model.addAttribute("totalPromotions", promotionRepository.count());
+
+        List<Promotion> promotions = promotionRepository.findByOwnerId(user.getId());
+        model.addAttribute("promotions", promotions);
+        model.addAttribute("totalPromotions", promotions.size());
+
+        long totalViews = promotionRepository.sumViewCountsByOwnerId(user.getId());
+        model.addAttribute("totalViews", totalViews);
+
+        long totalEngagements = fanActivityRepository.countPromotionEngagements();
+        double engagementRate = totalViews > 0
+                ? Math.round((double) totalEngagements / totalViews * 1000.0) / 10.0
+                : 0.0;
+        model.addAttribute("engagementRate", engagementRate);
+
         return "b2b/dashboard";
     }
 
@@ -43,24 +65,33 @@ public class B2BController {
             @RequestParam String description,
             @RequestParam(required = false) String imageUrl,
             @RequestParam(required = false) String videoUrl,
+            Authentication authentication,
             RedirectAttributes redirectAttributes) {
-        
+
+        User owner = tenantService.resolveUser(authentication);
         Promotion promotion = new Promotion(title, description, imageUrl, videoUrl);
+        promotion.setOwner(owner);
         promotionRepository.save(promotion);
         redirectAttributes.addFlashAttribute("success", "Promotion created successfully!");
         return "redirect:/b2b/dashboard";
     }
 
     @PostMapping("/promotions/{id}/delete")
-    public String deletePromotion(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        promotionRepository.deleteById(id);
-        redirectAttributes.addFlashAttribute("success", "Promotion deleted successfully!");
+    public String deletePromotion(@PathVariable Long id, Authentication authentication,
+                                  RedirectAttributes redirectAttributes) {
+        User owner = tenantService.resolveUser(authentication);
+        Optional<Promotion> promotion = promotionRepository.findByIdAndOwnerId(id, owner.getId());
+        if (promotion.isPresent()) {
+            promotionRepository.delete(promotion.get());
+            redirectAttributes.addFlashAttribute("success", "Promotion deleted successfully!");
+        }
         return "redirect:/b2b/dashboard";
     }
 
     @GetMapping("/promotions/{id}/edit")
-    public String editPromotionPage(@PathVariable Long id, Model model) {
-        Optional<Promotion> promotion = promotionRepository.findById(id);
+    public String editPromotionPage(@PathVariable Long id, Authentication authentication, Model model) {
+        User owner = tenantService.resolveUser(authentication);
+        Optional<Promotion> promotion = promotionRepository.findByIdAndOwnerId(id, owner.getId());
         if (promotion.isEmpty()) {
             return "redirect:/b2b/dashboard";
         }
@@ -75,9 +106,11 @@ public class B2BController {
             @RequestParam String description,
             @RequestParam(required = false) String imageUrl,
             @RequestParam(required = false) String videoUrl,
+            Authentication authentication,
             RedirectAttributes redirectAttributes) {
-        
-        Optional<Promotion> optPromotion = promotionRepository.findById(id);
+
+        User owner = tenantService.resolveUser(authentication);
+        Optional<Promotion> optPromotion = promotionRepository.findByIdAndOwnerId(id, owner.getId());
         if (optPromotion.isPresent()) {
             Promotion promotion = optPromotion.get();
             promotion.setTitle(title);

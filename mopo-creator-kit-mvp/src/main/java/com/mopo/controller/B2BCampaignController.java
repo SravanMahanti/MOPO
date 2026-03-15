@@ -3,7 +3,9 @@ package com.mopo.controller;
 import com.mopo.entity.*;
 import com.mopo.repository.MovieRepository;
 import com.mopo.repository.UserRepository;
+import com.mopo.service.CampaignAnalyticsService;
 import com.mopo.service.CampaignService;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -19,13 +21,16 @@ import java.util.*;
 public class B2BCampaignController {
 
     private final CampaignService campaignService;
+    private final CampaignAnalyticsService analyticsService;
     private final UserRepository userRepository;
     private final MovieRepository movieRepository;
 
     public B2BCampaignController(CampaignService campaignService,
+                                  CampaignAnalyticsService analyticsService,
                                   UserRepository userRepository,
                                   MovieRepository movieRepository) {
         this.campaignService = campaignService;
+        this.analyticsService = analyticsService;
         this.userRepository = userRepository;
         this.movieRepository = movieRepository;
     }
@@ -161,6 +166,34 @@ public class B2BCampaignController {
             }
         }
         return "redirect:/b2b/campaigns/" + id;
+    }
+
+    @GetMapping("/{id}/analytics")
+    public String analyticsDashboard(@PathVariable Long id, Authentication authentication, Model model) {
+        User user = getUser(authentication);
+        Optional<Campaign> campaignOpt = campaignService.findById(id);
+        if (campaignOpt.isEmpty() || !campaignOpt.get().getCreatedBy().getId().equals(user.getId())) {
+            return "redirect:/b2b/campaigns";
+        }
+
+        Campaign campaign = campaignOpt.get();
+        model.addAttribute("user", user);
+        model.addAttribute("campaign", campaign);
+        model.addAttribute("a", analyticsService.getFullAnalytics(id));
+        model.addAttribute("campaignService", campaignService);
+        return "b2b/campaigns/analytics";
+    }
+
+    @GetMapping("/{id}/analytics/data")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> analyticsData(@PathVariable Long id, Authentication authentication) {
+        User user = getUser(authentication);
+        Optional<Campaign> campaignOpt = campaignService.findById(id);
+        if (campaignOpt.isEmpty() || !campaignOpt.get().getCreatedBy().getId().equals(user.getId())) {
+            return ResponseEntity.notFound().build();
+        }
+
+        return ResponseEntity.ok(analyticsService.getFullAnalytics(id));
     }
 
     private User getUser(Authentication authentication) {

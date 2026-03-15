@@ -215,17 +215,21 @@ public class B2CController {
 
     @GetMapping("/promotions/{id}")
     public String viewPromotion(@PathVariable Long id, Model model, Authentication authentication) {
-        Optional<Promotion> promotion = promotionRepository.findById(id);
-        if (promotion.isEmpty()) {
+        Optional<Promotion> promotionOpt = promotionRepository.findById(id);
+        if (promotionOpt.isEmpty()) {
             return "redirect:/b2c/dashboard";
         }
+        Promotion promotion = promotionOpt.get();
+        promotion.incrementViewCount();
+        promotionRepository.save(promotion);
+
         User user = userRepository.findByEmail(authentication.getName()).orElse(null);
         model.addAttribute("user", user);
-        model.addAttribute("promotion", promotion.get());
+        model.addAttribute("promotion", promotion);
         model.addAttribute("comments", fanSocialService.getPromotionComments(id));
 
         if (user != null) {
-            fanActivityRepository.save(new FanActivity(user, promotion.get(), "VIEW_PROMOTION"));
+            fanActivityRepository.save(new FanActivity(user, promotion, "VIEW_PROMOTION"));
         }
 
         return "b2c/promotion-details";
