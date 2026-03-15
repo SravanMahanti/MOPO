@@ -27,11 +27,16 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(csrf -> csrf
-                .ignoringRequestMatchers(new AntPathRequestMatcher("/webhooks/**"))
+                .ignoringRequestMatchers(
+                    new AntPathRequestMatcher("/webhooks/**"),
+                    new AntPathRequestMatcher("/api/**"),
+                    new AntPathRequestMatcher("/login")
+                )
             )
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll()
                 .requestMatchers("/webhooks/**").permitAll()
+                .requestMatchers("/api/**").authenticated()
                 .requestMatchers("/admin/**").hasRole("ADMIN")
                 .requestMatchers("/b2b/**").hasRole("B2B_USER")
                 .requestMatchers("/b2c/**").hasRole("B2C_USER")
