@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Live Campaigns - MOPO</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .hero-campaigns {
+            background: linear-gradient(135deg, rgba(198,40,40,0.2), rgba(255,209,102,0.15));
+            border-radius: 20px;
+            padding: 50px 40px;
+            margin-bottom: 40px;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero-campaigns::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 60%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,209,102,0.12) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .section-title {
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+        .section-title i { margin-right: 8px; }
+
+        /* Campaign cards - same hover effects as B2C movie cards */
+        .campaign-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: none;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+        }
+        .campaign-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 50px rgba(198,40,40,0.2);
+        }
+        .campaign-card.win-card {
+            background: linear-gradient(180deg, rgba(255,209,102,0.2), rgba(255,209,102,0.05));
+            border: 1px solid rgba(255,209,102,0.3);
+        }
+        .campaign-card.win-card:hover {
+            box-shadow: 0 20px 50px rgba(255,209,102,0.25);
+        }
+        .campaign-image-wrap {
+            position: relative;
+            height: 200px;
+            overflow: hidden;
+        }
+        .campaign-image {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s;
+        }
+        .campaign-card:hover .campaign-image {
+            transform: scale(1.1);
+        }
+        .campaign-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            padding: 50px 15px 15px;
+        }
+        .campaign-type-badge {
+            display: inline-block;
+            background: var(--mopo-primary);
+            color: #fff;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .campaign-type-badge.gold {
+            background: linear-gradient(135deg, #d4af37, #f4e4a6);
+            color: #1a1a2e;
+        }
+        .entered-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: rgba(76, 175, 80, 0.9);
+            color: #fff;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            z-index: 2;
+        }
+        .countdown-badge {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(0,0,0,0.75);
+            color: #ffc107;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            z-index: 2;
+        }
+        .user-nav {
+            background: rgba(255,255,255,0.08);
+            border-radius: 25px;
+            padding: 5px 5px 5px 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: var(--mopo-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+        }
+        .empty-state i {
+            display: block;
+            margin-bottom: 15px;
+            opacity: 0.4;
+        }
+        .past-card .campaign-overlay {
+            opacity: 0.85;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/dashboard">
+                    <i class="fas fa-fire me-1"></i> Discover
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link active" href="/b2c/campaigns">
+                    <i class="fas fa-trophy me-1"></i> Campaigns
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/community">
+                    <i class="fas fa-users me-1"></i> Community
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/favorites">
+                    <i class="fas fa-heart me-1"></i> Favorites
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/watchlist">
+                    <i class="fas fa-bookmark me-1"></i> Watchlist
+                </a>
+            </li>
+        </ul>
+        <div class="me-3 d-flex align-items-center">
+            <div data-theme-switcher></div>
+        </div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> Profile</a>
+                <a class="dropdown-item" href="/b2c/favorites"><i class="fas fa-heart me-2"></i> Favorites</a>
+                <a class="dropdown-item" href="/b2c/watchlist"><i class="fas fa-bookmark me-2"></i> Watchlist</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                    <button type="submit" class="dropdown-item text-danger">
+                        <i class="fas fa-sign-out-alt me-2"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <!-- Hero Section -->
+    <div class="hero-campaigns">
+        <div class="row align-items-center">
+            <div class="col-lg-8">
+                <span class="featured-label text-warning" style="font-size: 0.75rem; letter-spacing: 2px; text-transform: uppercase; font-weight: 700;">
+                    <i class="fas fa-bolt me-1"></i> Your chance to win
+                </span>
+                <h1 class="text-white display-4 fw-bold mt-2">
+                    Live Campaigns
+                </h1>
+                <p class="text-muted lead mt-3">
+                    Enter now to win exclusive movie prizes—premiere tickets, meet & greets, signed merch, and more. Every action earns you more entries!
+                </p>
+            </div>
+            <div class="col-lg-4 d-none d-lg-block text-center">
+                <div style="font-size: 5rem; opacity: 0.2;">
+                    <i class="fas fa-trophy text-warning"></i>
+                    <i class="fas fa-gift text-danger ms-3"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Wins Section -->
+    <div th:if="${myWins != null && !myWins.isEmpty()}" class="mb-5">
+        <h4 class="section-title text-white">
+            <i class="fas fa-crown text-warning"></i> My Wins
+        </h4>
+        <div class="row">
+            <div class="col-xl-3 col-lg-4 col-md-6 mb-4" th:each="win : ${myWins}">
+                <a th:href="@{/b2c/campaigns/{id}(id=${win.campaign.id})}" class="text-decoration-none">
+                    <div class="card campaign-card win-card h-100">
+                        <div class="campaign-image-wrap">
+                            <img th:src="${win.campaign.imageUrl != null && !win.campaign.imageUrl.isEmpty()} ? ${win.campaign.imageUrl} : '/img/mopo-logo.svg'"
+                                 class="campaign-image" th:alt="${win.campaign.title}">
+                            <span class="countdown-badge" style="background: rgba(212,175,55,0.9); color: #1a1a2e;">
+                                <i class="fas fa-trophy me-1"></i> You Won!
+                            </span>
+                            <div class="campaign-overlay">
+                                <span class="campaign-type-badge gold" th:text="${campaignService.getCampaignTypeLabel(win.campaign.campaignType)}">Type</span>
+                                <h6 class="text-warning fw-bold mb-1" th:text="${win.campaign.title}">Title</h6>
+                                <small class="text-muted" th:text="${win.campaign.prizeDescription}">Prize</small>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <small class="text-warning"><i class="fas fa-medal me-1"></i> Rank #<span th:text="${win.rank}">1</span></small>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Campaigns Section -->
+    <div th:if="${liveCampaigns != null && !liveCampaigns.isEmpty()}" class="mb-5">
+        <h4 class="section-title text-white">
+            <i class="fas fa-fire text-danger"></i> Live Campaigns
+        </h4>
+        <div class="row">
+            <div class="col-xl-3 col-lg-4 col-md-6 mb-4" th:each="campaign : ${liveCampaigns}">
+                <a th:href="@{/b2c/campaigns/{id}(id=${campaign.id})}" class="text-decoration-none">
+                    <div class="card campaign-card h-100">
+                        <div class="campaign-image-wrap">
+                            <img th:src="${campaign.imageUrl != null && !campaign.imageUrl.isEmpty()} ? ${campaign.imageUrl} : '/img/mopo-logo.svg'"
+                                 class="campaign-image" th:alt="${campaign.title}">
+                            <span th:if="${enteredCampaignIds != null && enteredCampaignIds.contains(campaign.id)}" class="entered-badge">
+                                <i class="fas fa-check me-1"></i> Entered
+                            </span>
+                            <div th:if="${campaign.endDate != null}" class="countdown-badge">
+                                <i class="fas fa-clock me-1"></i> Ends <span th:text="${#temporals.format(campaign.endDate, 'MMM d')}">Date</span>
+                            </div>
+                            <div class="campaign-overlay">
+                                <span class="campaign-type-badge" th:text="${campaignService.getCampaignTypeLabel(campaign.campaignType)}">Type</span>
+                                <h6 class="text-warning fw-bold mb-1" th:text="${campaign.title}">Title</h6>
+                                <small class="text-muted d-block mb-1" th:text="${campaign.prizeDescription}">Prize</small>
+                                <small class="text-info" th:if="${campaign.movie != null}" th:text="${campaign.movie.title}">Movie</small>
+                            </div>
+                        </div>
+                        <div class="card-body d-flex justify-content-between align-items-center">
+                            <span class="btn btn-primary btn-sm">
+                                <i class="fas fa-trophy me-1"></i> Enter Now
+                            </span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Past Campaigns Section -->
+    <div th:if="${allCampaigns != null}" th:with="pastCampaigns=${allCampaigns.?[!#this.live]}">
+        <div th:if="${!pastCampaigns.isEmpty()}" class="mb-5">
+            <h4 class="section-title text-white">
+                <i class="fas fa-history text-muted"></i> Past Campaigns
+            </h4>
+            <div class="row">
+                <div class="col-xl-3 col-lg-4 col-md-6 mb-4" th:each="campaign : ${pastCampaigns}">
+                    <a th:href="@{/b2c/campaigns/{id}(id=${campaign.id})}" class="text-decoration-none">
+                        <div class="card campaign-card past-card h-100" th:classappend="${campaign.status.name() == 'WINNERS_SELECTED'} ? 'opacity-90' : ''">
+                            <div class="campaign-image-wrap">
+                                <img th:src="${campaign.imageUrl != null && !campaign.imageUrl.isEmpty()} ? ${campaign.imageUrl} : '/img/mopo-logo.svg'"
+                                     class="campaign-image" th:alt="${campaign.title}">
+                                <span class="countdown-badge" style="background: rgba(100,100,100,0.85);">
+                                    <i class="fas fa-flag-checkered me-1"></i> Ended
+                                </span>
+                                <div class="campaign-overlay">
+                                    <span class="campaign-type-badge" th:text="${campaignService.getCampaignTypeLabel(campaign.campaignType)}">Type</span>
+                                    <h6 class="text-muted fw-bold mb-1" th:text="${campaign.title}">Title</h6>
+                                    <small class="text-muted" th:text="${campaign.prizeDescription}">Prize</small>
+                                </div>
+                            </div>
+                            <div class="card-body">
+                                <span class="btn btn-outline-secondary btn-sm">View Details</span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    <div th:if="${(liveCampaigns == null || liveCampaigns.isEmpty()) && (allCampaigns == null || allCampaigns.isEmpty())}" class="empty-state">
+        <i class="fas fa-trophy fa-4x text-muted"></i>
+        <h5 class="text-muted mt-3">No campaigns yet</h5>
+        <p class="text-muted">Check back soon for exciting giveaways and exclusive movie prizes!</p>
+        <a href="/b2c/dashboard" class="btn btn-primary mt-2">
+            <i class="fas fa-compass me-1"></i> Discover Movies
+        </a>
+    </div>
+
+    <div th:if="${(liveCampaigns == null || liveCampaigns.isEmpty()) && (allCampaigns != null && !allCampaigns.isEmpty())}" class="empty-state">
+        <i class="fas fa-clock fa-4x text-muted"></i>
+        <h5 class="text-muted mt-3">No live campaigns right now</h5>
+        <p class="text-muted">New campaigns are coming soon. Browse past campaigns below!</p>
+    </div>
+</main>
+
+<footer class="py-4 text-center">
+    <div class="container">
+        <p class="text-muted mb-0">&copy; 2025 MOPO - Movie Promotions. All rights reserved.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/notifications.js"></script>
+</body>
+</html>

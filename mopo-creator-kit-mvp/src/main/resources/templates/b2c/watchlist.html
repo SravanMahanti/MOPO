@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - My Watchlist</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .movie-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: none; border-radius: 16px; overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .movie-card:hover { transform: translateY(-8px); box-shadow: 0 20px 50px rgba(198,40,40,0.2); }
+        .movie-poster-wrap { position: relative; height: 320px; overflow: hidden; }
+        .movie-poster { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s; }
+        .movie-card:hover .movie-poster { transform: scale(1.1); }
+        .movie-overlay { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.9)); padding: 60px 15px 15px; }
+        .movie-rating-badge { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.7); color: #ffc107; padding: 4px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; }
+        .genre-tag { display: inline-block; background: rgba(255,255,255,0.12); color: var(--mopo-muted); padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; margin-right: 4px; }
+        .action-btn { width: 36px; height: 36px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; cursor: pointer; background: rgba(0,0,0,0.6); color: #fff; position: absolute; top: 10px; right: 10px; z-index: 2; }
+        .action-btn.watchlisted { background: #1e88e5; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/feed"><i class="fas fa-stream me-2"></i> Activity Feed</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="text-white mb-0"><i class="fas fa-bookmark text-info me-2"></i> My Watchlist</h3>
+        <span class="text-muted" th:text="${#lists.size(watchlist)} + ' movies'">0 movies</span>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-3 col-lg-4 col-md-6 mb-4" th:each="wl : ${watchlist}">
+            <div class="card movie-card h-100">
+                <div class="movie-poster-wrap">
+                    <img th:src="${wl.movie.posterUrl != null && !wl.movie.posterUrl.isEmpty()} ? ${wl.movie.posterUrl} : '/img/mopo-logo.svg'"
+                         class="movie-poster" th:alt="${wl.movie.title}">
+                    <div th:if="${wl.movie.tmdbRating != null}" class="movie-rating-badge">
+                        <i class="fas fa-star me-1"></i> <span th:text="${#numbers.formatDecimal(wl.movie.tmdbRating, 1, 1)}">8.0</span>
+                    </div>
+                    <button class="action-btn watchlist-btn watchlisted" th:data-movie-id="${wl.movie.id}">
+                        <i class="fas fa-bookmark"></i>
+                    </button>
+                    <div class="movie-overlay">
+                        <h6 class="text-warning fw-bold mb-1" th:text="${wl.movie.title}">Title</h6>
+                        <div>
+                            <span class="genre-tag" th:each="g : ${wl.movie.genre != null ? wl.movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <small class="text-muted">Added <span th:text="${#temporals.format(wl.addedAt, 'MMM dd, yyyy')}">Date</span></small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div th:if="${#lists.isEmpty(watchlist)}" class="text-center py-5">
+        <i class="fas fa-bookmark fa-4x text-muted mb-3" style="opacity:0.3;"></i>
+        <h5 class="text-muted">Your watchlist is empty</h5>
+        <p class="text-muted">Browse movies and tap the bookmark icon to add them to your watchlist.</p>
+        <a href="/b2c/dashboard" class="btn btn-primary"><i class="fas fa-compass me-1"></i> Discover Movies</a>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    document.addEventListener('click', function(e) {
+        var btn = e.target.closest('.watchlist-btn');
+        if (btn) {
+            e.preventDefault();
+            fetch('/b2c/movies/' + btn.dataset.movieId + '/watchlist', {
+                method: 'POST', headers: { [csrfHeader]: csrfToken }
+            }).then(function(r) { return r.json(); }).then(function(data) {
+                if (!data.inWatchlist) btn.closest('.col-xl-3, .col-lg-4, .col-md-6').remove();
+            });
+        }
+    });
+</script>
+<script src="/js/notifications.js"></script>
+</body>
+</html>

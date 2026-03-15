@@ -2,11 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MOPO - View Supercut</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
@@ -128,31 +129,31 @@
 <body>
 
 <nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO Studio</span>
     </a>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ml-auto align-items-center">
-            <li class="nav-item mr-3">
+        <ul class="navbar-nav ms-auto align-items-center">
+            <li class="nav-item me-3">
                 <div data-theme-switcher></div>
             </li>
             <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
-                    <i class="fas fa-user-circle mr-2"></i>
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user-circle me-2"></i>
                     <span th:text="${user != null ? user.name : 'User'}">User</span>
                 </a>
-                <div class="dropdown-menu dropdown-menu-right">
+                <div class="dropdown-menu dropdown-menu-end">
                     <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
                     <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
-                    <a class="dropdown-item" href="#"><i class="fas fa-cog mr-2"></i> Settings</a>
+                    <a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i> Settings</a>
                     <div class="dropdown-divider"></div>
                     <form th:action="@{/logout}" method="post" class="m-0">
                         <button type="submit" class="dropdown-item text-danger">
-                            <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                            <i class="fas fa-sign-out-alt me-2"></i> Logout
                         </button>
                     </form>
                 </div>
@@ -170,6 +171,9 @@
             <a href="#" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
             </a>
+            <a href="/b2b/campaigns" class="sidebar-link">
+                <i class="fas fa-bullhorn"></i> Campaigns
+            </a>
             <a href="/b2b/supercuts" class="sidebar-link active">
                 <i class="fas fa-cut"></i> Supercuts
             </a>
@@ -183,7 +187,7 @@
         <div class="col-md-10 main-content">
             <div class="mb-4">
                 <a href="/b2b/supercuts" class="btn btn-outline-light btn-sm mb-3">
-                    <i class="fas fa-arrow-left mr-2"></i> Back to Supercuts
+                    <i class="fas fa-arrow-left me-2"></i> Back to Supercuts
                 </a>
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -196,15 +200,15 @@
                         <form th:if="${supercut.status.name() == 'FAILED' || supercut.status.name() == 'PENDING' || supercut.status.name() == 'PROCESSING'}" 
                               th:action="@{/b2b/supercuts/{id}/reprocess(id=${supercut.id})}" 
                               method="post" class="d-inline">
-                            <button type="submit" class="btn btn-warning mr-2">
-                                <i class="fas fa-redo mr-2"></i> Reprocess
+                            <button type="submit" class="btn btn-warning me-2">
+                                <i class="fas fa-redo me-2"></i> Reprocess
                             </button>
                         </form>
                         <form th:action="@{/b2b/supercuts/{id}/delete(id=${supercut.id})}" 
                               method="post" class="d-inline"
                               onsubmit="return confirm('Are you sure you want to delete this supercut?');">
                             <button type="submit" class="btn btn-outline-danger">
-                                <i class="fas fa-trash mr-2"></i> Delete
+                                <i class="fas fa-trash me-2"></i> Delete
                             </button>
                         </form>
                     </div>
@@ -212,31 +216,25 @@
             </div>
 
             <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-check-circle me-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <div th:if="${warning}" class="alert alert-warning alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle mr-2"></i> <span th:text="${warning}">Warning</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-exclamation-triangle me-2"></i> <span th:text="${warning}">Warning</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-circle mr-2"></i> <span th:text="${error}">Error</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-exclamation-circle me-2"></i> <span th:text="${error}">Error</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <div class="row">
                 <div class="col-md-8">
                     <!-- Video Preview -->
                     <div class="video-container mb-4" th:if="${supercut.processedVideoUrl != null}">
-                        <h6 class="text-muted mb-3"><i class="fas fa-video mr-2"></i> Processed Video</h6>
+                        <h6 class="text-muted mb-3"><i class="fas fa-video me-2"></i> Processed Video</h6>
                         <video controls>
                             <source th:src="${supercut.processedVideoUrl}" type="video/mp4">
                             Your browser does not support the video tag.
@@ -263,9 +261,9 @@
 
                     <!-- Publish to Instagram -->
                     <div class="detail-card" th:if="${canPublish && isInstagramConnected}">
-                        <h5 class="text-white mb-3"><i class="fab fa-instagram mr-2"></i> Publish to Instagram</h5>
+                        <h5 class="text-white mb-3"><i class="fab fa-instagram me-2"></i> Publish to Instagram</h5>
                         <form th:action="@{/b2b/supercuts/{id}/publish(id=${supercut.id})}" method="post">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label class="text-white">Caption (Optional)</label>
                                 <textarea class="form-control bg-secondary border-0 text-white" 
                                           name="caption" rows="3" 
@@ -274,21 +272,21 @@
                                 <small class="text-muted">Max 2,200 characters. Include hashtags for better reach.</small>
                             </div>
                             <button type="submit" class="btn instagram-btn">
-                                <i class="fab fa-instagram mr-2"></i> Publish to Instagram Reels
+                                <i class="fab fa-instagram me-2"></i> Publish to Instagram Reels
                             </button>
                         </form>
                     </div>
 
                     <div class="detail-card" th:if="${canPublish && !isInstagramConnected && isInstagramConfigured}">
-                        <h5 class="text-white mb-3"><i class="fab fa-instagram mr-2"></i> Publish to Instagram</h5>
+                        <h5 class="text-white mb-3"><i class="fab fa-instagram me-2"></i> Publish to Instagram</h5>
                         <p class="text-muted">Connect your Instagram account to publish this supercut as a Reel.</p>
                         <a href="/b2b/instagram/connect" class="btn instagram-btn">
-                            <i class="fab fa-instagram mr-2"></i> Connect Instagram
+                            <i class="fab fa-instagram me-2"></i> Connect Instagram
                         </a>
                     </div>
 
                     <div class="detail-card" th:if="${supercut.status.name() == 'PUBLISHED'}">
-                        <h5 class="text-success mb-3"><i class="fas fa-check-circle mr-2"></i> Published to Instagram</h5>
+                        <h5 class="text-success mb-3"><i class="fas fa-check-circle me-2"></i> Published to Instagram</h5>
                         <p class="text-muted mb-2">This supercut was published to Instagram Reels.</p>
                         <p class="text-muted small" th:if="${supercut.publishedAt != null}">
                             Published on: <span th:text="${#temporals.format(supercut.publishedAt, 'MMM dd, yyyy HH:mm')}">Date</span>
@@ -302,7 +300,7 @@
                 <div class="col-md-4">
                     <!-- Supercut Details -->
                     <div class="detail-card mb-4">
-                        <h5 class="text-white mb-3"><i class="fas fa-info-circle mr-2"></i> Details</h5>
+                        <h5 class="text-white mb-3"><i class="fas fa-info-circle me-2"></i> Details</h5>
                         
                         <div class="info-row">
                             <span class="info-label">Duration</span>
@@ -332,7 +330,7 @@
 
                     <!-- Source Video -->
                     <div class="detail-card">
-                        <h5 class="text-white mb-3"><i class="fas fa-link mr-2"></i> Source Video</h5>
+                        <h5 class="text-white mb-3"><i class="fas fa-link me-2"></i> Source Video</h5>
                         <p class="text-muted small text-break" th:text="${supercut.sourceVideoUrl}">URL</p>
                     </div>
                 </div>
@@ -341,8 +339,7 @@
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </body>
 </html>

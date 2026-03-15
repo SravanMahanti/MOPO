@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'MOPO - ' + ${profileUser.name}">MOPO - Profile</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .profile-hero { background: linear-gradient(135deg, rgba(198,40,40,0.2), rgba(255,209,102,0.1)); border-radius: 20px; padding: 40px; margin-bottom: 30px; position: relative; }
+        .profile-avatar { width: 100px; height: 100px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 2.5rem; color: #fff; border: 3px solid rgba(255,255,255,0.2); }
+        .stat-box { text-align: center; padding: 15px; }
+        .stat-number { font-size: 1.5rem; font-weight: 700; color: #fff; }
+        .stat-label { font-size: 0.8rem; color: var(--mopo-muted); text-transform: uppercase; letter-spacing: 1px; }
+        .genre-tag { display: inline-block; background: rgba(255,255,255,0.12); color: var(--mopo-muted); padding: 4px 12px; border-radius: 12px; font-size: 0.8rem; margin: 2px; }
+        .follow-btn { padding: 8px 24px; border-radius: 25px; font-weight: 600; transition: all 0.2s; cursor: pointer; }
+        .follow-btn.following { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+        .follow-btn.not-following { background: var(--mopo-primary); color: #fff; border: none; }
+        .follow-btn:hover { transform: translateY(-1px); }
+        .section-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; padding: 25px; margin-bottom: 20px; }
+        .review-item { padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .review-item:last-child { border-bottom: none; }
+        .review-stars { color: #ffc107; }
+        .follower-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .follower-item:last-child { border-bottom: none; }
+        .follower-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; color: #fff; flex-shrink: 0; }
+        .tab-custom .nav-link { color: var(--mopo-muted); border: none; padding: 10px 20px; border-radius: 10px; }
+        .tab-custom .nav-link.active { background: rgba(198,40,40,0.2); color: #fff; }
+        .movie-thumb { width: 60px; height: 80px; object-fit: cover; border-radius: 8px; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+        .edit-bio-area { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; color: #fff; padding: 10px; width: 100%; resize: vertical; }
+        .edit-bio-area:focus { outline: none; border-color: var(--mopo-primary); }
+        .gamification-bar { background: linear-gradient(135deg, rgba(255,193,7,0.1), rgba(198,40,40,0.08)); border-radius: 16px; padding: 20px 24px; margin-bottom: 24px; }
+        .level-badge-profile { display: inline-block; padding: 4px 14px; border-radius: 14px; font-size: 0.8rem; font-weight: 700; }
+        .level-badge-profile.legend { background: linear-gradient(135deg, #FFD700, #FF6B00); color: #000; }
+        .level-badge-profile.moviestar { background: rgba(198,40,40,0.3); color: #ff6b6b; }
+        .level-badge-profile.cinephile { background: rgba(156,39,176,0.3); color: #ce93d8; }
+        .level-badge-profile.enthusiast { background: rgba(33,150,243,0.3); color: #64b5f6; }
+        .level-badge-profile.buff { background: rgba(76,175,80,0.3); color: #81c784; }
+        .level-badge-profile.newcomer { background: rgba(255,255,255,0.1); color: var(--mopo-muted); }
+        .progress-bar-sm { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.1); overflow: hidden; flex: 1; }
+        .progress-bar-sm-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--mopo-primary), #ffc107); }
+        .badge-pill-earned { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,193,7,0.15); border: 1px solid rgba(255,193,7,0.25); border-radius: 20px; padding: 4px 12px; font-size: 0.75rem; color: #ffc107; font-weight: 600; }
+        .badge-pill-earned i { font-size: 0.7rem; }
+        .points-history-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; }
+        .points-history-item:last-child { border-bottom: none; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar-nav" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/feed"><i class="fas fa-stream me-2"></i> Activity Feed</a>
+                <a class="dropdown-item" href="/b2c/favorites"><i class="fas fa-heart me-2"></i> My Favorites</a>
+                <a class="dropdown-item" href="/b2c/watchlist"><i class="fas fa-bookmark me-2"></i> My Watchlist</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <a href="/b2c/dashboard" class="btn btn-outline-light btn-sm mb-3">
+        <i class="fas fa-arrow-left me-2"></i> Back
+    </a>
+
+    <!-- Profile Hero -->
+    <div class="profile-hero">
+        <div class="row align-items-center">
+            <div class="col-auto">
+                <div class="profile-avatar" th:text="${#strings.substring(profileUser.name, 0, 1)}">U</div>
+            </div>
+            <div class="col">
+                <h2 class="text-white fw-bold mb-1" th:text="${profileUser.name}">User Name</h2>
+                <p class="text-muted mb-2" th:if="${profileUser.bio != null && !profileUser.bio.isEmpty()}" th:text="${profileUser.bio}">Bio goes here</p>
+                <p class="text-muted mb-2 fst-italic" th:if="${profileUser.bio == null || profileUser.bio.isEmpty()}">No bio yet</p>
+                <div th:if="${profileUser.favoriteGenres != null && !profileUser.favoriteGenres.isEmpty()}" class="mb-2">
+                    <span class="genre-tag" th:each="g : ${profileUser.favoriteGenres.split(',')}" th:text="${g.trim()}">Genre</span>
+                </div>
+                <div th:if="${!isOwnProfile && user != null}" class="mt-2">
+                    <button class="follow-btn" id="followBtn"
+                            th:classappend="${isFollowing} ? 'following' : 'not-following'"
+                            th:data-user-id="${profileUser.id}">
+                        <i class="fas me-1" th:classappend="${isFollowing} ? 'fa-user-check' : 'fa-user-plus'"></i>
+                        <span th:text="${isFollowing} ? 'Following' : 'Follow'">Follow</span>
+                    </button>
+                </div>
+                <div th:if="${isOwnProfile}" class="mt-2">
+                    <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#editProfileModal">
+                        <i class="fas fa-edit me-1"></i> Edit Profile
+                    </button>
+                </div>
+            </div>
+            <div class="col-auto d-flex gap-4">
+                <div class="stat-box">
+                    <div class="stat-number" th:text="${stats['reviewCount']}">0</div>
+                    <div class="stat-label">Reviews</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="followerCount" th:text="${stats['followerCount']}">0</div>
+                    <div class="stat-label">Followers</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" th:text="${stats['followingCount']}">0</div>
+                    <div class="stat-label">Following</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gamification Bar -->
+    <div th:if="${gamificationStats != null}" class="gamification-bar">
+        <div class="row align-items-center">
+            <div class="col-auto">
+                <span class="level-badge-profile"
+                      th:text="${gamificationStats['fanLevel']}"
+                      th:classappend="${gamificationStats['fanLevel'] == 'Legend'} ? 'legend' : (${gamificationStats['fanLevel'] == 'Movie Star'} ? 'moviestar' : (${gamificationStats['fanLevel'] == 'Cinephile'} ? 'cinephile' : (${gamificationStats['fanLevel'] == 'Film Enthusiast'} ? 'enthusiast' : (${gamificationStats['fanLevel'] == 'Movie Buff'} ? 'buff' : 'newcomer'))))">Newcomer</span>
+            </div>
+            <div class="col">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="progress-bar-sm">
+                        <div class="progress-bar-sm-fill" th:style="'width: ' + ${gamificationStats['levelProgress']} + '%'"></div>
+                    </div>
+                    <span class="text-muted small" th:text="${gamificationStats['totalPoints'] + ' / ' + gamificationStats['nextLevelThreshold'] + ' pts'}">0/50 pts</span>
+                </div>
+            </div>
+            <div class="col-auto d-flex align-items-center gap-3">
+                <div class="text-center">
+                    <span class="text-warning fw-bold" th:text="${gamificationStats['totalPoints']}">0</span>
+                    <span class="text-muted small"> pts</span>
+                </div>
+                <div class="text-center">
+                    <i class="fas fa-fire text-warning"></i>
+                    <span class="text-white fw-bold" th:text="${gamificationStats['loginStreak']}">0</span>
+                    <span class="text-muted small">day streak</span>
+                </div>
+                <div class="text-center">
+                    <i class="fas fa-award text-warning"></i>
+                    <span class="text-white fw-bold" th:text="${gamificationStats['badgeCount']}">0</span>
+                    <span class="text-muted small">badges</span>
+                </div>
+                <a href="/b2c/leaderboard" class="btn btn-outline-warning btn-sm ms-2">
+                    <i class="fas fa-trophy me-1"></i> Leaderboard
+                </a>
+            </div>
+        </div>
+
+        <!-- Earned Badges inline -->
+        <div th:if="${userBadges != null && !userBadges.isEmpty()}" class="mt-3 d-flex flex-wrap gap-2">
+            <span th:each="badge : ${userBadges}" class="badge-pill-earned">
+                <i class="fas" th:classappend="${badge.badgeIcon}"></i>
+                <span th:text="${badge.badgeName}">Badge</span>
+            </span>
+        </div>
+    </div>
+
+    <!-- Tabs -->
+    <ul class="nav tab-custom mb-4" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabReviews">
+                <i class="fas fa-star me-1"></i> Reviews
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabFavorites">
+                <i class="fas fa-heart me-1"></i> Favorites
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabFollowers">
+                <i class="fas fa-users me-1"></i> Followers
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabFollowing">
+                <i class="fas fa-user-friends me-1"></i> Following
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAchievements">
+                <i class="fas fa-trophy me-1"></i> Achievements
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Reviews Tab -->
+        <div class="tab-pane fade show active" id="tabReviews">
+            <div class="section-card">
+                <div th:if="${reviews != null && !reviews.isEmpty()}">
+                    <div class="review-item" th:each="review : ${reviews}">
+                        <div class="d-flex align-items-start gap-3">
+                            <a th:href="@{/b2c/movies/{id}(id=${review.movie.id})}" class="text-decoration-none flex-shrink-0">
+                                <img th:src="${review.movie.posterUrl != null ? review.movie.posterUrl : '/img/mopo-logo.svg'}"
+                                     class="movie-thumb" th:alt="${review.movie.title}">
+                            </a>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <a th:href="@{/b2c/movies/{id}(id=${review.movie.id})}" class="text-warning fw-bold text-decoration-none" th:text="${review.movie.title}">Movie</a>
+                                        <div class="review-stars mt-1">
+                                            <th:block th:each="i : ${#numbers.sequence(1, review.rating)}"><i class="fas fa-star"></i></th:block>
+                                            <th:block th:each="i : ${#numbers.sequence(review.rating + 1, 10)}"><i class="far fa-star text-muted"></i></th:block>
+                                            <span class="text-white ms-2 fw-bold" th:text="${review.rating} + '/10'">/10</span>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted" th:text="${#temporals.format(review.createdAt, 'MMM d, yyyy')}">Date</small>
+                                </div>
+                                <p class="text-muted mt-2 mb-0" th:if="${review.reviewText != null}" th:text="${review.reviewText}">Review text</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${reviews == null || reviews.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-star fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+                    <p class="text-muted">No reviews yet</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Favorites Tab -->
+        <div class="tab-pane fade" id="tabFavorites">
+            <div class="section-card">
+                <div th:if="${favorites != null && !favorites.isEmpty()}" class="row">
+                    <div class="col-md-6" th:each="fav : ${favorites}">
+                        <div class="d-flex align-items-center gap-3 p-2">
+                            <a th:href="@{/b2c/movies/{id}(id=${fav.movie.id})}" class="text-decoration-none flex-shrink-0">
+                                <img th:src="${fav.movie.posterUrl != null ? fav.movie.posterUrl : '/img/mopo-logo.svg'}"
+                                     class="movie-thumb" th:alt="${fav.movie.title}">
+                            </a>
+                            <div>
+                                <a th:href="@{/b2c/movies/{id}(id=${fav.movie.id})}" class="text-warning fw-bold text-decoration-none" th:text="${fav.movie.title}">Movie</a>
+                                <div class="text-muted small" th:if="${fav.movie.genre != null}" th:text="${fav.movie.genre}">Genre</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${favorites == null || favorites.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-heart fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+                    <p class="text-muted">No favorites yet</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Followers Tab -->
+        <div class="tab-pane fade" id="tabFollowers">
+            <div class="section-card">
+                <div th:if="${followers != null && !followers.isEmpty()}">
+                    <div class="follower-item" th:each="ff : ${followers}">
+                        <a th:href="@{/b2c/fans/{id}(id=${ff.follower.id})}" class="text-decoration-none">
+                            <div class="follower-avatar" th:text="${#strings.substring(ff.follower.name, 0, 1)}">U</div>
+                        </a>
+                        <div class="flex-grow-1">
+                            <a th:href="@{/b2c/fans/{id}(id=${ff.follower.id})}" class="text-white fw-bold text-decoration-none" th:text="${ff.follower.name}">Name</a>
+                            <div class="text-muted small" th:if="${ff.follower.bio != null}" th:text="${#strings.abbreviate(ff.follower.bio, 60)}">Bio</div>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${followers == null || followers.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-users fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+                    <p class="text-muted">No followers yet</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Following Tab -->
+        <div class="tab-pane fade" id="tabFollowing">
+            <div class="section-card">
+                <div th:if="${following != null && !following.isEmpty()}">
+                    <div class="follower-item" th:each="ff : ${following}">
+                        <a th:href="@{/b2c/fans/{id}(id=${ff.following.id})}" class="text-decoration-none">
+                            <div class="follower-avatar" th:text="${#strings.substring(ff.following.name, 0, 1)}">U</div>
+                        </a>
+                        <div class="flex-grow-1">
+                            <a th:href="@{/b2c/fans/{id}(id=${ff.following.id})}" class="text-white fw-bold text-decoration-none" th:text="${ff.following.name}">Name</a>
+                            <div class="text-muted small" th:if="${ff.following.bio != null}" th:text="${#strings.abbreviate(ff.following.bio, 60)}">Bio</div>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${following == null || following.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-user-friends fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+                    <p class="text-muted">Not following anyone yet</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Achievements Tab -->
+        <div class="tab-pane fade" id="tabAchievements">
+            <div class="row">
+                <div class="col-lg-8">
+                    <div class="section-card">
+                        <h5 class="text-white fw-bold mb-3"><i class="fas fa-award text-warning me-2"></i>Earned Badges</h5>
+                        <div th:if="${userBadges != null && !userBadges.isEmpty()}">
+                            <div class="row">
+                                <div class="col-md-6 mb-3" th:each="badge : ${userBadges}">
+                                    <div class="d-flex align-items-center gap-3 p-3 rounded" style="background: rgba(255,193,7,0.1); border: 1px solid rgba(255,193,7,0.2);">
+                                        <div style="width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, #FFD700, #FFA000); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                                            <i class="fas" th:classappend="${badge.badgeIcon}" style="color: #000; font-size: 1rem;"></i>
+                                        </div>
+                                        <div>
+                                            <div class="text-white fw-bold" th:text="${badge.badgeName}">Badge Name</div>
+                                            <div class="text-muted small" th:text="${badge.badgeDescription}">Description</div>
+                                            <div class="text-muted" style="font-size: 0.7rem;" th:text="'Earned ' + ${#temporals.format(badge.earnedAt, 'MMM d, yyyy')}">Date</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div th:if="${userBadges == null || userBadges.isEmpty()}" class="text-center py-4">
+                            <i class="fas fa-award fa-3x text-muted mb-3" style="opacity: 0.3;"></i>
+                            <p class="text-muted mb-2">No badges earned yet</p>
+                            <p class="text-muted small">Start reviewing movies, following fans, and engaging to earn badges!</p>
+                            <a href="/b2c/leaderboard" class="btn btn-outline-warning btn-sm mt-2">
+                                <i class="fas fa-trophy me-1"></i> View All Badges
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-lg-4">
+                    <div class="section-card">
+                        <h6 class="text-white fw-bold mb-3"><i class="fas fa-history me-2"></i>Recent Points</h6>
+                        <div th:if="${pointsHistory != null && !pointsHistory.isEmpty()}">
+                            <div class="points-history-item" th:each="entry : ${pointsHistory}">
+                                <div style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"
+                                     th:style="${entry.points > 0} ? 'background: rgba(76,175,80,0.2);' : 'background: rgba(244,67,54,0.2);'">
+                                    <i class="fas fa-bolt small"
+                                       th:style="${entry.points > 0} ? 'color: #81c784;' : 'color: #ef5350;'"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="text-white small" th:text="${entry.reason}">Reason</div>
+                                    <div class="text-muted" style="font-size: 0.7rem;" th:text="${#temporals.format(entry.createdAt, 'MMM d')}">Date</div>
+                                </div>
+                                <span class="fw-bold small"
+                                      th:style="${entry.points > 0} ? 'color: #81c784;' : 'color: #ef5350;'"
+                                      th:text="${entry.points > 0 ? '+' : ''} + ${entry.points}">+10</span>
+                            </div>
+                        </div>
+                        <div th:if="${pointsHistory == null || pointsHistory.isEmpty()}" class="text-center py-3">
+                            <p class="text-muted small mb-0">No activity yet</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Edit Profile Modal -->
+<div class="modal fade" id="editProfileModal" tabindex="-1" th:if="${isOwnProfile}">
+    <div class="modal-dialog">
+        <div class="modal-content" style="background: var(--mopo-bg); border: 1px solid rgba(255,255,255,0.1);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-white">Edit Profile</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="text-muted mb-1">Bio</label>
+                    <textarea id="editBio" class="edit-bio-area" rows="3"
+                              th:text="${profileUser.bio}" placeholder="Tell fans about yourself..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="text-muted mb-1">Favorite Genres (comma-separated)</label>
+                    <input type="text" id="editGenres" class="edit-bio-area" style="resize: none; height: auto;"
+                           th:value="${profileUser.favoriteGenres}" placeholder="Action, Drama, Comedy">
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="saveProfileBtn">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    var followBtn = document.getElementById('followBtn');
+    if (followBtn) {
+        followBtn.addEventListener('click', function() {
+            var userId = this.dataset.userId;
+            var btn = this;
+            fetch('/b2c/fans/' + userId + '/follow', {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var icon = btn.querySelector('i');
+                var span = btn.querySelector('span');
+                if (data.following) {
+                    btn.classList.remove('not-following');
+                    btn.classList.add('following');
+                    icon.classList.remove('fa-user-plus');
+                    icon.classList.add('fa-user-check');
+                    span.textContent = 'Following';
+                } else {
+                    btn.classList.remove('following');
+                    btn.classList.add('not-following');
+                    icon.classList.remove('fa-user-check');
+                    icon.classList.add('fa-user-plus');
+                    span.textContent = 'Follow';
+                }
+                document.getElementById('followerCount').textContent = data.followerCount;
+            });
+        });
+    }
+
+    var saveBtn = document.getElementById('saveProfileBtn');
+    if (saveBtn) {
+        saveBtn.addEventListener('click', function() {
+            var bio = document.getElementById('editBio').value;
+            var genres = document.getElementById('editGenres').value;
+            var body = new URLSearchParams();
+            body.append('bio', bio);
+            body.append('favoriteGenres', genres);
+            fetch('/b2c/profile/update', {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    location.reload();
+                }
+            });
+        });
+    }
+</script>
+<script src="/js/notifications.js"></script>
+</body>
+</html>

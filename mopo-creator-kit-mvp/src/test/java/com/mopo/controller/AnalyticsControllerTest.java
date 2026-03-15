@@ -300,6 +300,46 @@ class AnalyticsControllerTest {
                 .andExpect(content().contentType("application/json"));
     }
 
+    // ============ Movie Search & Import Tests ============
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testMovieSearchPage() throws Exception {
+        mockMvc.perform(get("/b2b/analytics/movies/search"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("b2b/analytics/movie-search"))
+                .andExpect(model().attributeExists("user"))
+                .andExpect(model().attributeExists("tmdbConfigured"))
+                .andExpect(model().attributeExists("movies"));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testSearchTmdbMoviesApiReturnsEmptyWhenNotConfigured() throws Exception {
+        mockMvc.perform(get("/b2b/analytics/api/movies/search")
+                        .param("query", "Pushpa"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/json"))
+                .andExpect(content().json("[]"));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testImportMovieFailsWhenNotConfigured() throws Exception {
+        mockMvc.perform(post("/b2b/analytics/movies/import")
+                        .with(csrf())
+                        .param("tmdbId", "1005331"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attributeExists("error"));
+    }
+
+    @Test
+    @WithMockUser(username = "fan@mopo.com", roles = "B2C_USER")
+    void testMovieSearchDeniedForB2CUser() throws Exception {
+        mockMvc.perform(get("/b2b/analytics/movies/search"))
+                .andExpect(status().isForbidden());
+    }
+
     // ============ Access Control Tests ============
 
     @Test

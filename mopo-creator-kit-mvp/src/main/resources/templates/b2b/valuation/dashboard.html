@@ -2,11 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MOPO - Film Rights Valuation</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
@@ -39,7 +40,7 @@
         .input-card:hover {
             box-shadow: 0 8px 32px rgba(0,0,0,0.2);
         }
-        .form-group label {
+        .input-card label {
             color: #fff;
             font-weight: 600;
             margin-bottom: 8px;
@@ -267,6 +268,89 @@
             0% { transform: rotate(0deg); }
             100% { transform: rotate(360deg); }
         }
+        .ai-insights-panel {
+            background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(139,92,246,0.10));
+            border: 1px solid rgba(99,102,241,0.3);
+            border-radius: 16px;
+            padding: 25px 30px;
+            margin-top: 25px;
+            position: relative;
+            overflow: hidden;
+        }
+        .ai-insights-panel::before {
+            content: '';
+            position: absolute;
+            top: -30%;
+            right: -10%;
+            width: 40%;
+            height: 160%;
+            background: radial-gradient(circle, rgba(139,92,246,0.12) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .ai-insights-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .ai-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #fff;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .ai-badge i {
+            font-size: 0.7rem;
+        }
+        .ai-insights-content {
+            color: rgba(255,255,255,0.9);
+            font-size: 0.95rem;
+            line-height: 1.7;
+            position: relative;
+            z-index: 1;
+        }
+        .ai-insights-content h2 {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #fff;
+            margin-top: 18px;
+            margin-bottom: 8px;
+        }
+        .ai-insights-content strong {
+            color: #fff;
+        }
+        .ai-insights-content ul, .ai-insights-content ol {
+            padding-left: 20px;
+            margin-bottom: 12px;
+        }
+        .ai-insights-content li {
+            margin-bottom: 4px;
+        }
+        .ai-loading {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: rgba(255,255,255,0.7);
+            font-size: 0.9rem;
+        }
+        .ai-pulse {
+            width: 10px;
+            height: 10px;
+            background: #8b5cf6;
+            border-radius: 50%;
+            animation: aiPulse 1.5s ease-in-out infinite;
+        }
+        @keyframes aiPulse {
+            0%, 100% { opacity: 0.4; transform: scale(0.8); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
         .sidebar-link.valuation-active {
             color: #fff;
             background: rgba(255,255,255,0.05);
@@ -309,31 +393,31 @@
 <body>
 
 <nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO Studio</span>
     </a>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ml-auto align-items-center">
-            <li class="nav-item mr-3">
+        <ul class="navbar-nav ms-auto align-items-center">
+            <li class="nav-item me-3">
                 <div data-theme-switcher></div>
             </li>
             <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
-                    <i class="fas fa-user-circle mr-2"></i>
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user-circle me-2"></i>
                     <span th:text="${user != null ? user.name : 'User'}">User</span>
                 </a>
-                <div class="dropdown-menu dropdown-menu-right">
+                <div class="dropdown-menu dropdown-menu-end">
                     <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
                     <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
-                    <a class="dropdown-item" href="#"><i class="fas fa-cog mr-2"></i> Settings</a>
+                    <a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i> Settings</a>
                     <div class="dropdown-divider"></div>
                     <form th:action="@{/logout}" method="post" class="m-0">
                         <button type="submit" class="dropdown-item text-danger">
-                            <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                            <i class="fas fa-sign-out-alt me-2"></i> Logout
                         </button>
                     </form>
                 </div>
@@ -350,6 +434,9 @@
             </a>
             <a href="#" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
+            </a>
+            <a href="/b2b/campaigns" class="sidebar-link">
+                <i class="fas fa-bullhorn"></i> Campaigns
             </a>
             <a href="/b2b/supercuts" class="sidebar-link">
                 <i class="fas fa-cut"></i> Supercuts
@@ -398,12 +485,12 @@
             </div>
 
             <div class="input-card">
-                <h4 class="text-white mb-4"><i class="fas fa-film mr-2"></i>Film Information</h4>
+                <h4 class="text-white mb-4"><i class="fas fa-film me-2"></i>Film Information</h4>
                 <form id="valuationForm">
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="genre"><i class="fas fa-tags mr-1"></i>Genre *</label>
+                            <div class="mb-3">
+                                <label for="genre"><i class="fas fa-tags me-1"></i>Genre *</label>
                                 <select class="form-control" id="genre" name="genre" required>
                                     <option value="">Select Genre</option>
                                     <option value="Horror">Horror</option>
@@ -418,8 +505,8 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="runtime"><i class="fas fa-clock mr-1"></i>Runtime (minutes) *</label>
+                            <div class="mb-3">
+                                <label for="runtime"><i class="fas fa-clock me-1"></i>Runtime (minutes) *</label>
                                 <input type="number" class="form-control" id="runtime" name="runtimeMinutes" 
                                        placeholder="e.g., 90" min="1" max="300" required>
                             </div>
@@ -427,15 +514,15 @@
                     </div>
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="releaseYear"><i class="fas fa-calendar mr-1"></i>Release Year</label>
+                            <div class="mb-3">
+                                <label for="releaseYear"><i class="fas fa-calendar me-1"></i>Release Year</label>
                                 <input type="number" class="form-control" id="releaseYear" name="releaseYear" 
                                        placeholder="e.g., 2023" min="1900" max="2030">
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <div class="form-group">
-                                <label for="imdbId"><i class="fab fa-imdb mr-1"></i>IMDb Link (Optional)</label>
+                            <div class="mb-3">
+                                <label for="imdbId"><i class="fab fa-imdb me-1"></i>IMDb Link (Optional)</label>
                                 <input type="text" class="form-control" id="imdbId" name="imdbId" 
                                        placeholder="e.g., tt1234567">
                             </div>
@@ -443,7 +530,7 @@
                     </div>
                     <div class="text-center mt-4">
                         <button type="submit" class="btn btn-calculate text-white">
-                            <i class="fas fa-calculator mr-2"></i>Calculate Valuation
+                            <i class="fas fa-calculator me-2"></i>Calculate Valuation
                         </button>
                     </div>
                 </form>
@@ -455,17 +542,25 @@
             </div>
 
             <div class="valuation-results" id="valuationResults">
-                <h4 class="text-white mb-4"><i class="fas fa-chart-bar mr-2"></i>Valuation Results</h4>
+                <h4 class="text-white mb-4"><i class="fas fa-chart-bar me-2"></i>Valuation Results</h4>
                 <div id="valuationCards"></div>
+
+                <div class="ai-insights-panel" id="valuationAiPanel" style="display: none;">
+                    <div class="ai-insights-header">
+                        <span class="ai-badge"><i class="fas fa-brain"></i> AI Analysis</span>
+                        <span class="text-muted" style="font-size: 0.85rem;">Powered by Claude</span>
+                    </div>
+                    <div class="ai-insights-content" id="valuationAiContent"></div>
+                </div>
             </div>
 
             <div class="deal-grader-card">
-                <h4 class="text-white mb-4"><i class="fas fa-gavel mr-2"></i>Deal Grader</h4>
+                <h4 class="text-white mb-4"><i class="fas fa-gavel me-2"></i>Deal Grader</h4>
                 <p class="text-muted mb-4">Enter an offer you received to see how it compares to market rates</p>
                 <form id="dealGraderForm">
                     <div class="row">
                         <div class="col-md-4">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label for="dealPlatform">Platform</label>
                                 <select class="form-control" id="dealPlatform" name="platform" required>
                                     <option value="">Select Platform</option>
@@ -479,14 +574,14 @@
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label for="dealAmount">Offer Amount ($)</label>
                                 <input type="number" class="form-control" id="dealAmount" name="offerAmount" 
                                        placeholder="e.g., 2000" min="0" step="0.01" required>
                             </div>
                         </div>
                         <div class="col-md-4">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label for="dealTerm">Term (Years)</label>
                                 <input type="number" class="form-control" id="dealTerm" name="termYears" 
                                        placeholder="e.g., 3" min="1" max="10" required>
@@ -495,7 +590,7 @@
                     </div>
                     <div class="row">
                         <div class="col-md-6">
-                            <div class="form-group">
+                            <div class="mb-3">
                                 <label for="dealTerritory">Territory</label>
                                 <select class="form-control" id="dealTerritory" name="territory" required>
                                     <option value="US">United States</option>
@@ -507,20 +602,28 @@
                         </div>
                         <div class="col-md-6 d-flex align-items-end">
                             <button type="submit" class="btn btn-calculate text-white w-100">
-                                <i class="fas fa-check-circle mr-2"></i>Grade Deal
+                                <i class="fas fa-check-circle me-2"></i>Grade Deal
                             </button>
                         </div>
                     </div>
                 </form>
                 <div id="dealGradeResult"></div>
+
+                <div class="ai-insights-panel" id="dealAiPanel" style="display: none; margin-top: 20px;">
+                    <div class="ai-insights-header">
+                        <span class="ai-badge"><i class="fas fa-brain"></i> AI Deal Analysis</span>
+                        <span class="text-muted" style="font-size: 0.85rem;">Powered by Claude</span>
+                    </div>
+                    <div class="ai-insights-content" id="dealAiContent"></div>
+                </div>
             </div>
         </div>
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
 <script>
 let currentFilmMetadataId = null;
 
@@ -532,6 +635,38 @@ function formatCurrency(amount) {
         minimumFractionDigits: 0,
         maximumFractionDigits: 0
     }).format(amount);
+}
+
+// Simple markdown to HTML converter for AI insights
+function markdownToHtml(md) {
+    if (!md) return '';
+    let html = md
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        // Headers
+        .replace(/^### (.+)$/gm, '<h4 style="font-size:1.05rem;margin-top:14px;margin-bottom:6px;color:#fff;">$1</h4>')
+        .replace(/^## (.+)$/gm, '<h3 style="font-size:1.15rem;margin-top:18px;margin-bottom:8px;color:#fff;">$1</h3>')
+        .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+        // Bold + italic
+        .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        // Horizontal rules
+        .replace(/^---+$/gm, '<hr style="border-color:rgba(255,255,255,0.15);margin:16px 0;">')
+        // Unordered lists
+        .replace(/^- (.+)$/gm, '<li>$1</li>')
+        // Numbered lists
+        .replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>')
+        // Paragraphs (double newlines)
+        .replace(/\n\n/g, '</p><p>')
+        // Single newlines within text
+        .replace(/\n/g, '<br>');
+
+    // Wrap consecutive <li> groups in <ul>
+    html = html.replace(/(<li>.*?<\/li>(?:<br>)?)+/g, function(match) {
+        return '<ul style="padding-left:20px;margin:8px 0;">' + match.replace(/<br>/g, '') + '</ul>';
+    });
+
+    return '<p>' + html + '</p>';
 }
 
 // Valuation form submission
@@ -572,6 +707,12 @@ $('#valuationForm').on('submit', function(e) {
                 if (response.results.length > 0 && response.results[0].filmMetadataId) {
                     currentFilmMetadataId = response.results[0].filmMetadataId;
                 }
+                if (response.aiSummary) {
+                    $('#valuationAiContent').html(markdownToHtml(response.aiSummary));
+                    $('#valuationAiPanel').show();
+                } else {
+                    $('#valuationAiPanel').hide();
+                }
             } else {
                 alert('Error: ' + (response.message || 'Unknown error'));
             }
@@ -595,14 +736,14 @@ function displayValuations(results) {
     const svodResults = results.filter(r => r.valuationType === 'SVOD');
 
     if (avodResults.length > 0) {
-        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-tv mr-2"></i>AVOD Platforms (Advertising-Based)</h5>');
+        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-tv me-2"></i>AVOD Platforms (Advertising-Based)</h5>');
         avodResults.forEach(result => {
             cardsContainer.append(createValuationCard(result));
         });
     }
 
     if (svodResults.length > 0) {
-        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-crown mr-2"></i>SVOD Platforms (Subscription-Based)</h5>');
+        cardsContainer.append('<h5 class="text-white mb-3 mt-4"><i class="fas fa-crown me-2"></i>SVOD Platforms (Subscription-Based)</h5>');
         svodResults.forEach(result => {
             cardsContainer.append(createValuationCard(result));
         });
@@ -651,7 +792,7 @@ function createValuationCard(result) {
             </div>
             ${viewsText}
             <div class="value-details">
-                <i class="fas fa-info-circle mr-1"></i>
+                <i class="fas fa-info-circle me-1"></i>
                 Confidence: ${confidenceText} | 
                 Currency: ${result.currency || 'USD'}
             </div>
@@ -686,6 +827,12 @@ $('#dealGraderForm').on('submit', function(e) {
         success: function(response) {
             if (response.success && response.deal) {
                 displayDealGrade(response);
+                if (response.aiInsights) {
+                    $('#dealAiContent').html(markdownToHtml(response.aiInsights));
+                    $('#dealAiPanel').show();
+                } else {
+                    $('#dealAiPanel').hide();
+                }
             } else {
                 alert('Error grading deal: ' + response.message);
             }

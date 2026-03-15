@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - Import Movie from TMDB</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .page-header {
+            background: linear-gradient(135deg, rgba(111,66,193,0.2), rgba(0,123,255,0.1));
+            border-radius: 16px;
+            padding: 30px;
+            margin-bottom: 30px;
+        }
+        .search-box {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+        .search-input {
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #fff;
+            border-radius: 8px;
+            padding: 12px 20px;
+            font-size: 1.1rem;
+        }
+        .search-input::placeholder { color: rgba(255,255,255,0.4); }
+        .search-input:focus { background: rgba(255,255,255,0.12); border-color: var(--mopo-primary); color: #fff; box-shadow: none; }
+        .result-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .result-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(0,0,0,0.3); }
+        .result-poster { height: 280px; object-fit: cover; width: 100%; }
+        .result-info { padding: 20px; }
+        .tmdb-badge { background: linear-gradient(135deg, #01d277, #01b4e4); color: #fff; padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; font-weight: 600; }
+        .imported-badge { background: rgba(40,167,69,0.2); color: #28a745; padding: 4px 10px; border-radius: 15px; font-size: 0.8rem; }
+        .no-api-alert {
+            background: linear-gradient(135deg, rgba(255,193,7,0.15), rgba(255,193,7,0.05));
+            border: 1px solid rgba(255,193,7,0.3);
+            border-radius: 12px;
+            padding: 25px;
+        }
+        .existing-movies { margin-top: 40px; }
+        .movie-mini-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 10px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: transform 0.2s;
+        }
+        .movie-mini-card:hover { transform: translateY(-2px); }
+        .movie-mini-poster { width: 50px; height: 75px; object-fit: cover; border-radius: 6px; }
+        .spinner-grow-sm { width: 1rem; height: 1rem; }
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex; align-items: center; padding: 12px 20px;
+            color: var(--mopo-muted); text-decoration: none;
+            transition: all 0.2s; border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff; background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary); text-decoration: none;
+        }
+        .sidebar-link i { margin-right: 12px; width: 20px; }
+        .sidebar-divider { border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0; }
+        .sidebar-heading { padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted); }
+        .main-content { padding: 30px; }
+        .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
+        <span>MOPO Studio</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav ms-auto align-items-center">
+            <li class="nav-item me-3"><div data-theme-switcher></div></li>
+            <li class="nav-item dropdown">
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user-circle me-2"></i><span th:text="${user != null ? user.name : 'User'}">User</span>
+                </a>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                    </form>
+                </div>
+            </li>
+        </ul>
+    </div>
+</nav>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-md-2 p-0 sidebar d-none d-md-block">
+            <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/campaigns" class="sidebar-link"><i class="fas fa-bullhorn"></i> Campaigns</a>
+            <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-heading">Analytics Suite</div>
+            <a href="/b2b/analytics" class="sidebar-link"><i class="fas fa-chart-pie"></i> Overview</a>
+            <a href="/b2b/analytics/box-office" class="sidebar-link"><i class="fas fa-ticket-alt"></i> Box Office</a>
+            <a href="/b2b/analytics/piracy" class="sidebar-link"><i class="fas fa-shield-alt"></i> Piracy Detection</a>
+            <a href="/b2b/analytics/movie-talk" class="sidebar-link"><i class="fas fa-comments"></i> Movie Talk</a>
+            <div class="sidebar-divider"></div>
+            <a href="/b2b/analytics/movies/search" class="sidebar-link active"><i class="fas fa-cloud-download-alt"></i> Import Movie</a>
+        </div>
+
+        <div class="col-md-10 main-content">
+            <!-- Alerts -->
+            <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-circle me-2"></i> <span th:text="${error}">Error</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+
+            <!-- Breadcrumb -->
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb bg-transparent p-0 mb-0">
+                    <li class="breadcrumb-item"><a href="/b2b/analytics" class="text-muted">Analytics</a></li>
+                    <li class="breadcrumb-item active text-white">Import Movie</li>
+                </ol>
+            </nav>
+
+            <div class="page-header">
+                <h2 class="text-white mb-1"><i class="fas fa-cloud-download-alt me-2"></i> Import Movie from TMDB</h2>
+                <p class="text-muted mb-0">Search The Movie Database for any film and import real metadata, ratings, cast, and crew</p>
+            </div>
+
+            <!-- No API Key Warning -->
+            <div th:if="${!tmdbConfigured}" class="no-api-alert mb-4">
+                <h5 class="text-warning mb-2"><i class="fas fa-exclamation-triangle me-2"></i> TMDB API Key Not Configured</h5>
+                <p class="text-muted mb-2">
+                    To search and import movies with real data, set the <code>TMDB_API_KEY</code> environment variable or add
+                    <code>tmdb.api-key=YOUR_KEY</code> to <code>application.properties</code>.
+                </p>
+                <p class="text-muted mb-0">
+                    Get a free API key at <a href="https://www.themoviedb.org/settings/api" target="_blank" class="text-info">themoviedb.org</a>.
+                    For OMDB (IMDb/RT/Metacritic ratings), get one at <a href="https://www.omdbapi.com/apikey.aspx" target="_blank" class="text-info">omdbapi.com</a>.
+                </p>
+            </div>
+
+            <!-- Search Box -->
+            <div class="search-box" th:if="${tmdbConfigured}">
+                <div class="input-group">
+                    <input type="text" id="searchInput" class="form-control search-input" 
+                           placeholder="Search movies... e.g. Pushpa, RRR, Inception"
+                           autocomplete="off">
+                    <button class="btn btn-primary px-4" id="searchBtn" type="button">
+                            <i class="fas fa-search me-2"></i> Search TMDB
+                        </button>
+                </div>
+                <small class="text-muted mt-2 d-block">Powered by The Movie Database (TMDB). Search by movie title in any language.</small>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loadingIndicator" class="text-center py-4" style="display:none;">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="text-muted mt-2">Searching TMDB...</p>
+            </div>
+
+            <!-- Search Results -->
+            <div id="searchResults" class="row"></div>
+
+            <!-- No Results Message -->
+            <div id="noResults" class="text-center py-4" style="display:none;">
+                <i class="fas fa-search fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No movies found</h5>
+                <p class="text-muted">Try a different search term or check your spelling.</p>
+            </div>
+
+            <!-- Existing Movies -->
+            <div class="existing-movies" th:if="${movies != null && !movies.isEmpty()}">
+                <h5 class="text-white mb-3"><i class="fas fa-film me-2"></i> Movies Already in MOPO</h5>
+                <div class="row">
+                    <div class="col-lg-4 col-md-6 mb-3" th:each="movie : ${movies}">
+                        <div class="movie-mini-card">
+                            <img th:src="${movie.posterUrl != null ? movie.posterUrl : '/img/mopo-logo.svg'}" 
+                                 class="movie-mini-poster" th:alt="${movie.title}">
+                            <div>
+                                <h6 class="text-white mb-1" th:text="${movie.title}">Title</h6>
+                                <small class="text-muted" th:text="${movie.releaseDate != null ? #temporals.format(movie.releaseDate, 'yyyy') : ''}"></small>
+                                <span th:if="${movie.tmdbId != null}" class="tmdb-badge ms-2">TMDB</span>
+                                <span th:if="${movie.imdbId != null}" class="ms-1" style="font-size:0.75rem;color:#f5c518;">IMDb</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
+
+<script th:if="${tmdbConfigured}">
+    const searchInput = document.getElementById('searchInput');
+    const searchBtn = document.getElementById('searchBtn');
+    const resultsContainer = document.getElementById('searchResults');
+    const loadingIndicator = document.getElementById('loadingIndicator');
+    const noResults = document.getElementById('noResults');
+
+    let debounceTimer;
+
+    searchInput.addEventListener('keyup', function(e) {
+        if (e.key === 'Enter') {
+            performSearch();
+        } else {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => {
+                if (searchInput.value.trim().length >= 2) {
+                    performSearch();
+                }
+            }, 500);
+        }
+    });
+
+    searchBtn.addEventListener('click', performSearch);
+
+    function performSearch() {
+        const query = searchInput.value.trim();
+        if (query.length < 2) return;
+
+        loadingIndicator.style.display = 'block';
+        resultsContainer.innerHTML = '';
+        noResults.style.display = 'none';
+
+        fetch('/b2b/analytics/api/movies/search?query=' + encodeURIComponent(query))
+            .then(res => res.json())
+            .then(data => {
+                loadingIndicator.style.display = 'none';
+                if (data.length === 0) {
+                    noResults.style.display = 'block';
+                    return;
+                }
+                resultsContainer.innerHTML = data.map(movie => renderMovieCard(movie)).join('');
+            })
+            .catch(err => {
+                loadingIndicator.style.display = 'none';
+                resultsContainer.innerHTML = '<div class="col-12"><div class="alert alert-danger">Search failed. Please try again.</div></div>';
+            });
+    }
+
+    function renderMovieCard(movie) {
+        const year = movie.releaseDate ? movie.releaseDate.substring(0, 4) : '';
+        const posterImg = movie.posterPath
+            ? '<img src="' + movie.posterPath + '" class="result-poster" alt="' + escapeHtml(movie.title) + '">'
+            : '<div class="result-poster d-flex align-items-center justify-content-center" style="background:rgba(255,255,255,0.05);"><i class="fas fa-film fa-3x text-muted"></i></div>';
+
+        const ratingBadge = movie.voteAverage
+            ? '<span class="tmdb-badge"><i class="fas fa-star me-1"></i> ' + movie.voteAverage.toFixed(1) + '</span>'
+            : '';
+
+        const importBtn = movie.alreadyImported
+            ? '<span class="imported-badge"><i class="fas fa-check me-1"></i> Already imported</span>'
+            : '<form action="/b2b/analytics/movies/import" method="post" style="display:inline">' +
+              '<input type="hidden" name="tmdbId" value="' + movie.tmdbId + '">' +
+              '<button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-download me-1"></i> Import</button>' +
+              '</form>';
+
+        const overview = movie.overview
+            ? '<p class="text-muted small mb-2">' + escapeHtml(movie.overview.substring(0, 120)) + (movie.overview.length > 120 ? '...' : '') + '</p>'
+            : '';
+
+        return '<div class="col-lg-3 col-md-4 col-sm-6 mb-4">' +
+            '<div class="result-card h-100">' +
+            posterImg +
+            '<div class="result-info">' +
+            '<h6 class="text-white mb-1">' + escapeHtml(movie.title) + '</h6>' +
+            '<div class="d-flex align-items-center gap-2 mb-2">' +
+            '<small class="text-muted me-2">' + year + '</small>' +
+            ratingBadge +
+            (movie.originalLanguage ? '<small class="text-muted ms-2">' + movie.originalLanguage.toUpperCase() + '</small>' : '') +
+            '</div>' +
+            overview +
+            '<div class="mt-auto">' + importBtn + '</div>' +
+            '</div></div></div>';
+    }
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+</script>
+</body>
+</html>

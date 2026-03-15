@@ -100,4 +100,36 @@ class MovieTest {
         assertEquals("/img/updated.jpg", movie.getPosterUrl());
         assertEquals(LocalDate.of(2024, 6, 1), movie.getReleaseDate());
     }
+
+    @Test
+    void testTmdbAndImdbFields() {
+        Movie movie = new Movie();
+        movie.setTmdbId(1005331);
+        movie.setImdbId("tt15433956");
+        movie.setTagline("The Wildfire is back");
+        movie.setRevenue(new BigDecimal("1800000000"));
+        movie.setPopularity(245.7);
+        movie.setTmdbRating(7.3);
+        movie.setTmdbVoteCount(1500);
+
+        assertEquals(1005331, movie.getTmdbId());
+        assertEquals("tt15433956", movie.getImdbId());
+        assertEquals("The Wildfire is back", movie.getTagline());
+        assertEquals(new BigDecimal("1800000000"), movie.getRevenue());
+        assertEquals(245.7, movie.getPopularity());
+        assertEquals(7.3, movie.getTmdbRating());
+        assertEquals(1500, movie.getTmdbVoteCount());
+    }
+
+    @Test
+    void testNewFieldsDefaultToNull() {
+        Movie movie = new Movie();
+        assertNull(movie.getTmdbId());
+        assertNull(movie.getImdbId());
+        assertNull(movie.getTagline());
+        assertNull(movie.getRevenue());
+        assertNull(movie.getPopularity());
+        assertNull(movie.getTmdbRating());
+        assertNull(movie.getTmdbVoteCount());
+    }
 }

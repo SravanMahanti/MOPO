@@ -1,0 +1,396 @@
+package com.mopo.service;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.mopo.entity.Movie;
+import com.mopo.repository.MovieRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class TmdbService {
+
+    private static final Logger logger = LoggerFactory.getLogger(TmdbService.class);
+
+    private final RestTemplate restTemplate;
+    private final MovieRepository movieRepository;
+
+    @Value("${tmdb.api-key:}")
+    private String apiKey;
+
+    @Value("${tmdb.base-url:https://api.themoviedb.org/3}")
+    private String baseUrl;
+
+    @Value("${tmdb.image-base-url:https://image.tmdb.org/t/p}")
+    private String imageBaseUrl;
+
+    public TmdbService(RestTemplate restTemplate, MovieRepository movieRepository) {
+        this.restTemplate = restTemplate;
+        this.movieRepository = movieRepository;
+    }
+
+    public boolean isConfigured() {
+        return apiKey != null && !apiKey.isBlank();
+    }
+
+    /**
+     * Search for movies on TMDB by title.
+     */
+    public List<TmdbSearchResult> searchMovies(String query) {
+        if (!isConfigured()) {
+            logger.warn("TMDB API key not configured; skipping search");
+            return Collections.emptyList();
+        }
+
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/search/movie")
+                    .queryParam("api_key", apiKey)
+                    .queryParam("query", query)
+                    .queryParam("include_adult", false)
+                    .toUriString();
+
+            TmdbSearchResponse response = restTemplate.getForObject(url, TmdbSearchResponse.class);
+            if (response == null || response.results == null) {
+                return Collections.emptyList();
+            }
+
+            return response.results.stream()
+                    .limit(20)
+                    .map(r -> {
+                        TmdbSearchResult result = new TmdbSearchResult();
+                        result.tmdbId = r.id;
+                        result.title = r.title;
+                        result.overview = r.overview;
+                        result.releaseDate = r.releaseDate;
+                        result.posterPath = r.posterPath != null ? imageBaseUrl + "/w342" + r.posterPath : null;
+                        result.backdropPath = r.backdropPath != null ? imageBaseUrl + "/w780" + r.backdropPath : null;
+                        result.voteAverage = r.voteAverage;
+                        result.voteCount = r.voteCount;
+                        result.popularity = r.popularity;
+                        result.originalLanguage = r.originalLanguage;
+                        result.alreadyImported = movieRepository.findByTmdbId(r.id).isPresent();
+                        return result;
+                    })
+                    .collect(Collectors.toList());
+        } catch (RestClientException e) {
+            logger.error("TMDB search failed for query '{}': {}", query, e.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    /**
+     * Fetch full movie details from TMDB, including credits, and persist to DB.
+     */
+    @Transactional
+    public Optional<Movie> importMovie(int tmdbId) {
+        if (!isConfigured()) {
+            logger.warn("TMDB API key not configured; cannot import movie");
+            return Optional.empty();
+        }
+
+        Optional<Movie> existing = movieRepository.findByTmdbId(tmdbId);
+        if (existing.isPresent()) {
+            return refreshMovieFromTmdb(existing.get());
+        }
+
+        return fetchAndPersist(tmdbId, new Movie());
+    }
+
+    /**
+     * Refresh an existing movie with latest TMDB data.
+     */
+    @Transactional
+    public Optional<Movie> refreshMovieFromTmdb(Movie movie) {
+        if (!isConfigured() || movie.getTmdbId() == null) {
+            return Optional.of(movie);
+        }
+        return fetchAndPersist(movie.getTmdbId(), movie);
+    }
+
+    /**
+     * Fetch movie details from TMDB and return as a map (for ratings integration).
+     */
+    public Optional<TmdbMovieDetails> getMovieDetails(int tmdbId) {
+        if (!isConfigured()) {
+            return Optional.empty();
+        }
+
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId)
+                    .queryParam("api_key", apiKey)
+                    .toUriString();
+
+            TmdbMovieResponse response = restTemplate.getForObject(url, TmdbMovieResponse.class);
+            if (response == null) {
+                return Optional.empty();
+            }
+
+            TmdbMovieDetails details = new TmdbMovieDetails();
+            details.tmdbId = response.id;
+            details.imdbId = response.imdbId;
+            details.title = response.title;
+            details.overview = response.overview;
+            details.tagline = response.tagline;
+            details.voteAverage = response.voteAverage;
+            details.voteCount = response.voteCount;
+            details.popularity = response.popularity;
+            details.revenue = response.revenue;
+            details.budget = response.budget;
+            details.runtime = response.runtime;
+            details.releaseDate = response.releaseDate;
+            details.posterUrl = response.posterPath != null ? imageBaseUrl + "/w500" + response.posterPath : null;
+            details.backdropUrl = response.backdropPath != null ? imageBaseUrl + "/w1280" + response.backdropPath : null;
+
+            if (response.genres != null) {
+                details.genres = response.genres.stream()
+                        .map(g -> g.name)
+                        .collect(Collectors.joining(", "));
+            }
+
+            return Optional.of(details);
+        } catch (RestClientException e) {
+            logger.error("Failed to fetch TMDB details for tmdbId {}: {}", tmdbId, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<Movie> fetchAndPersist(int tmdbId, Movie movie) {
+        try {
+            String detailUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId)
+                    .queryParam("api_key", apiKey)
+                    .toUriString();
+            String creditsUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId + "/credits")
+                    .queryParam("api_key", apiKey)
+                    .toUriString();
+
+            TmdbMovieResponse detail = restTemplate.getForObject(detailUrl, TmdbMovieResponse.class);
+            TmdbCreditsResponse credits = restTemplate.getForObject(creditsUrl, TmdbCreditsResponse.class);
+
+            if (detail == null) {
+                return Optional.empty();
+            }
+
+            movie.setTmdbId(detail.id);
+            movie.setImdbId(detail.imdbId);
+            movie.setTitle(detail.title);
+            movie.setDescription(detail.overview);
+            movie.setTagline(detail.tagline);
+
+            if (detail.posterPath != null) {
+                movie.setPosterUrl(imageBaseUrl + "/w500" + detail.posterPath);
+            }
+            if (detail.backdropPath != null) {
+                movie.setBannerUrl(imageBaseUrl + "/w1280" + detail.backdropPath);
+            }
+
+            if (detail.genres != null && !detail.genres.isEmpty()) {
+                movie.setGenre(detail.genres.stream().map(g -> g.name).collect(Collectors.joining(", ")));
+            }
+            if (detail.spokenLanguages != null && !detail.spokenLanguages.isEmpty()) {
+                movie.setLanguage(detail.spokenLanguages.stream()
+                        .map(l -> l.englishName != null ? l.englishName : l.name)
+                        .collect(Collectors.joining(", ")));
+            }
+
+            if (detail.releaseDate != null && !detail.releaseDate.isBlank()) {
+                try {
+                    movie.setReleaseDate(LocalDate.parse(detail.releaseDate));
+                } catch (DateTimeParseException e) {
+                    logger.warn("Could not parse release date: {}", detail.releaseDate);
+                }
+            }
+
+            movie.setRuntimeMinutes(detail.runtime);
+            movie.setTmdbRating(detail.voteAverage);
+            movie.setTmdbVoteCount(detail.voteCount);
+            movie.setPopularity(detail.popularity);
+
+            if (detail.budget != null && detail.budget > 0) {
+                movie.setBudget(BigDecimal.valueOf(detail.budget));
+            }
+            if (detail.revenue != null && detail.revenue > 0) {
+                movie.setRevenue(BigDecimal.valueOf(detail.revenue));
+            }
+
+            if (credits != null) {
+                if (credits.cast != null) {
+                    String castStr = credits.cast.stream()
+                            .limit(10)
+                            .map(c -> c.name)
+                            .collect(Collectors.joining(", "));
+                    movie.setCast(castStr);
+                }
+                if (credits.crew != null) {
+                    credits.crew.stream()
+                            .filter(c -> "Director".equals(c.job))
+                            .findFirst()
+                            .ifPresent(d -> movie.setDirector(d.name));
+
+                    String producers = credits.crew.stream()
+                            .filter(c -> "Producer".equals(c.job))
+                            .limit(3)
+                            .map(c -> c.name)
+                            .collect(Collectors.joining(", "));
+                    if (!producers.isBlank()) {
+                        movie.setProducer(producers);
+                    }
+                }
+            }
+
+            Movie saved = movieRepository.save(movie);
+            logger.info("Imported/refreshed movie from TMDB: {} (tmdbId={})", saved.getTitle(), tmdbId);
+            return Optional.of(saved);
+
+        } catch (RestClientException e) {
+            logger.error("Failed to import movie from TMDB (tmdbId={}): {}", tmdbId, e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    // --- TMDB API Response DTOs ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbSearchResponse {
+        public List<TmdbSearchItem> results;
+        @JsonProperty("total_results")
+        public Integer totalResults;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbSearchItem {
+        public Integer id;
+        public String title;
+        public String overview;
+        @JsonProperty("release_date")
+        public String releaseDate;
+        @JsonProperty("poster_path")
+        public String posterPath;
+        @JsonProperty("backdrop_path")
+        public String backdropPath;
+        @JsonProperty("vote_average")
+        public Double voteAverage;
+        @JsonProperty("vote_count")
+        public Integer voteCount;
+        public Double popularity;
+        @JsonProperty("original_language")
+        public String originalLanguage;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbMovieResponse {
+        public Integer id;
+        @JsonProperty("imdb_id")
+        public String imdbId;
+        public String title;
+        public String overview;
+        public String tagline;
+        @JsonProperty("release_date")
+        public String releaseDate;
+        @JsonProperty("poster_path")
+        public String posterPath;
+        @JsonProperty("backdrop_path")
+        public String backdropPath;
+        @JsonProperty("vote_average")
+        public Double voteAverage;
+        @JsonProperty("vote_count")
+        public Integer voteCount;
+        public Double popularity;
+        public Long revenue;
+        public Long budget;
+        public Integer runtime;
+        public List<TmdbGenre> genres;
+        @JsonProperty("spoken_languages")
+        public List<TmdbLanguage> spokenLanguages;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbGenre {
+        public Integer id;
+        public String name;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbLanguage {
+        public String name;
+        @JsonProperty("english_name")
+        public String englishName;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbCreditsResponse {
+        public List<TmdbCastMember> cast;
+        public List<TmdbCrewMember> crew;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbCastMember {
+        public String name;
+        public String character;
+        public Integer order;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbCrewMember {
+        public String name;
+        public String job;
+        public String department;
+    }
+
+    // --- Public result DTOs ---
+
+    public static class TmdbSearchResult {
+        public Integer tmdbId;
+        public String title;
+        public String overview;
+        public String releaseDate;
+        public String posterPath;
+        public String backdropPath;
+        public Double voteAverage;
+        public Integer voteCount;
+        public Double popularity;
+        public String originalLanguage;
+        public boolean alreadyImported;
+
+        public Integer getTmdbId() { return tmdbId; }
+        public String getTitle() { return title; }
+        public String getOverview() { return overview; }
+        public String getReleaseDate() { return releaseDate; }
+        public String getPosterPath() { return posterPath; }
+        public String getBackdropPath() { return backdropPath; }
+        public Double getVoteAverage() { return voteAverage; }
+        public Integer getVoteCount() { return voteCount; }
+        public Double getPopularity() { return popularity; }
+        public String getOriginalLanguage() { return originalLanguage; }
+        public boolean isAlreadyImported() { return alreadyImported; }
+    }
+
+    public static class TmdbMovieDetails {
+        public Integer tmdbId;
+        public String imdbId;
+        public String title;
+        public String overview;
+        public String tagline;
+        public Double voteAverage;
+        public Integer voteCount;
+        public Double popularity;
+        public Long revenue;
+        public Long budget;
+        public Integer runtime;
+        public String releaseDate;
+        public String posterUrl;
+        public String backdropUrl;
+        public String genres;
+    }
+}

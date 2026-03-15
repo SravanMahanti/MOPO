@@ -33,3 +33,13 @@ Thumbs.db
 *.ear
 *.log
 hs_err_pid*
+
+# gstack / Claude Code safety — NEVER commit these
+.gstack/
+.claude/skills/gstack/
+.claude/skills/gstack/browse/dist/
+.claude/skills/gstack/node_modules/
+**/cookies.json
+**/browser-cookies/
+.context/
+

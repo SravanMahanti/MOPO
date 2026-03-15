@@ -1,5 +1,6 @@
 package com.mopo.controller;
 
+import com.mopo.entity.ClipSuggestion;
 import com.mopo.entity.Promotion;
 import com.mopo.entity.Supercut;
 import com.mopo.entity.SupercutStatus;
@@ -7,6 +8,7 @@ import com.mopo.entity.User;
 import com.mopo.repository.PromotionRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.InstagramService;
+import com.mopo.service.SmartSupercutService;
 import com.mopo.service.SupercutService;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.Optional;
 
 @Controller
@@ -27,13 +30,18 @@ public class SupercutController {
     private static final String DEFAULT_PROCESSING_ERROR = "Video processing failed. Please check the video URL and try again.";
 
     private final SupercutService supercutService;
+    private final SmartSupercutService smartSupercutService;
     private final InstagramService instagramService;
     private final PromotionRepository promotionRepository;
     private final UserRepository userRepository;
 
-    public SupercutController(SupercutService supercutService, InstagramService instagramService,
-                               PromotionRepository promotionRepository, UserRepository userRepository) {
+    public SupercutController(SupercutService supercutService,
+                               SmartSupercutService smartSupercutService,
+                               InstagramService instagramService,
+                               PromotionRepository promotionRepository,
+                               UserRepository userRepository) {
         this.supercutService = supercutService;
+        this.smartSupercutService = smartSupercutService;
         this.instagramService = instagramService;
         this.promotionRepository = promotionRepository;
         this.userRepository = userRepository;
@@ -80,7 +88,6 @@ public class SupercutController {
                 return "redirect:/b2b/supercuts/create";
             }
             
-            // Instagram Reels should be between 3-90 seconds
             int duration = endTime - startTime;
             if (duration < 3 || duration > 90) {
                 redirectAttributes.addFlashAttribute("error", "Supercut duration must be between 3-90 seconds for Instagram Reels");
@@ -93,8 +100,6 @@ public class SupercutController {
             }
 
             Supercut supercut = supercutService.createSupercut(title, videoUrl, startTime, endTime, promotion);
-            
-            // Process the video
             Supercut processedSupercut = supercutService.processSupercut(supercut.getId());
             
             addProcessingResultMessage(processedSupercut, redirectAttributes, true);
@@ -121,7 +126,6 @@ public class SupercutController {
         model.addAttribute("isInstagramConfigured", instagramService.isConfigured());
         model.addAttribute("canPublish", supercut.getStatus() == SupercutStatus.READY);
         
-        // Generate default caption
         String defaultCaption = "";
         if (supercut.getPromotion() != null) {
             defaultCaption = supercut.getPromotion().getTitle() + " - Check out our latest trailer!";
@@ -175,6 +179,18 @@ public class SupercutController {
             redirectAttributes.addFlashAttribute("error", "Failed to reprocess supercut: " + e.getMessage());
         }
         return "redirect:/b2b/supercuts/" + id;
+    }
+
+    /**
+     * AI-powered video analysis endpoint — returns clip suggestions fragment via HTMX.
+     */
+    @PostMapping("/analyze")
+    public String analyzeVideo(@RequestParam String videoUrl,
+                                @RequestParam(required = false) Long promotionId,
+                                Model model) {
+        List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId);
+        model.addAttribute("suggestions", suggestions);
+        return "b2b/fragments/clip-suggestions";
     }
 
     private void addProcessingResultMessage(Supercut supercut, RedirectAttributes redirectAttributes, boolean isCreation) {

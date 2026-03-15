@@ -7,6 +7,7 @@ import com.mopo.repository.UserRepository;
 import com.mopo.service.BoxOfficeService;
 import com.mopo.service.MovieTalkService;
 import com.mopo.service.PiracyDetectionService;
+import com.mopo.service.TmdbService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,6 +31,7 @@ public class AnalyticsController {
     private final BoxOfficeService boxOfficeService;
     private final PiracyDetectionService piracyDetectionService;
     private final MovieTalkService movieTalkService;
+    private final TmdbService tmdbService;
     private final MovieRepository movieRepository;
     private final TheatreRepository theatreRepository;
     private final UserRepository userRepository;
@@ -37,12 +39,14 @@ public class AnalyticsController {
     public AnalyticsController(BoxOfficeService boxOfficeService, 
                                PiracyDetectionService piracyDetectionService,
                                MovieTalkService movieTalkService,
+                               TmdbService tmdbService,
                                MovieRepository movieRepository,
                                TheatreRepository theatreRepository,
                                UserRepository userRepository) {
         this.boxOfficeService = boxOfficeService;
         this.piracyDetectionService = piracyDetectionService;
         this.movieTalkService = movieTalkService;
+        this.tmdbService = tmdbService;
         this.movieRepository = movieRepository;
         this.theatreRepository = theatreRepository;
         this.userRepository = userRepository;
@@ -213,5 +217,65 @@ public class AnalyticsController {
     @ResponseBody
     public Map<String, Object> getMovieTalkData(@PathVariable Long movieId) {
         return movieTalkService.getMovieTalkSummary(movieId);
+    }
+
+    // ============ TMDB Movie Search & Import ============
+
+    @GetMapping("/movies/search")
+    public String movieSearchPage(Authentication authentication, Model model) {
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        model.addAttribute("user", user);
+        model.addAttribute("tmdbConfigured", tmdbService.isConfigured());
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+        return "b2b/analytics/movie-search";
+    }
+
+    @GetMapping("/api/movies/search")
+    @ResponseBody
+    public List<TmdbService.TmdbSearchResult> searchTmdbMovies(@RequestParam String query) {
+        return tmdbService.searchMovies(query);
+    }
+
+    @PostMapping("/movies/import")
+    public String importMovieFromTmdb(@RequestParam Integer tmdbId,
+                                      RedirectAttributes redirectAttributes) {
+        Optional<Movie> imported = tmdbService.importMovie(tmdbId);
+        if (imported.isPresent()) {
+            Movie movie = imported.get();
+            redirectAttributes.addFlashAttribute("success",
+                    "Successfully imported \"" + movie.getTitle() + "\" from TMDB with full metadata, cast, and crew.");
+            return "redirect:/b2b/analytics/movie-talk/" + movie.getId();
+        } else {
+            redirectAttributes.addFlashAttribute("error",
+                    "Failed to import movie from TMDB. Check API key configuration.");
+            return "redirect:/b2b/analytics/movies/search";
+        }
+    }
+
+    @PostMapping("/movies/{movieId}/refresh-tmdb")
+    public String refreshMovieFromTmdb(@PathVariable Long movieId,
+                                       RedirectAttributes redirectAttributes) {
+        Optional<Movie> movieOpt = movieRepository.findById(movieId);
+        if (movieOpt.isEmpty()) {
+            redirectAttributes.addFlashAttribute("error", "Movie not found.");
+            return "redirect:/b2b/analytics/box-office";
+        }
+
+        Movie movie = movieOpt.get();
+        if (movie.getTmdbId() == null) {
+            redirectAttributes.addFlashAttribute("error",
+                    "This movie has no TMDB ID. Import it from TMDB first.");
+            return "redirect:/b2b/analytics/box-office/" + movieId;
+        }
+
+        Optional<Movie> refreshed = tmdbService.refreshMovieFromTmdb(movie);
+        if (refreshed.isPresent()) {
+            redirectAttributes.addFlashAttribute("success",
+                    "Movie metadata refreshed from TMDB.");
+        } else {
+            redirectAttributes.addFlashAttribute("error",
+                    "Failed to refresh from TMDB.");
+        }
+        return "redirect:/b2b/analytics/box-office/" + movieId;
     }
 }

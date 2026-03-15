@@ -2,11 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MOPO - Supercuts</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
@@ -84,31 +85,31 @@
 <body>
 
 <nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO Studio</span>
     </a>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav ml-auto align-items-center">
-            <li class="nav-item mr-3">
+        <ul class="navbar-nav ms-auto align-items-center">
+            <li class="nav-item me-3">
                 <div data-theme-switcher></div>
             </li>
             <li class="nav-item dropdown">
-                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-toggle="dropdown">
-                    <i class="fas fa-user-circle mr-2"></i>
+                <a class="nav-link dropdown-toggle user-dropdown" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-user-circle me-2"></i>
                     <span th:text="${user != null ? user.name : 'User'}">User</span>
                 </a>
-                <div class="dropdown-menu dropdown-menu-right">
+                <div class="dropdown-menu dropdown-menu-end">
                     <span class="dropdown-item-text text-muted" th:if="${user != null && user.companyName != null}" th:text="${user.companyName}">Company</span>
                     <div class="dropdown-divider" th:if="${user != null && user.companyName != null}"></div>
-                    <a class="dropdown-item" href="#"><i class="fas fa-cog mr-2"></i> Settings</a>
+                    <a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i> Settings</a>
                     <div class="dropdown-divider"></div>
                     <form th:action="@{/logout}" method="post" class="m-0">
                         <button type="submit" class="dropdown-item text-danger">
-                            <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                            <i class="fas fa-sign-out-alt me-2"></i> Logout
                         </button>
                     </form>
                 </div>
@@ -125,6 +126,9 @@
             </a>
             <a href="#" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
+            </a>
+            <a href="/b2b/campaigns" class="sidebar-link">
+                <i class="fas fa-bullhorn"></i> Campaigns
             </a>
             <a href="/b2b/supercuts" class="sidebar-link active">
                 <i class="fas fa-cut"></i> Supercuts
@@ -154,52 +158,46 @@
         <div class="col-md-10 main-content">
             <div class="d-flex justify-content-between align-items-center mb-4">
                 <div>
-                    <h2 class="text-white mb-1"><i class="fas fa-cut mr-2"></i> Video Supercuts</h2>
+                    <h2 class="text-white mb-1"><i class="fas fa-cut me-2"></i> Video Supercuts</h2>
                     <p class="text-muted mb-0">Create short video clips from YouTube or direct video URLs</p>
                 </div>
                 <div>
                     <a th:if="${isInstagramConfigured && !isInstagramConnected}" 
-                       href="/b2b/instagram/connect" class="btn instagram-btn mr-2">
-                        <i class="fab fa-instagram mr-2"></i> Connect Instagram
+                       href="/b2b/instagram/connect" class="btn instagram-btn me-2">
+                        <i class="fab fa-instagram me-2"></i> Connect Instagram
                     </a>
                     <form th:if="${isInstagramConnected}" th:action="@{/b2b/instagram/disconnect}" 
                           method="post" class="d-inline">
-                        <button type="submit" class="btn btn-outline-secondary mr-2">
-                            <i class="fab fa-instagram mr-2"></i> Disconnect
+                        <button type="submit" class="btn btn-outline-secondary me-2">
+                            <i class="fab fa-instagram me-2"></i> Disconnect
                         </button>
                     </form>
                     <a href="/b2b/supercuts/create" class="btn btn-primary">
-                        <i class="fas fa-plus mr-2"></i> Create Supercut
+                        <i class="fas fa-plus me-2"></i> Create Supercut
                     </a>
                 </div>
             </div>
 
             <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
-                <i class="fas fa-check-circle mr-2"></i> <span th:text="${success}">Success</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-check-circle me-2"></i> <span th:text="${success}">Success</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <div th:if="${warning}" class="alert alert-warning alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-triangle mr-2"></i> <span th:text="${warning}">Warning</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-exclamation-triangle me-2"></i> <span th:text="${warning}">Warning</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
-                <i class="fas fa-exclamation-circle mr-2"></i> <span th:text="${error}">Error</span>
-                <button type="button" class="close" data-dismiss="alert">
-                    <span>&times;</span>
-                </button>
+                <i class="fas fa-exclamation-circle me-2"></i> <span th:text="${error}">Error</span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
 
             <!-- Info Cards -->
             <div class="row mb-4">
                 <div class="col-md-4" th:if="${!isFFmpegAvailable}">
                     <div class="info-card border-warning">
-                        <h6 class="text-warning"><i class="fas fa-exclamation-triangle mr-2"></i> FFmpeg Not Available</h6>
+                        <h6 class="text-warning"><i class="fas fa-exclamation-triangle me-2"></i> FFmpeg Not Available</h6>
                         <p class="text-muted small mb-0">
                             FFmpeg is required for video processing. Please install it on the server.
                         </p>
@@ -207,7 +205,7 @@
                 </div>
                 <div class="col-md-4" th:if="${!isInstagramConfigured}">
                     <div class="info-card border-info">
-                        <h6 class="text-info"><i class="fas fa-info-circle mr-2"></i> Instagram Not Configured</h6>
+                        <h6 class="text-info"><i class="fas fa-info-circle me-2"></i> Instagram Not Configured</h6>
                         <p class="text-muted small mb-0">
                             Set INSTAGRAM_CLIENT_ID and INSTAGRAM_CLIENT_SECRET environment variables to enable Instagram publishing.
                         </p>
@@ -215,7 +213,7 @@
                 </div>
                 <div class="col-md-4" th:if="${isInstagramConnected}">
                     <div class="info-card border-success">
-                        <h6 class="text-success"><i class="fab fa-instagram mr-2"></i> Instagram Connected</h6>
+                        <h6 class="text-success"><i class="fab fa-instagram me-2"></i> Instagram Connected</h6>
                         <p class="text-muted small mb-0">
                             You can publish supercuts directly to Instagram Reels.
                         </p>
@@ -235,19 +233,19 @@
                                       th:text="${supercut.status}">READY</span>
                             </div>
                             <p class="text-muted small mb-2">
-                                <i class="fas fa-clock mr-1"></i> 
+                                <i class="fas fa-clock me-1"></i> 
                                 Duration: <span th:text="${supercut.durationSeconds}">30</span>s
                             </p>
                             <p class="text-muted small mb-2" th:if="${supercut.promotion != null}">
-                                <i class="fas fa-film mr-1"></i> 
+                                <i class="fas fa-film me-1"></i> 
                                 <span th:text="${supercut.promotion.title}">Promotion</span>
                             </p>
                             <p class="text-muted small mb-3" th:if="${supercut.instagramPostId != null}">
-                                <i class="fab fa-instagram mr-1"></i> Published to Instagram
+                                <i class="fab fa-instagram me-1"></i> Published to Instagram
                             </p>
                             <div class="d-flex gap-2">
                                 <a th:href="@{/b2b/supercuts/{id}(id=${supercut.id})}" 
-                                   class="btn btn-outline-light btn-sm flex-fill mr-2">
+                                   class="btn btn-outline-light btn-sm flex-fill me-2">
                                     <i class="fas fa-eye"></i> View
                                 </a>
                                 <form th:action="@{/b2b/supercuts/{id}/delete(id=${supercut.id})}" 
@@ -268,7 +266,7 @@
                         <h5 class="text-muted">No supercuts yet</h5>
                         <p class="text-muted">Create your first supercut from a trailer video!</p>
                         <a href="/b2b/supercuts/create" class="btn btn-primary">
-                            <i class="fas fa-plus mr-2"></i> Create Supercut
+                            <i class="fas fa-plus me-2"></i> Create Supercut
                         </a>
                     </div>
                 </div>
@@ -277,8 +275,7 @@
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </body>
 </html>

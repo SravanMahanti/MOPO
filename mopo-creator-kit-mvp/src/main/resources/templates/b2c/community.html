@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - Community</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .community-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; overflow: hidden; border: none; }
+        .tab-pills .nav-link { background: rgba(255,255,255,0.06); color: var(--mopo-muted); border-radius: 25px; padding: 8px 20px; margin-right: 8px; border: none; font-weight: 600; font-size: 0.9rem; transition: all 0.2s; }
+        .tab-pills .nav-link.active { background: var(--mopo-primary); color: #fff; }
+        .tab-pills .nav-link:hover:not(.active) { background: rgba(255,255,255,0.12); color: #fff; }
+        .stat-card { background: linear-gradient(135deg, rgba(198,40,40,0.15), rgba(255,209,102,0.08)); border-radius: 16px; padding: 20px; text-align: center; }
+        .stat-number { font-size: 2rem; font-weight: 800; color: #fff; }
+        .stat-label { color: var(--mopo-muted); font-size: 0.85rem; font-weight: 600; }
+        .poll-card { padding: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s; }
+        .poll-card:last-child { border-bottom: none; }
+        .poll-card:hover { background: rgba(255,255,255,0.03); }
+        .poll-question { font-size: 1.1rem; font-weight: 700; color: #fff; margin-bottom: 12px; }
+        .poll-option-bar { background: rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 16px; margin-bottom: 8px; cursor: pointer; position: relative; overflow: hidden; transition: all 0.2s; }
+        .poll-option-bar:hover { background: rgba(255,255,255,0.12); }
+        .poll-option-bar.voted { border: 2px solid var(--mopo-primary); }
+        .poll-fill { position: absolute; top: 0; left: 0; height: 100%; background: rgba(198,40,40,0.2); border-radius: 10px; transition: width 0.5s ease; }
+        .poll-option-text { position: relative; z-index: 1; color: #fff; font-weight: 500; }
+        .poll-option-pct { position: relative; z-index: 1; color: var(--mopo-muted); font-weight: 700; }
+        .poll-meta { font-size: 0.8rem; color: var(--mopo-muted); margin-top: 8px; }
+        .poll-type-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .poll-type-badge.PREDICTION { background: rgba(255,152,0,0.2); color: #ff9800; }
+        .poll-type-badge.OPINION { background: rgba(33,150,243,0.2); color: #2196f3; }
+        .poll-type-badge.BEST_OF { background: rgba(76,175,80,0.2); color: #4caf50; }
+        .poll-type-badge.VERSUS { background: rgba(156,39,176,0.2); color: #9c27b0; }
+        .disc-item { padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 14px; align-items: flex-start; transition: background 0.15s; cursor: pointer; text-decoration: none; }
+        .disc-item:hover { background: rgba(255,255,255,0.03); }
+        .disc-item:last-child { border-bottom: none; }
+        .disc-avatar { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem; color: #fff; flex-shrink: 0; background: var(--mopo-primary); }
+        .disc-title { color: #fff; font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+        .disc-preview { color: var(--mopo-muted); font-size: 0.85rem; }
+        .disc-meta { font-size: 0.75rem; color: var(--mopo-muted); margin-top: 6px; }
+        .category-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .category-badge.GENERAL { background: rgba(158,158,158,0.2); color: #9e9e9e; }
+        .category-badge.REVIEW { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .category-badge.NEWS { background: rgba(33,150,243,0.2); color: #2196f3; }
+        .category-badge.QUESTION { background: rgba(76,175,80,0.2); color: #4caf50; }
+        .category-badge.DEBATE { background: rgba(244,67,54,0.2); color: #f44336; }
+        .theory-card { padding: 24px; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s; }
+        .theory-card:last-child { border-bottom: none; }
+        .theory-card:hover { background: rgba(255,255,255,0.03); }
+        .theory-title { font-size: 1.05rem; font-weight: 700; color: #fff; }
+        .theory-body-preview { color: var(--mopo-muted); font-size: 0.85rem; margin-top: 6px; }
+        .spoiler-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; background: rgba(244,67,54,0.2); color: #f44336; }
+        .like-btn { background: none; border: 1px solid rgba(255,255,255,0.15); color: var(--mopo-muted); padding: 4px 14px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; transition: all 0.2s; }
+        .like-btn:hover, .like-btn.liked { border-color: #e53935; color: #e53935; }
+        .bts-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; overflow: hidden; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; border: none; }
+        .bts-card:hover { transform: translateY(-4px); box-shadow: 0 15px 40px rgba(198,40,40,0.15); }
+        .bts-thumb { width: 100%; height: 180px; object-fit: cover; }
+        .bts-body { padding: 16px; }
+        .bts-type { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .bts-type.IMAGE { background: rgba(76,175,80,0.2); color: #4caf50; }
+        .bts-type.VIDEO { background: rgba(244,67,54,0.2); color: #f44336; }
+        .bts-type.ARTICLE { background: rgba(33,150,243,0.2); color: #2196f3; }
+        .bts-type.INTERVIEW { background: rgba(156,39,176,0.2); color: #9c27b0; }
+        .exclusive-badge { position: absolute; top: 10px; right: 10px; background: linear-gradient(135deg, #ffd700, #ff8c00); color: #000; padding: 3px 10px; border-radius: 12px; font-size: 0.7rem; font-weight: 800; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+        .create-btn { background: var(--mopo-primary); border: none; color: #fff; padding: 8px 20px; border-radius: 25px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; }
+        .create-btn:hover { background: #b71c1c; transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar-nav" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/community"><i class="fas fa-users me-2"></i> Community</a>
+                <a class="dropdown-item" href="/b2c/favorites"><i class="fas fa-heart me-2"></i> My Favorites</a>
+                <a class="dropdown-item" href="/b2c/watchlist"><i class="fas fa-bookmark me-2"></i> My Watchlist</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="text-white fw-bold mb-1"><i class="fas fa-users me-2" style="color: var(--mopo-primary);"></i> Community</h2>
+            <p class="text-muted mb-0">Polls, discussions, fan theories, and exclusive behind-the-scenes content</p>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-number" th:text="${communityStats['activePolls']}">0</div>
+                <div class="stat-label"><i class="fas fa-poll me-1"></i> Active Polls</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-number" th:text="${communityStats['totalDiscussions']}">0</div>
+                <div class="stat-label"><i class="fas fa-comments me-1"></i> Discussions</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-number" th:text="${communityStats['totalTheories']}">0</div>
+                <div class="stat-label"><i class="fas fa-lightbulb me-1"></i> Fan Theories</div>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="stat-card">
+                <div class="stat-number" th:text="${communityStats['totalBts']}">0</div>
+                <div class="stat-label"><i class="fas fa-film me-1"></i> BTS Content</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab Navigation -->
+    <ul class="nav tab-pills mb-4" id="communityTabs" role="tablist">
+        <li class="nav-item"><a class="nav-link" th:classappend="${activeTab == 'polls' ? 'active' : ''}" id="polls-tab" data-bs-toggle="tab" href="#polls" role="tab"><i class="fas fa-poll me-1"></i> Polls</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${activeTab == 'discussions' ? 'active' : ''}" id="discussions-tab" data-bs-toggle="tab" href="#discussions" role="tab"><i class="fas fa-comments me-1"></i> Discussions</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${activeTab == 'theories' ? 'active' : ''}" id="theories-tab" data-bs-toggle="tab" href="#theories" role="tab"><i class="fas fa-lightbulb me-1"></i> Fan Theories</a></li>
+        <li class="nav-item"><a class="nav-link" th:classappend="${activeTab == 'bts' ? 'active' : ''}" id="bts-tab" data-bs-toggle="tab" href="#bts" role="tab"><i class="fas fa-film me-1"></i> Behind the Scenes</a></li>
+    </ul>
+
+    <!-- Tab Content -->
+    <div class="tab-content">
+
+        <!-- ═══════ POLLS TAB ═══════ -->
+        <div class="tab-pane fade" th:classappend="${activeTab == 'polls' ? 'show active' : ''}" id="polls" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-white fw-bold mb-0">Active Polls</h5>
+                <button class="create-btn" data-bs-toggle="modal" data-bs-target="#createPollModal"><i class="fas fa-plus me-1"></i> Create Poll</button>
+            </div>
+            <div class="community-card">
+                <div th:if="${polls != null && !polls.isEmpty()}">
+                    <div class="poll-card" th:each="poll : ${polls}">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <span class="poll-type-badge" th:classappend="${poll.pollType}" th:text="${poll.pollType}">OPINION</span>
+                                <span th:if="${poll.movie != null}" class="ms-2 text-muted" style="font-size: 0.8rem;">
+                                    <i class="fas fa-film me-1"></i> <span th:text="${poll.movie.title}">Movie</span>
+                                </span>
+                            </div>
+                            <span class="poll-meta" th:text="${#temporals.format(poll.createdAt, 'MMM d, yyyy')}">Date</span>
+                        </div>
+                        <a th:href="@{/b2c/community/polls/{id}(id=${poll.id})}" class="text-decoration-none">
+                            <div class="poll-question" th:text="${poll.question}">Question?</div>
+                        </a>
+                        <div th:each="option : ${poll.options}">
+                            <div class="poll-option-bar"
+                                 th:classappend="${poll.userVotedOptionId != null && poll.userVotedOptionId == option.id ? 'voted' : ''}"
+                                 th:attr="data-poll-id=${poll.id},data-option-id=${option.id}"
+                                 onclick="votePoll(this)">
+                                <div class="poll-fill" th:style="'width:' + ${option.percentage} + '%'"></div>
+                                <div class="d-flex justify-content-between">
+                                    <span class="poll-option-text" th:text="${option.optionText}">Option</span>
+                                    <span class="poll-option-pct" th:if="${poll.userVotedOptionId != null}" th:text="${option.percentage} + '%'"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="poll-meta mt-2">
+                            <i class="fas fa-users me-1"></i> <span th:text="${poll.totalVotes}">0</span> votes
+                            <span th:if="${poll.endsAt != null}" class="ms-3">
+                                <i class="fas fa-clock me-1"></i> Ends <span th:text="${#temporals.format(poll.endsAt, 'MMM d')}">Date</span>
+                            </span>
+                            <span class="ms-3"><i class="fas fa-user me-1"></i> <span th:text="${poll.creator.name}">User</span></span>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${polls == null || polls.isEmpty()}" class="text-center py-5">
+                    <i class="fas fa-poll fa-3x text-muted mb-3" style="opacity: 0.2;"></i>
+                    <h6 class="text-muted">No active polls yet</h6>
+                    <p class="text-muted">Be the first to create a poll and get the community talking!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════ DISCUSSIONS TAB ═══════ -->
+        <div class="tab-pane fade" th:classappend="${activeTab == 'discussions' ? 'show active' : ''}" id="discussions" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-white fw-bold mb-0">Discussions</h5>
+                <button class="create-btn" data-bs-toggle="modal" data-bs-target="#createDiscussionModal"><i class="fas fa-plus me-1"></i> Start Discussion</button>
+            </div>
+            <div class="community-card">
+                <div th:if="${discussions != null && !discussions.isEmpty()}">
+                    <a class="disc-item" th:each="thread : ${discussions}" th:href="@{/b2c/community/discussions/{id}(id=${thread.id})}">
+                        <div class="disc-avatar" th:text="${#strings.substring(thread.creator.name, 0, 1)}">U</div>
+                        <div style="flex: 1;">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="category-badge" th:classappend="${thread.category}" th:text="${thread.category}">GENERAL</span>
+                                <span th:if="${thread.isPinned}" style="color: #ffc107; font-size: 0.75rem;"><i class="fas fa-thumbtack"></i> Pinned</span>
+                                <span th:if="${thread.isLocked}" style="color: #f44336; font-size: 0.75rem;"><i class="fas fa-lock"></i> Locked</span>
+                            </div>
+                            <div class="disc-title" th:text="${thread.title}">Thread Title</div>
+                            <div class="disc-preview" th:text="${#strings.length(thread.body) > 120 ? #strings.substring(thread.body, 0, 120) + '...' : thread.body}">Preview...</div>
+                            <div class="disc-meta">
+                                <span th:text="${thread.creator.name}">User</span>
+                                <span class="mx-1">&middot;</span>
+                                <span th:text="${#temporals.format(thread.createdAt, 'MMM d, yyyy')}">Date</span>
+                                <span class="mx-1">&middot;</span>
+                                <i class="fas fa-reply me-1"></i><span th:text="${thread.replyCount}">0</span> replies
+                                <span th:if="${thread.movie != null}" class="mx-1">&middot;</span>
+                                <span th:if="${thread.movie != null}"><i class="fas fa-film me-1"></i> <span th:text="${thread.movie.title}">Movie</span></span>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+                <div th:if="${discussions == null || discussions.isEmpty()}" class="text-center py-5">
+                    <i class="fas fa-comments fa-3x text-muted mb-3" style="opacity: 0.2;"></i>
+                    <h6 class="text-muted">No discussions yet</h6>
+                    <p class="text-muted">Start a discussion about your favorite movies!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════ FAN THEORIES TAB ═══════ -->
+        <div class="tab-pane fade" th:classappend="${activeTab == 'theories' ? 'show active' : ''}" id="theories" role="tabpanel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-white fw-bold mb-0">Fan Theories</h5>
+                <button class="create-btn" data-bs-toggle="modal" data-bs-target="#createTheoryModal"><i class="fas fa-plus me-1"></i> Post Theory</button>
+            </div>
+            <div class="community-card">
+                <div th:if="${theories != null && !theories.isEmpty()}">
+                    <div class="theory-card" th:each="theory : ${theories}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div style="flex: 1;">
+                                <div class="d-flex align-items-center gap-2 mb-1">
+                                    <span th:if="${theory.spoilerWarning}" class="spoiler-tag"><i class="fas fa-exclamation-triangle me-1"></i> Spoiler</span>
+                                    <span class="text-muted" style="font-size: 0.8rem;"><i class="fas fa-film me-1"></i> <span th:text="${theory.movie.title}">Movie</span></span>
+                                </div>
+                                <a th:href="@{/b2c/community/theories/{id}(id=${theory.id})}" class="text-decoration-none">
+                                    <div class="theory-title" th:text="${theory.title}">Theory Title</div>
+                                </a>
+                                <div class="theory-body-preview" th:text="${#strings.length(theory.body) > 200 ? #strings.substring(theory.body, 0, 200) + '...' : theory.body}">Preview...</div>
+                                <div class="disc-meta mt-2">
+                                    <span th:text="${theory.user.name}">User</span>
+                                    <span class="mx-1">&middot;</span>
+                                    <span th:text="${#temporals.format(theory.createdAt, 'MMM d, yyyy')}">Date</span>
+                                </div>
+                            </div>
+                            <div class="text-end ms-3">
+                                <button class="like-btn" th:classappend="${theory.likedByCurrentUser ? 'liked' : ''}"
+                                        th:attr="data-theory-id=${theory.id}"
+                                        onclick="toggleTheoryLike(this)">
+                                    <i class="fas fa-heart me-1"></i> <span class="like-count" th:text="${theory.likeCount}">0</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div th:if="${theories == null || theories.isEmpty()}" class="text-center py-5">
+                    <i class="fas fa-lightbulb fa-3x text-muted mb-3" style="opacity: 0.2;"></i>
+                    <h6 class="text-muted">No fan theories yet</h6>
+                    <p class="text-muted">Share your wildest theories about your favorite movies!</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════ BEHIND THE SCENES TAB ═══════ -->
+        <div class="tab-pane fade" th:classappend="${activeTab == 'bts' ? 'show active' : ''}" id="bts" role="tabpanel">
+            <h5 class="text-white fw-bold mb-3">Behind the Scenes</h5>
+            <div th:if="${btsContent != null && !btsContent.isEmpty()}" class="row g-4">
+                <div class="col-md-6 col-lg-4" th:each="bts : ${btsContent}">
+                    <div class="bts-card position-relative">
+                        <span th:if="${bts.isExclusive}" class="exclusive-badge"><i class="fas fa-star me-1"></i> Exclusive</span>
+                        <img th:if="${bts.thumbnailUrl != null}" th:src="${bts.thumbnailUrl}" class="bts-thumb" alt="BTS">
+                        <div th:if="${bts.thumbnailUrl == null}" class="bts-thumb d-flex align-items-center justify-content-center" style="background: linear-gradient(135deg, rgba(198,40,40,0.3), rgba(0,0,0,0.5));">
+                            <i class="fas fa-film fa-3x text-muted"></i>
+                        </div>
+                        <div class="bts-body">
+                            <div class="d-flex align-items-center gap-2 mb-2">
+                                <span class="bts-type" th:classappend="${bts.contentType}" th:text="${bts.contentType}">ARTICLE</span>
+                                <span class="text-muted" style="font-size: 0.75rem;" th:text="${bts.movie.title}">Movie</span>
+                            </div>
+                            <h6 class="text-white fw-bold mb-1" th:text="${bts.title}">BTS Title</h6>
+                            <p class="text-muted mb-2" style="font-size: 0.85rem;" th:if="${bts.description != null}"
+                               th:text="${#strings.length(bts.description) > 100 ? #strings.substring(bts.description, 0, 100) + '...' : bts.description}">Description</p>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted" style="font-size: 0.75rem;" th:text="${#temporals.format(bts.createdAt, 'MMM d, yyyy')}">Date</span>
+                                <a th:if="${bts.contentUrl != null}" th:href="${bts.contentUrl}" target="_blank" class="text-decoration-none" style="color: var(--mopo-primary); font-size: 0.85rem; font-weight: 600;">
+                                    View <i class="fas fa-external-link-alt ms-1"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div th:if="${btsContent == null || btsContent.isEmpty()}" class="community-card text-center py-5">
+                <i class="fas fa-film fa-3x text-muted mb-3" style="opacity: 0.2;"></i>
+                <h6 class="text-muted">No behind-the-scenes content yet</h6>
+                <p class="text-muted">Studios will post exclusive content here. Stay tuned!</p>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- Create Poll Modal -->
+<div class="modal fade" id="createPollModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--mopo-bg, #1a1a2e); border: 1px solid rgba(255,255,255,0.1);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-white fw-bold"><i class="fas fa-poll me-2" style="color: var(--mopo-primary);"></i> Create Poll</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Question</label>
+                    <input type="text" id="pollQuestion" class="form-control bg-dark text-white border-secondary" placeholder="e.g., Will Pushpa 3 cross 1000 Cr?">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Poll Type</label>
+                    <select id="pollType" class="form-select bg-dark text-white border-secondary">
+                        <option value="OPINION">Opinion</option>
+                        <option value="PREDICTION">Prediction</option>
+                        <option value="BEST_OF">Best Of</option>
+                        <option value="VERSUS">Versus</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Movie (optional)</label>
+                    <select id="pollMovieId" class="form-select bg-dark text-white border-secondary">
+                        <option value="">-- General Poll --</option>
+                        <option th:each="movie : ${movies}" th:value="${movie.id}" th:text="${movie.title}">Movie</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Options</label>
+                    <div id="pollOptionsContainer">
+                        <input type="text" class="form-control bg-dark text-white border-secondary mb-2 poll-option-input" placeholder="Option 1">
+                        <input type="text" class="form-control bg-dark text-white border-secondary mb-2 poll-option-input" placeholder="Option 2">
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addPollOption()"><i class="fas fa-plus me-1"></i> Add Option</button>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="create-btn" onclick="submitPoll()">Create Poll</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Discussion Modal -->
+<div class="modal fade" id="createDiscussionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--mopo-bg, #1a1a2e); border: 1px solid rgba(255,255,255,0.1);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-white fw-bold"><i class="fas fa-comments me-2" style="color: var(--mopo-primary);"></i> Start Discussion</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Title</label>
+                    <input type="text" id="discTitle" class="form-control bg-dark text-white border-secondary" placeholder="What do you want to discuss?">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Category</label>
+                    <select id="discCategory" class="form-select bg-dark text-white border-secondary">
+                        <option value="GENERAL">General</option>
+                        <option value="REVIEW">Review</option>
+                        <option value="NEWS">News</option>
+                        <option value="QUESTION">Question</option>
+                        <option value="DEBATE">Debate</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Movie (optional)</label>
+                    <select id="discMovieId" class="form-select bg-dark text-white border-secondary">
+                        <option value="">-- General Discussion --</option>
+                        <option th:each="movie : ${movies}" th:value="${movie.id}" th:text="${movie.title}">Movie</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Your Thoughts</label>
+                    <textarea id="discBody" class="form-control bg-dark text-white border-secondary" rows="5" placeholder="Share your thoughts..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="create-btn" onclick="submitDiscussion()">Post Discussion</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Create Theory Modal -->
+<div class="modal fade" id="createTheoryModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content" style="background: var(--mopo-bg, #1a1a2e); border: 1px solid rgba(255,255,255,0.1);">
+            <div class="modal-header border-0">
+                <h5 class="modal-title text-white fw-bold"><i class="fas fa-lightbulb me-2" style="color: #ffc107;"></i> Post Fan Theory</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Movie</label>
+                    <select id="theoryMovieId" class="form-select bg-dark text-white border-secondary" required>
+                        <option value="">-- Select Movie --</option>
+                        <option th:each="movie : ${movies}" th:value="${movie.id}" th:text="${movie.title}">Movie</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Theory Title</label>
+                    <input type="text" id="theoryTitle" class="form-control bg-dark text-white border-secondary" placeholder="e.g., Pushpa is actually a metaphor for...">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label text-muted fw-600">Your Theory</label>
+                    <textarea id="theoryBody" class="form-control bg-dark text-white border-secondary" rows="6" placeholder="Explain your theory in detail..."></textarea>
+                </div>
+                <div class="form-check">
+                    <input type="checkbox" id="theorySpoiler" class="form-check-input">
+                    <label class="form-check-label text-muted" for="theorySpoiler"><i class="fas fa-exclamation-triangle text-warning me-1"></i> Contains spoilers</label>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="create-btn" onclick="submitTheory()">Post Theory</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    function addPollOption() {
+        const container = document.getElementById('pollOptionsContainer');
+        const count = container.querySelectorAll('.poll-option-input').length + 1;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'form-control bg-dark text-white border-secondary mb-2 poll-option-input';
+        input.placeholder = 'Option ' + count;
+        container.appendChild(input);
+    }
+
+    function submitPoll() {
+        const question = document.getElementById('pollQuestion').value.trim();
+        const pollType = document.getElementById('pollType').value;
+        const movieId = document.getElementById('pollMovieId').value;
+        const options = Array.from(document.querySelectorAll('.poll-option-input'))
+            .map(el => el.value.trim())
+            .filter(v => v.length > 0);
+
+        if (!question || options.length < 2) {
+            alert('Please enter a question and at least 2 options.');
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.append('question', question);
+        params.append('pollType', pollType);
+        if (movieId) params.append('movieId', movieId);
+        options.forEach(o => params.append('options', o));
+
+        fetch('/b2c/community/polls', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '/b2c/community/polls/' + data.pollId;
+            } else {
+                alert(data.error || 'Failed to create poll');
+            }
+        });
+    }
+
+    function votePoll(el) {
+        const pollId = el.getAttribute('data-poll-id');
+        const optionId = el.getAttribute('data-option-id');
+
+        fetch('/b2c/community/polls/' + pollId + '/vote', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'optionId=' + optionId
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                if (data.error) alert(data.error);
+            }
+        });
+    }
+
+    function submitDiscussion() {
+        const title = document.getElementById('discTitle').value.trim();
+        const body = document.getElementById('discBody').value.trim();
+        const category = document.getElementById('discCategory').value;
+        const movieId = document.getElementById('discMovieId').value;
+
+        if (!title || !body) {
+            alert('Please enter a title and your thoughts.');
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.append('title', title);
+        params.append('body', body);
+        params.append('category', category);
+        if (movieId) params.append('movieId', movieId);
+
+        fetch('/b2c/community/discussions', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '/b2c/community/discussions/' + data.threadId;
+            } else {
+                alert(data.error || 'Failed to create discussion');
+            }
+        });
+    }
+
+    function submitTheory() {
+        const movieId = document.getElementById('theoryMovieId').value;
+        const title = document.getElementById('theoryTitle').value.trim();
+        const body = document.getElementById('theoryBody').value.trim();
+        const spoiler = document.getElementById('theorySpoiler').checked;
+
+        if (!movieId || !title || !body) {
+            alert('Please select a movie and enter a title and your theory.');
+            return;
+        }
+
+        const params = new URLSearchParams();
+        params.append('movieId', movieId);
+        params.append('title', title);
+        params.append('body', body);
+        params.append('spoilerWarning', spoiler);
+
+        fetch('/b2c/community/theories', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: params.toString()
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '/b2c/community/theories/' + data.theoryId;
+            } else {
+                alert(data.error || 'Failed to post theory');
+            }
+        });
+    }
+
+    function toggleTheoryLike(btn) {
+        const theoryId = btn.getAttribute('data-theory-id');
+
+        fetch('/b2c/community/theories/' + theoryId + '/like', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                btn.classList.toggle('liked', data.liked);
+                btn.querySelector('.like-count').textContent = data.likeCount;
+            }
+        });
+    }
+</script>
+</body>
+</html>

@@ -1,40 +1,142 @@
 package com.mopo.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * AI-powered piracy analysis service.
+ * Classifies a candidate URL as piracy or not.
  *
- * <p>Implements a weighted feature-scoring model that analyses URLs, page titles,
- * site names and descriptions to determine:
- * <ul>
- *   <li>A confidence score (0.0–1.0) representing piracy probability</li>
- *   <li>The most likely content type (TORRENT, STREAMING, DOWNLOAD, CAM_PRINT)</li>
- *   <li>A risk level (HIGH, MEDIUM, LOW)</li>
- *   <li>A human-readable AI analysis summary</li>
- * </ul>
+ * <p><b>Primary path:</b> sends the URL metadata to Claude and parses a
+ * structured JSON response with confidence, content type, risk level, and
+ * a human-readable explanation.
  *
- * <p>Features used by the model:
- * <ol>
- *   <li>Domain reputation – known piracy domains receive a high base score</li>
- *   <li>URL path keyword analysis – piracy-specific path segments</li>
- *   <li>Page title keyword density – piracy signals in the page title</li>
- *   <li>Description keyword density – piracy signals in the description text</li>
- *   <li>Content-type signal detection – torrent / streaming / download / cam-print patterns</li>
- *   <li>TLD suspicion score – certain TLDs are over-represented in piracy sites</li>
- * </ol>
+ * <p><b>Fallback path:</b> when Claude is not configured (or the call fails),
+ * a local heuristic model based on domain reputation and keyword scoring
+ * produces the same result shape. This keeps the app functional in demo or
+ * offline mode.
  */
 @Service
 public class AiPiracyAnalysisService {
 
-    // -----------------------------------------------------------------------
-    // Feature tables
-    // -----------------------------------------------------------------------
+    private static final Logger log = LoggerFactory.getLogger(AiPiracyAnalysisService.class);
 
-    /** Known piracy domains with per-domain threat scores (0.0–1.0). */
+    private static final String SYSTEM_PROMPT = """
+        You are an AI piracy-classification expert. You will be given metadata about a web page
+        found in a Google search. Your job is to determine whether this page hosts or links to
+        pirated movie content.
+
+        Respond ONLY with a JSON object (no markdown fences, no commentary) with these fields:
+        {
+          "isPiracy": true/false,
+          "confidenceScore": 0.0-1.0,
+          "contentType": "TORRENT" | "STREAMING" | "DOWNLOAD" | "CAM_PRINT" | "LEGITIMATE",
+          "riskLevel": "HIGH" | "MEDIUM" | "LOW" | "NONE",
+          "analysisSummary": "1-2 sentence explanation of your reasoning"
+        }
+
+        Classification guidelines:
+        - TORRENT: sites hosting .torrent files or magnet links (1337x, RARBG, YTS, PirateBay)
+        - STREAMING: illegal free streaming sites (FMovies, 123movies, Putlocker, GoMovies)
+        - DOWNLOAD: direct-download links via Mega, GDrive, MediaFire on piracy sites
+        - CAM_PRINT: leaked cam/theatre recordings before official digital release
+        - LEGITIMATE: official platforms (Netflix, Amazon, YouTube, IMDB, Wikipedia, Rotten Tomatoes, news sites)
+
+        A page on Netflix, Amazon Prime, Hulu, Disney+, YouTube (official), IMDB, Wikipedia,
+        Rotten Tomatoes, Metacritic, or a news/review site is LEGITIMATE with riskLevel NONE.
+        """;
+
+    private final ClaudeService claudeService;
+    private final ObjectMapper objectMapper;
+
+    public AiPiracyAnalysisService(ClaudeService claudeService, ObjectMapper objectMapper) {
+        this.claudeService = claudeService;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Analyse a candidate URL. Tries Claude first; falls back to local heuristics.
+     */
+    public AiAnalysisResult analyze(String url, String siteName, String pageTitle, String description) {
+        AiAnalysisResult llmResult = tryLlmClassification(url, siteName, pageTitle, description);
+        if (llmResult != null) {
+            return llmResult;
+        }
+
+        return heuristicAnalyze(url, siteName, pageTitle, description);
+    }
+
+    // ------------------------------------------------------------------
+    // LLM classification via Claude
+    // ------------------------------------------------------------------
+
+    private AiAnalysisResult tryLlmClassification(String url, String siteName,
+                                                   String pageTitle, String description) {
+        String userMessage = buildUserMessage(url, siteName, pageTitle, description);
+
+        Optional<String> response;
+        try {
+            response = claudeService.sendMessage(SYSTEM_PROMPT, userMessage);
+        } catch (Exception e) {
+            log.warn("Claude call failed during piracy analysis: {}", e.getMessage());
+            return null;
+        }
+
+        if (response.isEmpty()) {
+            return null;
+        }
+
+        return parseLlmResponse(response.get());
+    }
+
+    private String buildUserMessage(String url, String siteName, String pageTitle, String description) {
+        StringBuilder sb = new StringBuilder("Classify this web page:\n\n");
+        if (url != null)         sb.append("URL: ").append(url).append("\n");
+        if (siteName != null)    sb.append("Site/Domain: ").append(siteName).append("\n");
+        if (pageTitle != null)   sb.append("Page Title: ").append(pageTitle).append("\n");
+        if (description != null) sb.append("Snippet/Description: ").append(description).append("\n");
+        return sb.toString();
+    }
+
+    private AiAnalysisResult parseLlmResponse(String raw) {
+        try {
+            String cleaned = raw.strip();
+            if (cleaned.startsWith("```")) {
+                cleaned = cleaned.replaceAll("^```[a-z]*\\s*", "").replaceAll("```\\s*$", "").strip();
+            }
+
+            JsonNode node = objectMapper.readTree(cleaned);
+
+            boolean isPiracy      = node.path("isPiracy").asBoolean(true);
+            double confidence     = node.path("confidenceScore").asDouble(0.5);
+            String contentType    = node.path("contentType").asText("DOWNLOAD");
+            String riskLevel      = node.path("riskLevel").asText("MEDIUM");
+            String summary        = node.path("analysisSummary").asText("LLM classification completed.");
+
+            if (!isPiracy) {
+                riskLevel = "NONE";
+                contentType = "LEGITIMATE";
+            }
+
+            confidence = Math.min(1.0, Math.max(0.0, confidence));
+
+            return new AiAnalysisResult(confidence, contentType, riskLevel, summary, isPiracy);
+        } catch (Exception e) {
+            log.warn("Failed to parse Claude piracy-classification response: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Local heuristic fallback (offline / demo mode)
+    // ------------------------------------------------------------------
+
     private static final String[][] DOMAIN_SCORES = {
         {"1337x",        "0.97"}, {"rarbg",         "0.97"},
         {"piratebay",    "0.97"}, {"yts",            "0.95"},
@@ -48,14 +150,12 @@ public class AiPiracyAnalysisService {
         {"afdah",        "0.84"}, {"watchsomuch",    "0.83"}
     };
 
-    /** URL / path keywords that strongly indicate piracy content. */
     private static final String[] PIRACY_URL_KEYWORDS = {
         "torrent", "magnet", "download", "pirated", "leaked",
         "free-movie", "full-movie", "hd-download", "bluray", "dvdrip",
         "hdcam", "webrip", "camrip", "dvdscr", "brrip"
     };
 
-    /** Keywords found in page titles / descriptions that signal piracy. */
     private static final String[] PIRACY_CONTENT_KEYWORDS = {
         "download", "torrent", "free watch", "full movie", "hd movie",
         "watch online", "streaming free", "pirated", "leaked", "cam print",
@@ -63,7 +163,6 @@ public class AiPiracyAnalysisService {
         "free download", "direct link", "google drive", "mega link"
     };
 
-    // Content-type indicator groups
     private static final String[] TORRENT_INDICATORS   = {
         "torrent", "magnet", "seeds", "peers", "1337x", "rarbg", "yts", "leechers"
     };
@@ -80,134 +179,87 @@ public class AiPiracyAnalysisService {
         "tamilrockers", "movierulz", "leaked"
     };
 
-    /** TLDs that appear disproportionately on piracy sites. */
     private static final String[] SUSPICIOUS_TLDS = {
         ".to", ".ws", ".mx", ".net", ".pw", ".cc", ".vc", ".in"
     };
 
-    // -----------------------------------------------------------------------
-    // Feature weights (must sum to 1.0)
-    // -----------------------------------------------------------------------
-    private static final double W_DOMAIN          = 0.70;
-    private static final double W_URL_KEYWORDS    = 0.10;
-    private static final double W_TITLE_KEYWORDS  = 0.10;
-    private static final double W_DESC_KEYWORDS   = 0.05;
-    private static final double W_TLD             = 0.05;
+    private static final double W_DOMAIN       = 0.70;
+    private static final double W_URL_KEYWORDS = 0.10;
+    private static final double W_TITLE_KW     = 0.10;
+    private static final double W_DESC_KW      = 0.05;
+    private static final double W_TLD          = 0.05;
 
-    // -----------------------------------------------------------------------
-    // Public API
-    // -----------------------------------------------------------------------
-
-    /**
-     * Analyses a detected URL and associated page metadata, returning a full
-     * {@link AiAnalysisResult} that encapsulates the AI model's findings.
-     *
-     * @param url         the piracy-candidate URL (may be null)
-     * @param siteName    the site/domain name (may be null)
-     * @param pageTitle   the page title text (may be null)
-     * @param description additional descriptive text (may be null)
-     * @return a non-null {@link AiAnalysisResult}
-     */
-    public AiAnalysisResult analyze(String url, String siteName, String pageTitle, String description) {
-        String normUrl   = normalise(url);
-        String normSite  = normalise(siteName);
-        String normTitle = normalise(pageTitle);
-        String normDesc  = normalise(description);
+    AiAnalysisResult heuristicAnalyze(String url, String siteName, String pageTitle, String description) {
+        String normUrl   = norm(url);
+        String normSite  = norm(siteName);
+        String normTitle = norm(pageTitle);
+        String normDesc  = norm(description);
         String combined  = normUrl + " " + normSite + " " + normTitle + " " + normDesc;
 
-        double domainScore       = scoreDomain(normUrl, normSite);
-        double urlKeywordScore   = scoreKeywords(normUrl, PIRACY_URL_KEYWORDS);
-        double titleKeywordScore = scoreKeywords(normTitle, PIRACY_CONTENT_KEYWORDS);
-        double descKeywordScore  = scoreKeywords(normDesc, PIRACY_CONTENT_KEYWORDS);
-        double tldScore          = scoreTld(normUrl);
+        double domainScore     = scoreDomain(normUrl, normSite);
+        double urlKwScore      = scoreKeywords(normUrl, PIRACY_URL_KEYWORDS);
+        double titleKwScore    = scoreKeywords(normTitle, PIRACY_CONTENT_KEYWORDS);
+        double descKwScore     = scoreKeywords(normDesc, PIRACY_CONTENT_KEYWORDS);
+        double tldScore        = scoreTld(normUrl);
 
-        double confidence = (domainScore       * W_DOMAIN)
-                          + (urlKeywordScore   * W_URL_KEYWORDS)
-                          + (titleKeywordScore * W_TITLE_KEYWORDS)
-                          + (descKeywordScore  * W_DESC_KEYWORDS)
-                          + (tldScore          * W_TLD);
-
+        double confidence = (domainScore  * W_DOMAIN)
+                          + (urlKwScore   * W_URL_KEYWORDS)
+                          + (titleKwScore * W_TITLE_KW)
+                          + (descKwScore  * W_DESC_KW)
+                          + (tldScore     * W_TLD);
         confidence = Math.min(1.0, Math.max(0.0, confidence));
 
-        String contentType    = detectContentType(combined);
-        String riskLevel      = classifyRisk(confidence);
-        String analysisSummary = buildSummary(confidence, contentType, riskLevel,
-                                              normUrl, domainScore, urlKeywordScore, titleKeywordScore);
+        String contentType = detectContentType(combined);
+        String riskLevel   = classifyRisk(confidence);
+        boolean isPiracy   = confidence >= 0.30;
+        String summary     = buildSummary(confidence, contentType, riskLevel,
+                                          domainScore, urlKwScore, titleKwScore);
 
-        return new AiAnalysisResult(confidence, contentType, riskLevel, analysisSummary);
+        return new AiAnalysisResult(confidence, contentType, riskLevel, summary, isPiracy);
     }
-
-    // -----------------------------------------------------------------------
-    // Feature scoring helpers
-    // -----------------------------------------------------------------------
 
     private double scoreDomain(String normUrl, String normSite) {
         for (String[] entry : DOMAIN_SCORES) {
-            String domain = entry[0];
-            double score  = Double.parseDouble(entry[1]);
-            if (normUrl.contains(domain) || normSite.contains(domain)) {
-                return score;
-            }
+            double score = Double.parseDouble(entry[1]);
+            if (normUrl.contains(entry[0]) || normSite.contains(entry[0])) return score;
         }
         return 0.0;
     }
 
     private double scoreKeywords(String text, String[] keywords) {
-        if (text.isEmpty()) {
-            return 0.0;
-        }
+        if (text.isEmpty()) return 0.0;
         int hits = 0;
         for (String kw : keywords) {
-            if (text.contains(kw)) {
-                hits++;
-            }
+            if (text.contains(kw)) hits++;
         }
-        // Normalise: 3 or more hits → full score
         return Math.min(1.0, hits / 3.0);
     }
 
     private double scoreTld(String normUrl) {
         for (String tld : SUSPICIOUS_TLDS) {
-            if (normUrl.contains(tld)) {
-                return 0.7;
-            }
+            if (normUrl.contains(tld)) return 0.7;
         }
         return 0.0;
     }
 
-    // -----------------------------------------------------------------------
-    // Content-type detection
-    // -----------------------------------------------------------------------
-
     private String detectContentType(String combined) {
-        int torrentHits   = countHits(combined, TORRENT_INDICATORS);
-        int streamingHits = countHits(combined, STREAMING_INDICATORS);
-        int downloadHits  = countHits(combined, DOWNLOAD_INDICATORS);
-        int camHits       = countHits(combined, CAM_INDICATORS);
-
-        int max = Math.max(Math.max(torrentHits, streamingHits),
-                           Math.max(downloadHits, camHits));
-
-        if (max == 0)         return "DOWNLOAD";
-        if (max == torrentHits)   return "TORRENT";
-        if (max == streamingHits) return "STREAMING";
-        if (max == camHits)       return "CAM_PRINT";
+        int t = countHits(combined, TORRENT_INDICATORS);
+        int s = countHits(combined, STREAMING_INDICATORS);
+        int d = countHits(combined, DOWNLOAD_INDICATORS);
+        int c = countHits(combined, CAM_INDICATORS);
+        int max = Math.max(Math.max(t, s), Math.max(d, c));
+        if (max == 0)   return "DOWNLOAD";
+        if (max == t)    return "TORRENT";
+        if (max == s)    return "STREAMING";
+        if (max == c)    return "CAM_PRINT";
         return "DOWNLOAD";
     }
 
     private int countHits(String text, String[] indicators) {
         int count = 0;
-        for (String ind : indicators) {
-            if (text.contains(ind)) {
-                count++;
-            }
-        }
+        for (String ind : indicators) { if (text.contains(ind)) count++; }
         return count;
     }
-
-    // -----------------------------------------------------------------------
-    // Risk classification
-    // -----------------------------------------------------------------------
 
     private String classifyRisk(double confidence) {
         if (confidence >= 0.70) return "HIGH";
@@ -215,87 +267,61 @@ public class AiPiracyAnalysisService {
         return "LOW";
     }
 
-    // -----------------------------------------------------------------------
-    // Summary generation
-    // -----------------------------------------------------------------------
-
     private String buildSummary(double confidence, String contentType, String riskLevel,
-                                String normUrl, double domainScore,
-                                double urlKeywordScore, double titleKeywordScore) {
+                                double domainScore, double urlKwScore, double titleKwScore) {
         List<String> signals = new ArrayList<>();
-
-        if (domainScore >= 0.80) {
-            signals.add("domain matched a known high-risk piracy site");
-        } else if (domainScore >= 0.50) {
-            signals.add("domain partially matched a known piracy site");
-        }
-
-        if (urlKeywordScore >= 0.60) {
-            signals.add("URL contains multiple piracy-related path segments");
-        } else if (urlKeywordScore >= 0.30) {
-            signals.add("URL contains a piracy-related path segment");
-        }
-
-        if (titleKeywordScore >= 0.60) {
-            signals.add("page title contains several piracy indicators");
-        } else if (titleKeywordScore >= 0.30) {
-            signals.add("page title contains a piracy keyword");
-        }
+        if (domainScore >= 0.80) signals.add("domain matched a known high-risk piracy site");
+        else if (domainScore >= 0.50) signals.add("domain partially matched a known piracy site");
+        if (urlKwScore >= 0.60) signals.add("URL contains multiple piracy-related path segments");
+        else if (urlKwScore >= 0.30) signals.add("URL contains a piracy-related path segment");
+        if (titleKwScore >= 0.60) signals.add("page title contains several piracy indicators");
+        else if (titleKwScore >= 0.30) signals.add("page title contains a piracy keyword");
 
         String signalText = signals.isEmpty()
             ? "no dominant single signal, but overall pattern suggests piracy"
             : String.join("; ", signals);
 
         return String.format(
-            "AI model classified this as %s risk with %.0f%% confidence. "
+            "Heuristic model classified this as %s risk with %.0f%% confidence. "
             + "Detected content type: %s. Key signals: %s.",
-            riskLevel,
-            confidence * 100,
-            contentType,
-            signalText
-        );
+            riskLevel, confidence * 100, contentType, signalText);
     }
 
-    // -----------------------------------------------------------------------
-    // Utility
-    // -----------------------------------------------------------------------
-
-    private String normalise(String input) {
+    private String norm(String input) {
         return input == null ? "" : input.toLowerCase();
     }
 
-    // -----------------------------------------------------------------------
+    // ------------------------------------------------------------------
     // Result type
-    // -----------------------------------------------------------------------
+    // ------------------------------------------------------------------
 
-    /**
-     * Immutable result returned by {@link AiPiracyAnalysisService#analyze}.
-     */
     public static class AiAnalysisResult {
 
         private final double confidenceScore;
         private final String contentType;
         private final String riskLevel;
         private final String analysisSummary;
+        private final boolean piracy;
 
         public AiAnalysisResult(double confidenceScore, String contentType,
-                                String riskLevel, String analysisSummary) {
-            this.confidenceScore  = confidenceScore;
-            this.contentType      = contentType;
-            this.riskLevel        = riskLevel;
-            this.analysisSummary  = analysisSummary;
+                                String riskLevel, String analysisSummary, boolean piracy) {
+            this.confidenceScore = confidenceScore;
+            this.contentType     = contentType;
+            this.riskLevel       = riskLevel;
+            this.analysisSummary = analysisSummary;
+            this.piracy          = piracy;
         }
 
-        /** Piracy probability in [0.0, 1.0]. */
+        /** Backward-compatible constructor (assumes piracy = true). */
+        public AiAnalysisResult(double confidenceScore, String contentType,
+                                String riskLevel, String analysisSummary) {
+            this(confidenceScore, contentType, riskLevel, analysisSummary, true);
+        }
+
         public double getConfidenceScore()  { return confidenceScore; }
-
-        /** One of TORRENT, STREAMING, DOWNLOAD, CAM_PRINT. */
         public String getContentType()      { return contentType; }
-
-        /** One of HIGH, MEDIUM, LOW. */
         public String getRiskLevel()        { return riskLevel; }
-
-        /** Human-readable explanation of the AI model's reasoning. */
         public String getAnalysisSummary()  { return analysisSummary; }
+        public boolean isPiracy()           { return piracy; }
     }
 }

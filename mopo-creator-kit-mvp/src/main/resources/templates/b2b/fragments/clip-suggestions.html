@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- AI Clip Suggestions Fragment — returned via HTMX -->
+<div th:if="${suggestions != null && !suggestions.isEmpty()}">
+    <h5 class="text-white mb-3">
+        <i class="fas fa-magic me-2 text-warning"></i> AI Clip Suggestions
+        <span class="badge bg-primary ms-2" th:text="${#lists.size(suggestions)}">0</span>
+    </h5>
+    <div class="row">
+        <div class="col-12 mb-3" th:each="suggestion, iterStat : ${suggestions}">
+            <div class="card bg-dark border-secondary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h6 class="text-warning mb-1" th:text="${suggestion.title}">Clip Title</h6>
+                            <span class="badge me-2"
+                                  th:classappend="${suggestion.clipType == 'DIALOGUE_PEAK' ? 'bg-info' :
+                                                    suggestion.clipType == 'VISUAL_PEAK' ? 'bg-danger' :
+                                                    suggestion.clipType == 'EMOTIONAL_MOMENT' ? 'bg-purple' :
+                                                    suggestion.clipType == 'ACTION_SEQUENCE' ? 'bg-warning text-dark' :
+                                                    'bg-success'}"
+                                  th:text="${suggestion.clipType != null ? suggestion.clipType.replace('_', ' ') : 'CLIP'}">TYPE</span>
+                            <span class="text-muted small">
+                                <i class="fas fa-clock me-1"></i>
+                                <span th:text="${suggestion.formattedTimeRange}">0:00 - 0:30</span>
+                                (<span th:text="${suggestion.durationSeconds}">30</span>s)
+                            </span>
+                        </div>
+                        <div class="text-end">
+                            <div class="text-muted small mb-1">Confidence</div>
+                            <div class="progress" style="width: 80px; height: 6px;">
+                                <div class="progress-bar bg-success" role="progressbar"
+                                     th:style="'width: ' + ${suggestion.confidenceScore != null ? (suggestion.confidenceScore * 100) : 50} + '%'">
+                                </div>
+                            </div>
+                            <small class="text-muted" th:text="${suggestion.confidenceScore != null ? #numbers.formatDecimal(suggestion.confidenceScore * 100, 0, 0) + '%' : 'N/A'}">85%</small>
+                        </div>
+                    </div>
+
+                    <p class="text-muted small mb-2" th:text="${suggestion.description}">Description of why this clip was selected</p>
+
+                    <div th:if="${suggestion.transcript != null && !suggestion.transcript.isEmpty()}" class="mb-2">
+                        <small class="text-info"><i class="fas fa-microphone me-1"></i> Transcript:</small>
+                        <small class="text-muted fst-italic" th:text="'&quot;' + ${#strings.abbreviate(suggestion.transcript, 200)} + '&quot;'">Dialogue</small>
+                    </div>
+
+                    <button type="button" class="btn btn-outline-warning btn-sm use-suggestion-btn"
+                            th:data-start="${suggestion.startTimeSeconds}"
+                            th:data-end="${suggestion.endTimeSeconds}"
+                            th:data-title="${suggestion.title}">
+                        <i class="fas fa-check me-1"></i> Use This Clip
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div th:if="${suggestions == null || suggestions.isEmpty()}">
+    <div class="text-center py-4">
+        <i class="fas fa-info-circle fa-2x text-muted mb-2"></i>
+        <p class="text-muted">No clip suggestions generated. Ensure the video URL is accessible and FFmpeg is installed.</p>
+    </div>
+</div>
+</body>
+</html>

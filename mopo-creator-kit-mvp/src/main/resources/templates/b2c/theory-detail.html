@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'MOPO - ' + ${theory.title}">MOPO - Fan Theory</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .theory-container { max-width: 800px; margin: 0 auto; }
+        .theory-card-detail { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 20px; padding: 40px; }
+        .theory-title { font-size: 1.6rem; font-weight: 800; color: #fff; margin-bottom: 16px; line-height: 1.3; }
+        .theory-body { color: rgba(255,255,255,0.85); font-size: 1.05rem; line-height: 1.8; white-space: pre-wrap; }
+        .theory-meta { color: var(--mopo-muted); font-size: 0.9rem; }
+        .spoiler-banner { background: rgba(244,67,54,0.15); border: 1px solid rgba(244,67,54,0.3); border-radius: 12px; padding: 14px 20px; margin-bottom: 20px; color: #f44336; font-weight: 600; }
+        .spoiler-blur { filter: blur(8px); user-select: none; transition: filter 0.3s; cursor: pointer; }
+        .spoiler-blur.revealed { filter: none; user-select: auto; cursor: default; }
+        .like-btn-lg { background: none; border: 2px solid rgba(255,255,255,0.15); color: var(--mopo-muted); padding: 10px 28px; border-radius: 25px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.3s; }
+        .like-btn-lg:hover, .like-btn-lg.liked { border-color: #e53935; color: #e53935; background: rgba(229,57,53,0.1); }
+        .movie-link { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px; background: rgba(255,255,255,0.06); border-radius: 20px; text-decoration: none; color: var(--mopo-accent, #ffd166); font-weight: 600; font-size: 0.9rem; transition: all 0.2s; }
+        .movie-link:hover { background: rgba(255,255,255,0.12); color: #fff; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar-nav" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/community"><i class="fas fa-users me-2"></i> Community</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <div class="theory-container">
+        <a href="/b2c/community?tab=theories" class="text-decoration-none text-muted mb-3 d-inline-block">
+            <i class="fas fa-arrow-left me-1"></i> Back to Community
+        </a>
+
+        <div class="theory-card-detail">
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <a th:href="@{/b2c/movies/{id}(id=${theory.movie.id})}" class="movie-link">
+                    <i class="fas fa-film"></i> <span th:text="${theory.movie.title}">Movie</span>
+                </a>
+                <span th:if="${theory.spoilerWarning}" class="spoiler-tag" style="display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 700; background: rgba(244,67,54,0.2); color: #f44336;">
+                    <i class="fas fa-exclamation-triangle me-1"></i> Contains Spoilers
+                </span>
+            </div>
+
+            <div th:if="${theory.spoilerWarning}" class="spoiler-banner">
+                <i class="fas fa-exclamation-triangle me-2"></i> This theory contains spoilers. Click the content below to reveal.
+            </div>
+
+            <h1 class="theory-title" th:text="${theory.title}">Theory Title</h1>
+
+            <div class="theory-body" id="theoryBody"
+                 th:classappend="${theory.spoilerWarning ? 'spoiler-blur' : ''}"
+                 th:text="${theory.body}"
+                 onclick="this.classList.toggle('revealed')">Theory body...</div>
+
+            <hr style="border-color: rgba(255,255,255,0.1); margin: 30px 0;">
+
+            <div class="d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center gap-2 theory-meta">
+                    <a th:href="@{/b2c/fans/{id}(id=${theory.user.id})}" class="text-decoration-none d-flex align-items-center gap-2">
+                        <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; color: #fff;"
+                             th:text="${#strings.substring(theory.user.name, 0, 1)}">U</div>
+                        <strong class="text-white" th:text="${theory.user.name}">User</strong>
+                    </a>
+                    <span class="mx-1">&middot;</span>
+                    <span th:text="${#temporals.format(theory.createdAt, 'MMM d, yyyy h:mm a')}">Date</span>
+                </div>
+
+                <button class="like-btn-lg" id="likeBtn"
+                        th:classappend="${theory.likedByCurrentUser ? 'liked' : ''}"
+                        th:attr="data-theory-id=${theory.id}"
+                        onclick="toggleLike(this)">
+                    <i class="fas fa-heart me-2"></i> <span id="likeCount" th:text="${theory.likeCount}">0</span> Likes
+                </button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    function toggleLike(btn) {
+        const theoryId = btn.getAttribute('data-theory-id');
+
+        fetch('/b2c/community/theories/' + theoryId + '/like', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken }
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                btn.classList.toggle('liked', data.liked);
+                document.getElementById('likeCount').textContent = data.likeCount;
+            }
+        });
+    }
+</script>
+</body>
+</html>

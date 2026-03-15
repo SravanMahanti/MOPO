@@ -4,6 +4,7 @@ import com.mopo.entity.*;
 import com.mopo.repository.*;
 import com.mopo.service.ValuationService;
 import com.mopo.service.DealGraderService;
+import com.mopo.service.AiValuationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -25,6 +26,9 @@ public class ValuationController {
     private DealGraderService dealGraderService;
 
     @Autowired
+    private AiValuationService aiValuationService;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -32,6 +36,9 @@ public class ValuationController {
 
     @Autowired
     private DealOfferRepository dealOfferRepository;
+
+    @Autowired
+    private ValuationResultRepository valuationResultRepository;
 
     /**
      * Show valuation dashboard
@@ -57,19 +64,23 @@ public class ValuationController {
         
         try {
             if (movieId == null) {
-                // Create a temporary movie for calculation
-                movieId = 1L; // Use default or create new
+                movieId = 1L;
             }
 
             List<ValuationResult> results = valuationService.calculateValuation(
                     movieId, genre, runtimeMinutes, releaseYear, imdbId);
 
-            // Convert to DTOs to avoid circular reference issues
             List<ValuationResultDTO> resultDTOs = results.stream()
                     .map(this::convertToDTO)
                     .collect(Collectors.toList());
 
-            return new ValuationResponse(true, "Valuation calculated successfully", resultDTOs);
+            String aiSummary = aiValuationService.generateValuationSummary(
+                    results, genre, runtimeMinutes, releaseYear);
+
+            ValuationResponse response = new ValuationResponse(true, "Valuation calculated successfully", resultDTOs);
+            response.setAiSummary(aiSummary);
+            response.setAiEnabled(aiValuationService.isAiEnabled());
+            return response;
         } catch (Exception e) {
             e.printStackTrace();
             return new ValuationResponse(false, "Error: " + e.getMessage(), List.of());
@@ -109,7 +120,7 @@ public class ValuationController {
     }
 
     /**
-     * Grade a deal offer
+     * Grade a deal offer with AI-powered analysis
      */
     @PostMapping("/grade-deal")
     @ResponseBody
@@ -137,7 +148,21 @@ public class ValuationController {
         String description = dealGraderService.getGradeDescription(deal.getDealGrade());
         String color = dealGraderService.getGradeColor(deal.getDealGrade());
 
-        return new DealGradeResponse(true, "Deal graded", deal, description, color);
+        List<ValuationResult> valuations = valuationResultRepository.findByFilmMetadata(metadata);
+
+        String genre = metadata.getMovie() != null ? metadata.getMovie().getGenre() : null;
+        Integer runtime = metadata.getMovie() != null ? metadata.getMovie().getRuntimeMinutes() : null;
+        Integer releaseYear = metadata.getMovie() != null && metadata.getMovie().getReleaseDate() != null
+                ? metadata.getMovie().getReleaseDate().getYear() : null;
+
+        String aiInsights = aiValuationService.analyzeDeal(deal, valuations, genre, runtime, releaseYear);
+        deal.setAiInsights(aiInsights);
+        dealOfferRepository.save(deal);
+
+        DealGradeResponse response = new DealGradeResponse(true, "Deal graded", deal, description, color);
+        response.setAiInsights(aiInsights);
+        response.setAiEnabled(aiValuationService.isAiEnabled());
+        return response;
     }
 
     /**
@@ -156,6 +181,8 @@ public class ValuationController {
         private boolean success;
         private String message;
         private List<ValuationResultDTO> results;
+        private String aiSummary;
+        private boolean aiEnabled;
 
         public ValuationResponse(boolean success, String message, List<ValuationResultDTO> results) {
             this.success = success;
@@ -166,6 +193,10 @@ public class ValuationController {
         public boolean isSuccess() { return success; }
         public String getMessage() { return message; }
         public List<ValuationResultDTO> getResults() { return results; }
+        public String getAiSummary() { return aiSummary; }
+        public void setAiSummary(String aiSummary) { this.aiSummary = aiSummary; }
+        public boolean isAiEnabled() { return aiEnabled; }
+        public void setAiEnabled(boolean aiEnabled) { this.aiEnabled = aiEnabled; }
     }
 
     // DTO to avoid circular references in JSON
@@ -216,6 +247,8 @@ public class ValuationController {
         private DealOffer deal;
         private String gradeDescription;
         private String gradeColor;
+        private String aiInsights;
+        private boolean aiEnabled;
 
         public DealGradeResponse(boolean success, String message, DealOffer deal) {
             this.success = success;
@@ -237,6 +270,10 @@ public class ValuationController {
         public DealOffer getDeal() { return deal; }
         public String getGradeDescription() { return gradeDescription; }
         public String getGradeColor() { return gradeColor; }
+        public String getAiInsights() { return aiInsights; }
+        public void setAiInsights(String aiInsights) { this.aiInsights = aiInsights; }
+        public boolean isAiEnabled() { return aiEnabled; }
+        public void setAiEnabled(boolean aiEnabled) { this.aiEnabled = aiEnabled; }
     }
 }
 

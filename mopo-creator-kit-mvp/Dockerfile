@@ -29,5 +29,6 @@ EXPOSE 8081
 HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://localhost:8081/ || exit 1
 
-# Run the application
+# Database connection is configured via environment variables:
+#   DATABASE_URL, DATABASE_USERNAME, DATABASE_PASSWORD
 ENTRYPOINT ["java", "-jar", "app.jar"]

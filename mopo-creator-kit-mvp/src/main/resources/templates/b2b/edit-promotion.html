@@ -2,11 +2,12 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MOPO - Edit Promotion</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
@@ -49,11 +50,11 @@
 <body>
 
 <nav class="navbar navbar-expand-md navbar-dark mopo-navbar fixed-top">
-    <a class="navbar-brand font-weight-bold" href="/b2b/dashboard">
+    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO Studio</span>
     </a>
-    <div class="ml-auto">
+    <div class="ms-auto">
         <div data-theme-switcher></div>
     </div>
 </nav>
@@ -67,17 +68,17 @@
         </div>
 
         <form th:action="@{/b2b/promotions/{id}/edit(id=${promotion.id})}" method="post">
-            <div class="form-group">
+            <div class="mb-3">
                 <label class="text-white">Promotion Title</label>
                 <input type="text" class="form-control" name="title" 
                        th:value="${promotion.title}" placeholder="Enter promotion title" required>
             </div>
-            <div class="form-group">
+            <div class="mb-3">
                 <label class="text-white">Description</label>
                 <textarea class="form-control" name="description" rows="4" 
                           placeholder="Describe your promotion..." th:text="${promotion.description}"></textarea>
             </div>
-            <div class="form-group">
+            <div class="mb-3">
                 <label class="text-white">Poster Image URL</label>
                 <input type="url" class="form-control" name="imageUrl" id="imageUrl"
                        th:value="${promotion.imageUrl}" placeholder="https://example.com/poster.jpg"
@@ -87,20 +88,19 @@
                      th:src="${promotion.imageUrl}" class="preview-image" id="imagePreview" alt="Preview">
             </div>
             <div class="d-flex gap-2 mt-4">
-                <a href="/b2b/dashboard" class="btn btn-secondary mr-2">
-                    <i class="fas fa-arrow-left mr-2"></i> Cancel
+                <a href="/b2b/dashboard" class="btn btn-secondary me-2">
+                    <i class="fas fa-arrow-left me-2"></i> Cancel
                 </a>
                 <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="fas fa-save mr-2"></i> Save Changes
+                    <i class="fas fa-save me-2"></i> Save Changes
                 </button>
             </div>
         </form>
     </div>
 </div>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
 <script>
     function updatePreview(url) {
         var preview = document.getElementById('imagePreview');

@@ -36,8 +36,18 @@ public class Movie {
     
     private BigDecimal budget;
     
-    // Movie poster/banner for dashboard display
     private String bannerUrl;
+
+    private Integer tmdbId;
+    private String imdbId;
+
+    @Column(length = 500)
+    private String tagline;
+
+    private BigDecimal revenue;
+    private Double popularity;
+    private Double tmdbRating;
+    private Integer tmdbVoteCount;
 
     public Movie() {
     }
@@ -168,5 +178,61 @@ public class Movie {
 
     public void setBannerUrl(String bannerUrl) {
         this.bannerUrl = bannerUrl;
+    }
+
+    public Integer getTmdbId() {
+        return tmdbId;
+    }
+
+    public void setTmdbId(Integer tmdbId) {
+        this.tmdbId = tmdbId;
+    }
+
+    public String getImdbId() {
+        return imdbId;
+    }
+
+    public void setImdbId(String imdbId) {
+        this.imdbId = imdbId;
+    }
+
+    public String getTagline() {
+        return tagline;
+    }
+
+    public void setTagline(String tagline) {
+        this.tagline = tagline;
+    }
+
+    public BigDecimal getRevenue() {
+        return revenue;
+    }
+
+    public void setRevenue(BigDecimal revenue) {
+        this.revenue = revenue;
+    }
+
+    public Double getPopularity() {
+        return popularity;
+    }
+
+    public void setPopularity(Double popularity) {
+        this.popularity = popularity;
+    }
+
+    public Double getTmdbRating() {
+        return tmdbRating;
+    }
+
+    public void setTmdbRating(Double tmdbRating) {
+        this.tmdbRating = tmdbRating;
+    }
+
+    public Integer getTmdbVoteCount() {
+        return tmdbVoteCount;
+    }
+
+    public void setTmdbVoteCount(Integer tmdbVoteCount) {
+        this.tmdbVoteCount = tmdbVoteCount;
     }
 }

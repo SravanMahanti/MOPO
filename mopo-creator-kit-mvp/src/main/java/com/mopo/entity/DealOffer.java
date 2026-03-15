@@ -44,6 +44,9 @@ public class DealOffer {
     @Column(name = "market_value_max", precision = 10, scale = 2)
     private BigDecimal marketValueMax;
 
+    @Column(name = "ai_insights", columnDefinition = "TEXT")
+    private String aiInsights;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -138,6 +141,14 @@ public class DealOffer {
 
     public void setMarketValueMax(BigDecimal marketValueMax) {
         this.marketValueMax = marketValueMax;
+    }
+
+    public String getAiInsights() {
+        return aiInsights;
+    }
+
+    public void setAiInsights(String aiInsights) {
+        this.aiInsights = aiInsights;
     }
 
     public LocalDateTime getCreatedAt() {

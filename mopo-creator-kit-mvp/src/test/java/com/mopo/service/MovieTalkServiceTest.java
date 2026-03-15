@@ -198,12 +198,17 @@ class MovieTalkServiceTest {
     @Test
     void testTwitterRatingProperties() {
         movieTalkService.fetchMovieRatings(testMovie.getId());
-        MovieRating twitter = movieRatingRepository.findByMovieAndSource(testMovie, "Twitter").orElse(null);
+        MovieRating twitter = movieRatingRepository.findByMovieAndSource(testMovie, "Twitter/X").orElse(null);
 
         assertNotNull(twitter);
-        assertNull(twitter.getRating()); // Twitter doesn't have traditional ratings
+        assertNull(twitter.getRating());
         assertNotNull(twitter.getSocialMentions());
         assertNotNull(twitter.getSocialSentiment());
+        assertNotNull(twitter.getPositiveSentimentPct());
+        assertNotNull(twitter.getNegativeSentimentPct());
+        assertNotNull(twitter.getNeutralSentimentPct());
+        assertNotNull(twitter.getTotalEngagement());
+        assertEquals("SIMULATED", twitter.getDataSource());
     }
 
     @Test
@@ -242,7 +247,7 @@ class MovieTalkServiceTest {
 
     @Test
     void testSummaryWithTrending() {
-        MovieRating trending = new MovieRating(testMovie, "Twitter", null);
+        MovieRating trending = new MovieRating(testMovie, "Twitter/X", null);
         trending.setSentiment("POSITIVE");
         trending.setIsTrending(true);
         trending.setTrendingRank(1);
@@ -273,7 +278,7 @@ class MovieTalkServiceTest {
 
     @Test
     void testSummarySocialMentions() {
-        MovieRating twitter = new MovieRating(testMovie, "Twitter", null);
+        MovieRating twitter = new MovieRating(testMovie, "Twitter/X", null);
         twitter.setSentiment("POSITIVE");
         twitter.setSocialMentions(50000L);
         movieRatingRepository.save(twitter);

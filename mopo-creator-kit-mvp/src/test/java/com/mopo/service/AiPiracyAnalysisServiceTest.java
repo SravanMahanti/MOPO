@@ -1,21 +1,28 @@
 package com.mopo.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class AiPiracyAnalysisServiceTest {
 
     private AiPiracyAnalysisService service;
+    private ClaudeService claudeService;
 
     @BeforeEach
     void setUp() {
-        service = new AiPiracyAnalysisService();
+        claudeService = mock(ClaudeService.class);
+        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.empty());
+        service = new AiPiracyAnalysisService(claudeService, new ObjectMapper());
     }
 
     // -----------------------------------------------------------------------
-    // Confidence score range
+    // Heuristic fallback tests (Claude not configured)
     // -----------------------------------------------------------------------
 
     @Test
@@ -201,7 +208,6 @@ class AiPiracyAnalysisServiceTest {
 
     @Test
     void testHighKeywordDensityRaisesScore() {
-        // Title and description packed with piracy keywords
         String title = "download torrent free watch full movie hd 1080p pirated leaked";
         String desc  = "download torrent streaming free pirated leaked cam print";
         AiPiracyAnalysisService.AiAnalysisResult low =
@@ -211,5 +217,86 @@ class AiPiracyAnalysisServiceTest {
 
         assertTrue(high.getConfidenceScore() > low.getConfidenceScore(),
             "Higher keyword density should produce a higher confidence score");
+    }
+
+    // -----------------------------------------------------------------------
+    // LLM classification path (Claude configured and responds)
+    // -----------------------------------------------------------------------
+
+    @Test
+    void testLlmClassificationParsesValidResponse() {
+        String llmJson = """
+            {
+              "isPiracy": true,
+              "confidenceScore": 0.92,
+              "contentType": "TORRENT",
+              "riskLevel": "HIGH",
+              "analysisSummary": "1337x.to is a well-known torrent index."
+            }
+            """;
+        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
+
+        AiPiracyAnalysisService.AiAnalysisResult result =
+            service.analyze("https://1337x.to/movie", "1337x.to", "Movie Torrent", "seeds peers");
+
+        assertEquals(0.92, result.getConfidenceScore(), 0.001);
+        assertEquals("TORRENT", result.getContentType());
+        assertEquals("HIGH", result.getRiskLevel());
+        assertTrue(result.isPiracy());
+        assertTrue(result.getAnalysisSummary().contains("1337x.to"));
+    }
+
+    @Test
+    void testLlmClassificationLegitimateResult() {
+        String llmJson = """
+            {
+              "isPiracy": false,
+              "confidenceScore": 0.05,
+              "contentType": "LEGITIMATE",
+              "riskLevel": "NONE",
+              "analysisSummary": "Netflix is a legitimate streaming platform."
+            }
+            """;
+        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
+
+        AiPiracyAnalysisService.AiAnalysisResult result =
+            service.analyze("https://netflix.com/movie", "netflix.com", "Watch on Netflix", "Official");
+
+        assertFalse(result.isPiracy());
+        assertEquals("LEGITIMATE", result.getContentType());
+        assertEquals("NONE", result.getRiskLevel());
+    }
+
+    @Test
+    void testFallsBackToHeuristicWhenLlmReturnsGarbage() {
+        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of("not valid json at all"));
+
+        AiPiracyAnalysisService.AiAnalysisResult result =
+            service.analyze("https://1337x.to/movie", "1337x.to", "Torrent Download", null);
+
+        assertNotNull(result);
+        assertTrue(result.getConfidenceScore() >= 0.70, "Should fall back to heuristic high score for 1337x");
+    }
+
+    @Test
+    void testFallsBackToHeuristicWhenLlmThrows() {
+        when(claudeService.sendMessage(anyString(), anyString())).thenThrow(new RuntimeException("API error"));
+
+        AiPiracyAnalysisService.AiAnalysisResult result =
+            service.analyze("https://piratebay.org/movie", "piratebay", "Full Movie", null);
+
+        assertNotNull(result);
+        assertTrue(result.getConfidenceScore() >= 0.70);
+    }
+
+    @Test
+    void testIsPiracyFieldForHeuristic() {
+        AiPiracyAnalysisService.AiAnalysisResult highResult =
+            service.analyze("https://1337x.to/movie", "1337x.to", "Download", null);
+        assertTrue(highResult.isPiracy());
+
+        AiPiracyAnalysisService.AiAnalysisResult lowResult =
+            service.analyze("https://example.com/page", "example.com", "Normal Page", "normal content");
+        assertFalse(lowResult.isPiracy(), "Low confidence should not be flagged as piracy");
     }
 }

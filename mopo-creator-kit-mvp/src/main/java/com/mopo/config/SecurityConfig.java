@@ -26,7 +26,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
             .authorizeHttpRequests(authz -> authz
-                .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**", "/h2-console/**").permitAll()
+                .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll()
                 .requestMatchers("/b2b/**").hasRole("B2B_USER")
                 .requestMatchers("/b2c/**").hasRole("B2C_USER")
                 .anyRequest().authenticated()
@@ -40,12 +40,6 @@ public class SecurityConfig {
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/login?logout")
                 .permitAll()
-            )
-            .csrf(csrf -> csrf
-                .ignoringRequestMatchers("/h2-console/**")
-            )
-            .headers(headers -> headers
-                .frameOptions(frameOptions -> frameOptions.sameOrigin())
             );
 
         return http.build();

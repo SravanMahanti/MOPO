@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'MOPO - ' + ${thread.title}">MOPO - Discussion</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .thread-container { max-width: 800px; margin: 0 auto; }
+        .thread-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 20px; padding: 32px; margin-bottom: 24px; }
+        .thread-title { font-size: 1.6rem; font-weight: 800; color: #fff; margin-bottom: 12px; line-height: 1.3; }
+        .thread-body { color: rgba(255,255,255,0.85); font-size: 1rem; line-height: 1.7; white-space: pre-wrap; }
+        .thread-meta { color: var(--mopo-muted); font-size: 0.85rem; }
+        .category-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .category-badge.GENERAL { background: rgba(158,158,158,0.2); color: #9e9e9e; }
+        .category-badge.REVIEW { background: rgba(255,193,7,0.2); color: #ffc107; }
+        .category-badge.NEWS { background: rgba(33,150,243,0.2); color: #2196f3; }
+        .category-badge.QUESTION { background: rgba(76,175,80,0.2); color: #4caf50; }
+        .category-badge.DEBATE { background: rgba(244,67,54,0.2); color: #f44336; }
+        .reply-card { background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01)); border-radius: 16px; padding: 0; overflow: hidden; }
+        .reply-item { padding: 20px 24px; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; gap: 14px; }
+        .reply-item:last-child { border-bottom: none; }
+        .reply-avatar { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; color: #fff; flex-shrink: 0; }
+        .reply-body { color: rgba(255,255,255,0.85); font-size: 0.95rem; line-height: 1.6; white-space: pre-wrap; }
+        .reply-meta { color: var(--mopo-muted); font-size: 0.8rem; }
+        .reply-form { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; padding: 24px; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link active" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar-nav" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/community"><i class="fas fa-users me-2"></i> Community</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <div class="thread-container">
+        <a href="/b2c/community?tab=discussions" class="text-decoration-none text-muted mb-3 d-inline-block">
+            <i class="fas fa-arrow-left me-1"></i> Back to Community
+        </a>
+
+        <!-- Thread -->
+        <div class="thread-card">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="category-badge" th:classappend="${thread.category}" th:text="${thread.category}">GENERAL</span>
+                <span th:if="${thread.isPinned}" style="color: #ffc107; font-size: 0.8rem;"><i class="fas fa-thumbtack me-1"></i> Pinned</span>
+                <span th:if="${thread.isLocked}" style="color: #f44336; font-size: 0.8rem;"><i class="fas fa-lock me-1"></i> Locked</span>
+                <span th:if="${thread.movie != null}" class="text-muted" style="font-size: 0.85rem;">
+                    <i class="fas fa-film me-1"></i>
+                    <a th:href="@{/b2c/movies/{id}(id=${thread.movie.id})}" class="text-decoration-none" style="color: var(--mopo-accent, #ffd166);" th:text="${thread.movie.title}">Movie</a>
+                </span>
+            </div>
+
+            <h1 class="thread-title" th:text="${thread.title}">Discussion Title</h1>
+            <div class="thread-body" th:text="${thread.body}">Discussion body...</div>
+
+            <hr style="border-color: rgba(255,255,255,0.1);">
+
+            <div class="d-flex align-items-center gap-2 thread-meta">
+                <a th:href="@{/b2c/fans/{id}(id=${thread.creator.id})}" class="text-decoration-none d-flex align-items-center gap-2">
+                    <div style="width: 32px; height: 32px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; color: #fff;"
+                         th:text="${#strings.substring(thread.creator.name, 0, 1)}">U</div>
+                    <strong class="text-white" th:text="${thread.creator.name}">User</strong>
+                </a>
+                <span class="mx-1">&middot;</span>
+                <span th:text="${#temporals.format(thread.createdAt, 'MMM d, yyyy h:mm a')}">Date</span>
+                <span class="mx-1">&middot;</span>
+                <span><i class="fas fa-reply me-1"></i><span th:text="${thread.replyCount}">0</span> replies</span>
+            </div>
+        </div>
+
+        <!-- Replies -->
+        <h5 class="text-white fw-bold mb-3"><i class="fas fa-reply me-2" style="color: var(--mopo-primary);"></i> Replies (<span th:text="${#lists.size(replies)}">0</span>)</h5>
+
+        <div id="repliesContainer" class="reply-card mb-4">
+            <div th:if="${replies != null && !replies.isEmpty()}">
+                <div class="reply-item" th:each="reply : ${replies}">
+                    <a th:href="@{/b2c/fans/{id}(id=${reply.user.id})}" class="text-decoration-none">
+                        <div class="reply-avatar" th:text="${#strings.substring(reply.user.name, 0, 1)}">U</div>
+                    </a>
+                    <div style="flex: 1;">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <a th:href="@{/b2c/fans/{id}(id=${reply.user.id})}" class="text-decoration-none text-white fw-bold" th:text="${reply.user.name}">User</a>
+                            <span class="reply-meta" th:text="${#temporals.format(reply.createdAt, 'MMM d, yyyy h:mm a')}">Date</span>
+                        </div>
+                        <div class="reply-body" th:text="${reply.body}">Reply text...</div>
+                    </div>
+                </div>
+            </div>
+            <div th:if="${replies == null || replies.isEmpty()}" class="text-center py-4">
+                <p class="text-muted mb-0">No replies yet. Be the first to respond!</p>
+            </div>
+        </div>
+
+        <!-- Reply Form -->
+        <div th:if="${!thread.isLocked}" class="reply-form">
+            <h6 class="text-white fw-bold mb-3">Add your reply</h6>
+            <textarea id="replyBody" class="form-control bg-dark text-white border-secondary mb-3" rows="3" placeholder="What are your thoughts?"></textarea>
+            <button class="btn btn-primary" onclick="submitReply()"><i class="fas fa-paper-plane me-1"></i> Post Reply</button>
+        </div>
+        <div th:if="${thread.isLocked}" class="reply-form text-center">
+            <p class="text-muted mb-0"><i class="fas fa-lock me-2"></i> This discussion is locked. No new replies allowed.</p>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+    const threadId = [[${thread.id}]];
+
+    function submitReply() {
+        const body = document.getElementById('replyBody').value.trim();
+        if (!body) { alert('Please write a reply.'); return; }
+
+        fetch('/b2c/community/discussions/' + threadId + '/reply', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'body=' + encodeURIComponent(body)
+        })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                const container = document.getElementById('repliesContainer');
+                const emptyMsg = container.querySelector('.text-center');
+                if (emptyMsg) emptyMsg.remove();
+
+                let innerDiv = container.querySelector('div:first-child');
+                if (!innerDiv || innerDiv.classList.contains('text-center')) {
+                    innerDiv = document.createElement('div');
+                    container.appendChild(innerDiv);
+                }
+
+                const replyHtml = `
+                    <div class="reply-item">
+                        <div class="reply-avatar">${data.userInitial}</div>
+                        <div style="flex: 1;">
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="text-white fw-bold">${data.userName}</span>
+                                <span class="reply-meta">Just now</span>
+                            </div>
+                            <div class="reply-body">${data.body}</div>
+                        </div>
+                    </div>`;
+                innerDiv.insertAdjacentHTML('beforeend', replyHtml);
+
+                document.getElementById('replyBody').value = '';
+            } else {
+                alert(data.error || 'Failed to post reply');
+            }
+        });
+    }
+</script>
+</body>
+</html>

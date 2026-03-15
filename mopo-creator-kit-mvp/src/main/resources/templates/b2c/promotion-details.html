@@ -2,122 +2,55 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="'MOPO - ' + ${promotion.title}">MOPO - Promotion</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
-        .promo-hero {
-            position: relative;
-            min-height: 400px;
-            display: flex;
-            align-items: flex-end;
-            background-size: cover;
-            background-position: center;
-            border-radius: 20px;
-            overflow: hidden;
-            margin-top: 30px;
-        }
-        .promo-hero::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: linear-gradient(transparent 30%, rgba(0,0,0,0.95) 100%);
-        }
-        .promo-hero-content {
-            position: relative;
-            z-index: 1;
-            padding: 40px;
-            width: 100%;
-        }
-        .promo-badge {
-            background: var(--mopo-primary);
-            color: #fff;
-            padding: 6px 15px;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            font-weight: 700;
-            display: inline-block;
-            margin-bottom: 15px;
-        }
-        .promo-title {
-            font-size: 3rem;
-            font-weight: 800;
-            color: #fff;
-            text-shadow: 0 4px 20px rgba(0,0,0,0.5);
-        }
-        .action-card {
-            background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
-            border-radius: 16px;
-            padding: 30px;
-            border: 1px solid rgba(255,255,255,0.1);
-        }
-        .share-btn {
-            width: 45px;
-            height: 45px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: rgba(255,255,255,0.1);
-            color: #fff;
-            border: none;
-            transition: all 0.2s;
-        }
-        .share-btn:hover {
-            background: var(--mopo-primary);
-            transform: scale(1.1);
-        }
-        .detail-item {
-            display: flex;
-            align-items: center;
-            padding: 15px 0;
-            border-bottom: 1px solid rgba(255,255,255,0.1);
-        }
-        .detail-item:last-child {
-            border-bottom: none;
-        }
-        .detail-icon {
-            width: 45px;
-            height: 45px;
-            border-radius: 10px;
-            background: rgba(198,40,40,0.2);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 15px;
-            color: var(--mopo-primary);
-        }
+        .promo-hero { position: relative; min-height: 400px; display: flex; align-items: flex-end; background-size: cover; background-position: center; border-radius: 20px; overflow: hidden; margin-top: 30px; }
+        .promo-hero::before { content: ''; position: absolute; inset: 0; background: linear-gradient(transparent 30%, rgba(0,0,0,0.95) 100%); }
+        .promo-hero-content { position: relative; z-index: 1; padding: 40px; width: 100%; }
+        .promo-badge { background: var(--mopo-primary); color: #fff; padding: 6px 15px; border-radius: 20px; font-size: 0.8rem; font-weight: 700; display: inline-block; margin-bottom: 15px; }
+        .promo-title { font-size: 3rem; font-weight: 800; color: #fff; text-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+        .action-card { background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03)); border-radius: 16px; padding: 30px; border: 1px solid rgba(255,255,255,0.1); }
+        .share-btn { width: 45px; height: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.1); color: #fff; border: none; transition: all 0.2s; }
+        .share-btn:hover { background: var(--mopo-primary); transform: scale(1.1); }
+        .detail-item { display: flex; align-items: center; padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .detail-item:last-child { border-bottom: none; }
+        .detail-icon { width: 45px; height: 45px; border-radius: 10px; background: rgba(198,40,40,0.2); display: flex; align-items: center; justify-content: center; margin-right: 15px; color: var(--mopo-primary); }
+        .comment-section { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; padding: 25px; }
+        .comment-item { padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .comment-item:last-child { border-bottom: none; }
+        .comment-avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; color: #fff; flex-shrink: 0; }
+        .comment-input { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 25px; color: #fff; padding: 10px 16px; flex: 1; }
+        .comment-input:focus { outline: none; border-color: var(--mopo-primary); background: rgba(255,255,255,0.12); }
+        .comment-input::placeholder { color: rgba(255,255,255,0.4); }
     </style>
 </head>
 <body>
 
 <nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand font-weight-bold" href="/b2c/dashboard">
-        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
-        <span>MOPO</span>
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
     </a>
-    <div class="ml-auto d-flex align-items-center">
-        <div class="mr-3">
-            <div data-theme-switcher></div>
-        </div>
+    <div class="ms-auto d-flex align-items-center">
+        <div class="me-3"><div data-theme-switcher></div></div>
         <div class="dropdown">
-            <div class="user-nav" data-toggle="dropdown" style="cursor: pointer; background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 15px;">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer; background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 15px;">
                 <span class="text-white" th:text="${user != null ? user.name : 'User'}">User</span>
             </div>
-            <div class="dropdown-menu dropdown-menu-right">
-                <a class="dropdown-item" href="/b2c/dashboard"><i class="fas fa-home mr-2"></i> Dashboard</a>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/dashboard"><i class="fas fa-home me-2"></i> Dashboard</a>
                 <div class="dropdown-divider"></div>
                 <form th:action="@{/logout}" method="post" class="m-0">
-                    <button type="submit" class="dropdown-item text-danger">
-                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
-                    </button>
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
                 </form>
             </div>
         </div>
@@ -126,12 +59,12 @@
 
 <main class="container pb-5">
     <a href="/b2c/dashboard" class="btn btn-link text-muted mt-4">
-        <i class="fas fa-arrow-left mr-2"></i> Back to Promotions
+        <i class="fas fa-arrow-left me-2"></i> Back to Promotions
     </a>
 
     <div class="promo-hero" th:style="'background-image: url(' + (${promotion.imageUrl != null && !promotion.imageUrl.isEmpty()} ? ${promotion.imageUrl} : '/img/mopo-logo.svg') + ')'">
         <div class="promo-hero-content">
-            <span class="promo-badge"><i class="fas fa-fire mr-1"></i> Active Promotion</span>
+            <span class="promo-badge"><i class="fas fa-fire me-1"></i> Active Promotion</span>
             <h1 class="promo-title" th:text="${promotion.title}">Promotion Title</h1>
         </div>
     </div>
@@ -139,38 +72,56 @@
     <div class="row mt-4">
         <div class="col-lg-8">
             <div class="action-card mb-4">
-                <h4 class="text-white mb-3">
-                    <i class="fas fa-info-circle mr-2 text-primary"></i> About This Promotion
-                </h4>
+                <h4 class="text-white mb-3"><i class="fas fa-info-circle me-2 text-primary"></i> About This Promotion</h4>
                 <p class="text-muted lead" th:text="${promotion.description}">Promotion description goes here.</p>
-                
                 <hr class="border-secondary my-4">
-                
                 <div class="detail-item">
-                    <div class="detail-icon">
-                        <i class="fas fa-calendar"></i>
-                    </div>
+                    <div class="detail-icon"><i class="fas fa-calendar"></i></div>
                     <div>
                         <div class="text-muted small">Duration</div>
-                        <div class="text-white font-weight-bold">Limited Time Offer</div>
+                        <div class="text-white fw-bold">Limited Time Offer</div>
                     </div>
                 </div>
                 <div class="detail-item">
-                    <div class="detail-icon">
-                        <i class="fas fa-gift"></i>
-                    </div>
+                    <div class="detail-icon"><i class="fas fa-gift"></i></div>
                     <div>
                         <div class="text-muted small">Reward</div>
-                        <div class="text-white font-weight-bold">Exclusive Content & Prizes</div>
+                        <div class="text-white fw-bold">Exclusive Content &amp; Prizes</div>
                     </div>
                 </div>
-                <div class="detail-item">
-                    <div class="detail-icon">
-                        <i class="fas fa-users"></i>
+            </div>
+
+            <!-- Comments Section -->
+            <div class="comment-section">
+                <h5 class="text-white mb-3"><i class="fas fa-comment-dots me-2 text-success"></i> Comments</h5>
+
+                <div th:if="${user != null}" class="d-flex gap-2 mb-3">
+                    <div class="comment-avatar" th:text="${#strings.substring(user.name, 0, 1)}">U</div>
+                    <input type="text" id="commentInput" class="comment-input" placeholder="What do you think about this promotion?">
+                    <button class="btn btn-primary btn-sm" id="submitCommentBtn" style="border-radius: 20px; padding: 0 16px;">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+
+                <div id="commentsContainer">
+                    <div th:if="${comments != null && !comments.isEmpty()}">
+                        <div class="comment-item" th:each="comment : ${comments}">
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/b2c/fans/{id}(id=${comment.user.id})}" class="text-decoration-none">
+                                    <div class="comment-avatar" th:text="${#strings.substring(comment.user.name, 0, 1)}">U</div>
+                                </a>
+                                <div>
+                                    <div>
+                                        <a th:href="@{/b2c/fans/{id}(id=${comment.user.id})}" class="text-white fw-bold small text-decoration-none" th:text="${comment.user.name}">User</a>
+                                        <small class="text-muted ms-2" th:text="${#temporals.format(comment.createdAt, 'MMM d, h:mm a')}">Time</small>
+                                    </div>
+                                    <p class="text-muted small mb-0 mt-1" th:text="${comment.commentText}">Comment</p>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div>
-                        <div class="text-muted small">Participants</div>
-                        <div class="text-white font-weight-bold">1,234 joined</div>
+                    <div th:if="${comments == null || comments.isEmpty()}" id="noCommentsMsg" class="text-center py-3">
+                        <p class="text-muted small mb-0">No comments yet. Be the first to share your thoughts!</p>
                     </div>
                 </div>
             </div>
@@ -180,9 +131,9 @@
             <div class="action-card text-center mb-4">
                 <h5 class="text-white mb-4">Join This Promotion</h5>
                 <button class="btn btn-primary btn-lg btn-block mb-3">
-                    <i class="fas fa-ticket-alt mr-2"></i> Participate Now
+                    <i class="fas fa-ticket-alt me-2"></i> Participate Now
                 </button>
-                <p class="text-muted small mb-0">Free to join • Instant access</p>
+                <p class="text-muted small mb-0">Free to join</p>
             </div>
             
             <div class="action-card">
@@ -204,8 +155,55 @@
     </div>
 </footer>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+    var promotionId = /*[[${promotion.id}]]*/ 0;
+
+    var submitCommentBtn = document.getElementById('submitCommentBtn');
+    if (submitCommentBtn) {
+        submitCommentBtn.addEventListener('click', submitComment);
+        document.getElementById('commentInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') submitComment();
+        });
+    }
+
+    function submitComment() {
+        var input = document.getElementById('commentInput');
+        var text = input.value.trim();
+        if (!text) return;
+
+        var body = new URLSearchParams();
+        body.append('commentText', text);
+
+        fetch('/b2c/promotions/' + promotionId + '/comment', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString()
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                input.value = '';
+                var noMsg = document.getElementById('noCommentsMsg');
+                if (noMsg) noMsg.remove();
+
+                var container = document.getElementById('commentsContainer');
+                var html = '<div class="comment-item">' +
+                    '<div class="d-flex gap-2">' +
+                    '<div class="comment-avatar">' + data.userInitial + '</div>' +
+                    '<div>' +
+                    '<div><span class="text-white fw-bold small">' + data.userName + '</span>' +
+                    '<small class="text-muted ms-2">Just now</small></div>' +
+                    '<p class="text-muted small mb-0 mt-1">' + data.commentText + '</p>' +
+                    '</div></div></div>';
+
+                container.insertAdjacentHTML('afterbegin', html);
+            }
+        });
+    }
+</script>
+<script src="/js/notifications.js"></script>
 </body>
 </html>

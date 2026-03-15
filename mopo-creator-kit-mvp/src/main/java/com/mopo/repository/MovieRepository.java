@@ -2,13 +2,15 @@ package com.mopo.repository;
 
 import com.mopo.entity.Movie;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface MovieRepository extends JpaRepository<Movie, Long> {
+public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecificationExecutor<Movie> {
     
     Optional<Movie> findByTitle(String title);
     
@@ -23,4 +25,26 @@ public interface MovieRepository extends JpaRepository<Movie, Long> {
     
     @Query("SELECT m FROM Movie m WHERE m.releaseDate <= CURRENT_DATE ORDER BY m.releaseDate DESC")
     List<Movie> findReleasedMovies();
+
+    Optional<Movie> findByTmdbId(Integer tmdbId);
+
+    Optional<Movie> findByImdbId(String imdbId);
+
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%')) AND m.id <> :excludeId")
+    List<Movie> findByGenreContainingAndIdNot(@Param("genre") String genre, @Param("excludeId") Long excludeId);
+
+    @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId")
+    List<Movie> findByLanguageAndIdNot(@Param("language") String language, @Param("excludeId") Long excludeId);
+
+    @Query("SELECT m FROM Movie m WHERE m.id NOT IN :excludeIds ORDER BY COALESCE(m.popularity, 0) DESC")
+    List<Movie> findTopMoviesExcluding(@Param("excludeIds") List<Long> excludeIds);
+
+    @Query("SELECT m FROM Movie m ORDER BY COALESCE(m.popularity, 0) DESC")
+    List<Movie> findAllByPopularity();
+
+    @Query("SELECT DISTINCT m.genre FROM Movie m WHERE m.genre IS NOT NULL")
+    List<String> findDistinctGenreStrings();
+
+    @Query("SELECT DISTINCT m.language FROM Movie m WHERE m.language IS NOT NULL")
+    List<String> findDistinctLanguageStrings();
 }

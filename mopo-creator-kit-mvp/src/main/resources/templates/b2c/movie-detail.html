@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="'MOPO - ' + ${movie.title}">MOPO - Movie</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .movie-hero { position: relative; min-height: 400px; overflow: hidden; border-radius: 20px; margin-bottom: 30px; }
+        .movie-hero-bg { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(20px) brightness(0.3); transform: scale(1.2); }
+        .movie-hero-content { position: relative; z-index: 1; padding: 40px; }
+        .detail-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 12px; padding: 25px; }
+        .info-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .info-row:last-child { border-bottom: none; }
+        .action-btn-lg { padding: 10px 24px; border-radius: 25px; font-weight: 600; border: none; transition: all 0.2s; cursor: pointer; }
+        .action-btn-lg:hover { transform: translateY(-2px); }
+        .btn-favorite { background: rgba(229,57,53,0.2); color: #e53935; }
+        .btn-favorite.active { background: #e53935; color: #fff; }
+        .btn-watchlist { background: rgba(30,136,229,0.2); color: #1e88e5; }
+        .btn-watchlist.active { background: #1e88e5; color: #fff; }
+        .genre-tag { display: inline-block; background: rgba(255,255,255,0.12); color: var(--mopo-muted); padding: 5px 14px; border-radius: 15px; font-size: 0.85rem; margin-right: 6px; margin-bottom: 6px; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+
+        /* Rating Stars */
+        .star-rating { display: flex; gap: 4px; flex-direction: row-reverse; justify-content: flex-end; }
+        .star-rating input { display: none; }
+        .star-rating label { font-size: 1.5rem; color: rgba(255,255,255,0.2); cursor: pointer; transition: color 0.15s; }
+        .star-rating label:hover, .star-rating label:hover ~ label,
+        .star-rating input:checked ~ label { color: #ffc107; }
+
+        /* Reviews & Comments */
+        .review-section { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; padding: 25px; margin-bottom: 20px; }
+        .review-item { padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .review-item:last-child { border-bottom: none; }
+        .reviewer-avatar { width: 38px; height: 38px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; color: #fff; flex-shrink: 0; }
+        .review-stars { color: #ffc107; font-size: 0.8rem; }
+        .comment-item { padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+        .comment-item:last-child { border-bottom: none; }
+        .comment-avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.75rem; color: #fff; flex-shrink: 0; }
+        .comment-input { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 25px; color: #fff; padding: 10px 16px; flex: 1; }
+        .comment-input:focus { outline: none; border-color: var(--mopo-primary); background: rgba(255,255,255,0.12); }
+        .comment-input::placeholder { color: rgba(255,255,255,0.4); }
+        .review-textarea { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; color: #fff; padding: 12px 16px; width: 100%; resize: vertical; }
+        .review-textarea:focus { outline: none; border-color: var(--mopo-primary); }
+        .review-textarea::placeholder { color: rgba(255,255,255,0.4); }
+        .community-rating { display: flex; align-items: center; gap: 12px; padding: 15px; background: rgba(255,209,102,0.08); border-radius: 12px; margin-bottom: 20px; }
+        .community-rating-number { font-size: 2rem; font-weight: 700; color: #ffc107; }
+        .community-rating-stars { color: #ffc107; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/feed"><i class="fas fa-stream me-2"></i> Activity Feed</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <a href="/b2c/dashboard" class="btn btn-outline-light btn-sm mb-3">
+        <i class="fas fa-arrow-left me-2"></i> Back
+    </a>
+
+    <!-- Movie Hero -->
+    <div class="movie-hero">
+        <div class="movie-hero-bg" th:style="${movie.posterUrl != null ? 'background-image: url(' + movie.posterUrl + ')' : ''}"></div>
+        <div class="movie-hero-content">
+            <div class="row align-items-center">
+                <div class="col-md-3 text-center mb-3 mb-md-0">
+                    <img th:src="${movie.posterUrl != null ? movie.posterUrl : '/img/mopo-logo.svg'}"
+                         class="img-fluid rounded shadow" style="max-height: 350px;" th:alt="${movie.title}">
+                </div>
+                <div class="col-md-9">
+                    <h1 class="text-white fw-bold" th:text="${movie.title}">Movie Title</h1>
+                    <div th:if="${movie.tagline != null && !movie.tagline.isEmpty()}" class="text-muted fst-italic mb-2" th:text="${movie.tagline}">Tagline</div>
+
+                    <div class="mb-3">
+                        <span class="genre-tag" th:each="g : ${movie.genre != null ? movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3 mb-3">
+                        <div th:if="${movie.tmdbRating != null}">
+                            <i class="fas fa-star text-warning me-1"></i>
+                            <span class="text-white fw-bold" th:text="${#numbers.formatDecimal(movie.tmdbRating, 1, 1)}">8.0</span>
+                            <small class="text-muted" th:if="${movie.tmdbVoteCount != null}" th:text="'(' + ${movie.tmdbVoteCount} + ' votes)'"></small>
+                        </div>
+                        <div th:if="${averageRating != null}">
+                            <i class="fas fa-users text-info me-1"></i>
+                            <span class="text-white fw-bold" th:text="${#numbers.formatDecimal(averageRating, 1, 1)}">0.0</span>
+                            <small class="text-muted" th:text="'(' + ${reviewCount} + ' fan reviews)'"></small>
+                        </div>
+                        <span class="text-muted" th:if="${movie.runtimeMinutes != null}" th:text="${movie.runtimeMinutes} + ' min'">120 min</span>
+                        <span class="text-muted" th:if="${movie.certification != null}" th:text="${movie.certification}">UA</span>
+                        <span class="text-muted" th:if="${movie.releaseDate != null}" th:text="${movie.releaseDate}">2024</span>
+                    </div>
+
+                    <div class="d-flex gap-2 mb-3">
+                        <button class="action-btn-lg btn-favorite" id="favBtn"
+                                th:classappend="${isFavorited} ? 'active' : ''"
+                                th:data-movie-id="${movie.id}">
+                            <i class="fas fa-heart me-1"></i>
+                            <span th:text="${isFavorited} ? 'Favorited' : 'Favorite'">Favorite</span>
+                        </button>
+                        <button class="action-btn-lg btn-watchlist" id="wlBtn"
+                                th:classappend="${isInWatchlist} ? 'active' : ''"
+                                th:data-movie-id="${movie.id}">
+                            <i class="fas fa-bookmark me-1"></i>
+                            <span th:text="${isInWatchlist} ? 'In Watchlist' : 'Add to Watchlist'">Watchlist</span>
+                        </button>
+                    </div>
+
+                    <p class="text-muted" th:if="${movie.description != null}" th:text="${movie.description}">Description</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- Left Column: Trailer + Reviews + Comments -->
+        <div class="col-lg-8">
+            <!-- Trailer -->
+            <div class="detail-card mb-4" th:if="${movie.trailerUrl != null && !movie.trailerUrl.isEmpty()}">
+                <h5 class="text-white mb-3"><i class="fas fa-play-circle me-2 text-danger"></i> Trailer</h5>
+                <div class="ratio ratio-16x9">
+                    <iframe th:src="${movie.trailerUrl.replace('watch?v=', 'embed/')}" allowfullscreen></iframe>
+                </div>
+            </div>
+
+            <!-- Write a Review -->
+            <div class="review-section" th:if="${user != null}">
+                <h5 class="text-white mb-3"><i class="fas fa-star me-2 text-warning"></i> Your Rating &amp; Review</h5>
+
+                <div id="reviewForm">
+                    <div class="mb-3">
+                        <label class="text-muted small mb-2">Your Rating</label>
+                        <div class="star-rating" id="starRating">
+                            <input type="radio" id="star10" name="rating" value="10"><label for="star10"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star9" name="rating" value="9"><label for="star9"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star8" name="rating" value="8"><label for="star8"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star7" name="rating" value="7"><label for="star7"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star6" name="rating" value="6"><label for="star6"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star5" name="rating" value="5"><label for="star5"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star4" name="rating" value="4"><label for="star4"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star3" name="rating" value="3"><label for="star3"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star2" name="rating" value="2"><label for="star2"><i class="fas fa-star"></i></label>
+                            <input type="radio" id="star1" name="rating" value="1"><label for="star1"><i class="fas fa-star"></i></label>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <textarea id="reviewText" class="review-textarea" rows="3"
+                                  placeholder="Share your thoughts about this movie (optional)..."
+                                  th:text="${userReview != null ? userReview.reviewText : ''}"></textarea>
+                    </div>
+                    <button class="btn btn-primary" id="submitReviewBtn">
+                        <i class="fas fa-paper-plane me-1"></i>
+                        <span th:text="${userReview != null ? 'Update Review' : 'Submit Review'}">Submit Review</span>
+                    </button>
+                    <div id="reviewSuccess" class="text-success mt-2" style="display: none;">
+                        <i class="fas fa-check-circle me-1"></i> Review saved!
+                    </div>
+                </div>
+            </div>
+
+            <!-- Community Rating -->
+            <div th:if="${averageRating != null}" class="community-rating">
+                <div class="community-rating-number" th:text="${#numbers.formatDecimal(averageRating, 1, 1)}">0.0</div>
+                <div>
+                    <div class="community-rating-stars">
+                        <th:block th:with="fullStars=${T(Math).round(averageRating)}">
+                            <th:block th:each="i : ${#numbers.sequence(1, fullStars)}"><i class="fas fa-star"></i></th:block>
+                            <th:block th:each="i : ${#numbers.sequence(fullStars + 1, 10)}"><i class="far fa-star" style="opacity:0.3;"></i></th:block>
+                        </th:block>
+                    </div>
+                    <div class="text-muted small" th:text="${reviewCount} + ' fan reviews'">0 fan reviews</div>
+                </div>
+            </div>
+
+            <!-- Fan Reviews -->
+            <div class="review-section">
+                <h5 class="text-white mb-3">
+                    <i class="fas fa-comments me-2 text-info"></i> Fan Reviews
+                    <span class="text-muted ms-2" style="font-size: 0.9rem;" th:text="'(' + ${reviewCount} + ')'"></span>
+                </h5>
+
+                <div th:if="${reviews != null && !reviews.isEmpty()}">
+                    <div class="review-item" th:each="review : ${reviews}">
+                        <div class="d-flex gap-3">
+                            <a th:href="@{/b2c/fans/{id}(id=${review.user.id})}" class="text-decoration-none">
+                                <div class="reviewer-avatar" th:text="${#strings.substring(review.user.name, 0, 1)}">U</div>
+                            </a>
+                            <div class="flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <a th:href="@{/b2c/fans/{id}(id=${review.user.id})}" class="text-white fw-bold text-decoration-none" th:text="${review.user.name}">User</a>
+                                        <div class="review-stars mt-1">
+                                            <th:block th:each="i : ${#numbers.sequence(1, review.rating)}"><i class="fas fa-star"></i></th:block>
+                                            <th:block th:each="i : ${#numbers.sequence(review.rating + 1, 10)}"><i class="far fa-star" style="opacity:0.3;"></i></th:block>
+                                            <span class="text-white ms-2 small" th:text="${review.rating} + '/10'">/10</span>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted" th:text="${#temporals.format(review.createdAt, 'MMM d, yyyy')}">Date</small>
+                                </div>
+                                <p class="text-muted mt-2 mb-0" th:if="${review.reviewText != null && !review.reviewText.isEmpty()}" th:text="${review.reviewText}">Review</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div th:if="${reviews == null || reviews.isEmpty()}" class="text-center py-4">
+                    <i class="fas fa-comments fa-3x text-muted mb-3" style="opacity: 0.2;"></i>
+                    <p class="text-muted">No reviews yet. Be the first to review!</p>
+                </div>
+            </div>
+
+            <!-- Comments -->
+            <div class="review-section">
+                <h5 class="text-white mb-3"><i class="fas fa-comment-dots me-2 text-success"></i> Comments</h5>
+
+                <!-- Comment input -->
+                <div th:if="${user != null}" class="d-flex gap-2 mb-3">
+                    <div class="comment-avatar" th:text="${#strings.substring(user.name, 0, 1)}">U</div>
+                    <input type="text" id="commentInput" class="comment-input" placeholder="Share your thoughts...">
+                    <button class="btn btn-primary btn-sm" id="submitCommentBtn" style="border-radius: 20px; padding: 0 16px;">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+
+                <div id="commentsContainer">
+                    <div th:if="${comments != null && !comments.isEmpty()}">
+                        <div class="comment-item" th:each="comment : ${comments}">
+                            <div class="d-flex gap-2">
+                                <a th:href="@{/b2c/fans/{id}(id=${comment.user.id})}" class="text-decoration-none">
+                                    <div class="comment-avatar" th:text="${#strings.substring(comment.user.name, 0, 1)}">U</div>
+                                </a>
+                                <div>
+                                    <div>
+                                        <a th:href="@{/b2c/fans/{id}(id=${comment.user.id})}" class="text-white fw-bold small text-decoration-none" th:text="${comment.user.name}">User</a>
+                                        <small class="text-muted ms-2" th:text="${#temporals.format(comment.createdAt, 'MMM d, h:mm a')}">Time</small>
+                                    </div>
+                                    <p class="text-muted small mb-0 mt-1" th:text="${comment.commentText}">Comment</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div th:if="${comments == null || comments.isEmpty()}" id="noCommentsMsg" class="text-center py-3">
+                        <p class="text-muted small mb-0">No comments yet. Start the conversation!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Details -->
+        <div class="col-lg-4">
+            <div class="detail-card">
+                <h5 class="text-white mb-3"><i class="fas fa-info-circle me-2"></i> Details</h5>
+                <div class="info-row" th:if="${movie.director != null}">
+                    <span class="text-muted">Director</span>
+                    <span class="text-white" th:text="${movie.director}">Director</span>
+                </div>
+                <div class="info-row" th:if="${movie.producer != null}">
+                    <span class="text-muted">Producer</span>
+                    <span class="text-white" th:text="${movie.producer}">Producer</span>
+                </div>
+                <div class="info-row" th:if="${movie.cast != null}">
+                    <span class="text-muted">Cast</span>
+                    <span class="text-white" th:text="${movie.cast}">Cast</span>
+                </div>
+                <div class="info-row" th:if="${movie.language != null}">
+                    <span class="text-muted">Language</span>
+                    <span class="text-white" th:text="${movie.language}">Language</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+    var movieId = /*[[${movie.id}]]*/ 0;
+    var existingRating = /*[[${userReview != null ? userReview.rating : 0}]]*/ 0;
+
+    // Pre-select existing rating
+    if (existingRating > 0) {
+        var radio = document.getElementById('star' + existingRating);
+        if (radio) radio.checked = true;
+    }
+
+    // Favorite toggle
+    document.getElementById('favBtn').addEventListener('click', function() {
+        var btn = this;
+        fetch('/b2c/movies/' + btn.dataset.movieId + '/favorite', {
+            method: 'POST', headers: { [csrfHeader]: csrfToken }
+        }).then(function(r) { return r.json(); }).then(function(data) {
+            btn.classList.toggle('active', data.favorited);
+            btn.querySelector('span').textContent = data.favorited ? 'Favorited' : 'Favorite';
+        });
+    });
+
+    // Watchlist toggle
+    document.getElementById('wlBtn').addEventListener('click', function() {
+        var btn = this;
+        fetch('/b2c/movies/' + btn.dataset.movieId + '/watchlist', {
+            method: 'POST', headers: { [csrfHeader]: csrfToken }
+        }).then(function(r) { return r.json(); }).then(function(data) {
+            btn.classList.toggle('active', data.inWatchlist);
+            btn.querySelector('span').textContent = data.inWatchlist ? 'In Watchlist' : 'Add to Watchlist';
+        });
+    });
+
+    // Submit review
+    var submitReviewBtn = document.getElementById('submitReviewBtn');
+    if (submitReviewBtn) {
+        submitReviewBtn.addEventListener('click', function() {
+            var selected = document.querySelector('input[name="rating"]:checked');
+            if (!selected) {
+                alert('Please select a rating');
+                return;
+            }
+            var rating = selected.value;
+            var reviewText = document.getElementById('reviewText').value;
+            var body = new URLSearchParams();
+            body.append('rating', rating);
+            if (reviewText) body.append('reviewText', reviewText);
+
+            fetch('/b2c/movies/' + movieId + '/review', {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    document.getElementById('reviewSuccess').style.display = 'block';
+                    submitReviewBtn.querySelector('span').textContent = 'Update Review';
+                    setTimeout(function() {
+                        document.getElementById('reviewSuccess').style.display = 'none';
+                    }, 3000);
+                }
+            });
+        });
+    }
+
+    // Submit comment
+    var submitCommentBtn = document.getElementById('submitCommentBtn');
+    if (submitCommentBtn) {
+        submitCommentBtn.addEventListener('click', submitComment);
+        document.getElementById('commentInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') submitComment();
+        });
+    }
+
+    function submitComment() {
+        var input = document.getElementById('commentInput');
+        var text = input.value.trim();
+        if (!text) return;
+
+        var body = new URLSearchParams();
+        body.append('commentText', text);
+
+        fetch('/b2c/movies/' + movieId + '/comment', {
+            method: 'POST',
+            headers: { [csrfHeader]: csrfToken, 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString()
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.success) {
+                input.value = '';
+                var noMsg = document.getElementById('noCommentsMsg');
+                if (noMsg) noMsg.remove();
+
+                var container = document.getElementById('commentsContainer');
+                var firstChild = container.firstElementChild || container;
+
+                var html = '<div class="comment-item">' +
+                    '<div class="d-flex gap-2">' +
+                    '<div class="comment-avatar">' + data.userInitial + '</div>' +
+                    '<div>' +
+                    '<div><span class="text-white fw-bold small">' + data.userName + '</span>' +
+                    '<small class="text-muted ms-2">Just now</small></div>' +
+                    '<p class="text-muted small mb-0 mt-1">' + data.commentText + '</p>' +
+                    '</div></div></div>';
+
+                container.insertAdjacentHTML('afterbegin', html);
+            }
+        });
+    }
+</script>
+<script src="/js/notifications.js"></script>
+</body>
+</html>

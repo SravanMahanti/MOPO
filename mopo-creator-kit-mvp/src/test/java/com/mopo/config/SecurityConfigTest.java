@@ -149,15 +149,9 @@ class SecurityConfigTest {
     }
 
     @Test
-    void testH2ConsoleAccessible() throws Exception {
-        // H2 console should be accessible in test profile
-        // It may redirect or return a different status depending on configuration
+    void testUnknownEndpointRequiresAuth() throws Exception {
         mockMvc.perform(get("/h2-console"))
-                .andExpect(result -> {
-                    int status = result.getResponse().getStatus();
-                    org.junit.jupiter.api.Assertions.assertTrue(status == 200 || status == 302 || status == 404,
-                            "Expected 200, 302, or 404 but got " + status);
-                });
+                .andExpect(status().is3xxRedirection());
     }
 
     @Test

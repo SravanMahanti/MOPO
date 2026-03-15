@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - Notifications</title>
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .page-header { margin-bottom: 30px; }
+        .user-nav { background: rgba(255,255,255,0.08); border-radius: 25px; padding: 5px 5px 5px 15px; display: flex; align-items: center; gap: 10px; }
+        .user-avatar-nav { width: 36px; height: 36px; border-radius: 50%; background: var(--mopo-primary); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.9rem; }
+        .notif-card { background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02)); border-radius: 16px; overflow: hidden; }
+        .notif-row { display: flex; align-items: flex-start; gap: 16px; padding: 18px 24px; border-bottom: 1px solid rgba(255,255,255,0.06); transition: background 0.15s; cursor: pointer; text-decoration: none; color: inherit; }
+        .notif-row:hover { background: rgba(255,255,255,0.04); color: inherit; text-decoration: none; }
+        .notif-row:last-child { border-bottom: none; }
+        .notif-row.unread { background: rgba(198,40,40,0.06); }
+        .notif-icon { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+        .notif-body { flex: 1; min-width: 0; }
+        .notif-title { color: #fff; font-weight: 500; font-size: 0.95rem; margin-bottom: 2px; }
+        .notif-row.unread .notif-title { font-weight: 700; }
+        .notif-message { color: rgba(255,255,255,0.5); font-size: 0.85rem; line-height: 1.4; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .notif-time { color: rgba(255,255,255,0.35); font-size: 0.75rem; }
+        .notif-dot { width: 10px; height: 10px; border-radius: 50%; background: #e53935; flex-shrink: 0; margin-top: 8px; }
+        .notif-actions { display: flex; gap: 10px; margin-bottom: 20px; }
+        .empty-state { text-align: center; padding: 60px 20px; }
+        .empty-state i { display: block; margin-bottom: 15px; opacity: 0.3; }
+        .filter-pills { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+        .filter-pill { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; cursor: pointer; border: none; transition: all 0.2s; }
+        .filter-pill:hover, .filter-pill.active { background: var(--mopo-primary); color: #fff; }
+    </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
+        <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo"><span>MOPO</span>
+    </a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="navbarNav">
+        <ul class="navbar-nav me-auto ms-4">
+            <li class="nav-item"><a class="nav-link" href="/b2c/dashboard"><i class="fas fa-fire me-1"></i> Discover</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/campaigns"><i class="fas fa-trophy me-1"></i> Campaigns</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/feed"><i class="fas fa-stream me-1"></i> Feed</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/community"><i class="fas fa-users me-1"></i> Community</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/favorites"><i class="fas fa-heart me-1"></i> Favorites</a></li>
+            <li class="nav-item"><a class="nav-link" href="/b2c/watchlist"><i class="fas fa-bookmark me-1"></i> Watchlist</a></li>
+        </ul>
+        <div class="me-3 d-flex align-items-center"><div data-theme-switcher></div></div>
+        <div class="dropdown">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
+                <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
+                <div class="user-avatar-nav" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
+            </div>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> My Profile</a>
+                <a class="dropdown-item" href="/b2c/notifications"><i class="fas fa-bell me-2"></i> Notifications</a>
+                <a class="dropdown-item" href="/b2c/favorites"><i class="fas fa-heart me-2"></i> My Favorites</a>
+                <a class="dropdown-item" href="/b2c/watchlist"><i class="fas fa-bookmark me-2"></i> My Watchlist</a>
+                <div class="dropdown-divider"></div>
+                <form th:action="@{/logout}" method="post" class="m-0">
+                    <button type="submit" class="dropdown-item text-danger"><i class="fas fa-sign-out-alt me-2"></i> Logout</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-5">
+    <a href="/b2c/dashboard" class="btn btn-outline-light btn-sm mb-3">
+        <i class="fas fa-arrow-left me-2"></i> Back
+    </a>
+
+    <div class="page-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            <h2 class="text-white mb-1"><i class="fas fa-bell me-2 text-warning"></i> Notifications</h2>
+            <p class="text-muted mb-0">
+                <span th:if="${unreadCount > 0}" th:text="${unreadCount} + ' unread'">0 unread</span>
+                <span th:if="${unreadCount == 0}">All caught up!</span>
+            </p>
+        </div>
+        <div class="notif-actions" th:if="${notifications != null && !notifications.isEmpty()}">
+            <button class="btn btn-outline-light btn-sm" id="mark-all-read-btn" th:if="${unreadCount > 0}">
+                <i class="fas fa-check-double me-1"></i> Mark All Read
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter Pills -->
+    <div class="filter-pills" th:if="${notifications != null && !notifications.isEmpty()}">
+        <button class="filter-pill active" data-filter="all">All</button>
+        <button class="filter-pill" data-filter="NEW_PROMOTION"><i class="fas fa-ticket-alt me-1"></i> Promotions</button>
+        <button class="filter-pill" data-filter="RELEASE_REMINDER"><i class="fas fa-calendar-check me-1"></i> Releases</button>
+        <button class="filter-pill" data-filter="CONTEST_WINNER"><i class="fas fa-trophy me-1"></i> Contests</button>
+        <button class="filter-pill" data-filter="MOVIE_UPDATE"><i class="fas fa-film me-1"></i> Movie Updates</button>
+        <button class="filter-pill" data-filter="NEW_FOLLOWER"><i class="fas fa-user-plus me-1"></i> Followers</button>
+    </div>
+
+    <!-- Notification List -->
+    <div class="notif-card" th:if="${notifications != null && !notifications.isEmpty()}">
+        <a th:each="notif : ${notifications}"
+           th:href="${notif.link != null ? notif.link : '#'}"
+           class="notif-row"
+           th:classappend="${!notif.isRead} ? 'unread' : ''"
+           th:data-type="${notif.type}"
+           th:data-id="${notif.id}">
+            <div class="notif-icon">
+                <i th:class="${notif.icon != null ? notif.icon : 'fas fa-bell text-muted'}"></i>
+            </div>
+            <div class="notif-body">
+                <div class="notif-title" th:text="${notif.title}">Notification Title</div>
+                <div class="notif-message" th:text="${notif.message}">Notification message</div>
+                <div class="notif-time">
+                    <i class="fas fa-clock me-1"></i>
+                    <span th:text="${#temporals.format(notif.createdAt, 'MMM d, yyyy h:mm a')}">Jan 1, 2025 12:00 PM</span>
+                </div>
+            </div>
+            <div class="notif-dot" th:if="${!notif.isRead}"></div>
+        </a>
+    </div>
+
+    <!-- Empty State -->
+    <div th:if="${notifications == null || notifications.isEmpty()}" class="empty-state">
+        <i class="fas fa-bell-slash fa-4x text-muted"></i>
+        <h5 class="text-muted mt-3">No notifications yet</h5>
+        <p class="text-muted">When something happens — a new promo, a movie release, or a contest win — you'll see it here.</p>
+        <a href="/b2c/dashboard" class="btn btn-primary mt-2">
+            <i class="fas fa-compass me-1"></i> Explore Movies
+        </a>
+    </div>
+</main>
+
+<footer class="py-4 text-center">
+    <div class="container">
+        <p class="text-muted mb-0">&copy; 2025 MOPO - Movie Promotions. All rights reserved.</p>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/notifications.js"></script>
+<script>
+(function() {
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    // Mark all read button
+    var markAllBtn = document.getElementById('mark-all-read-btn');
+    if (markAllBtn) {
+        markAllBtn.addEventListener('click', function() {
+            fetch('/b2c/api/notifications/read-all', {
+                method: 'POST',
+                headers: { [csrfHeader]: csrfToken }
+            }).then(function() {
+                document.querySelectorAll('.notif-row.unread').forEach(function(row) {
+                    row.classList.remove('unread');
+                    var dot = row.querySelector('.notif-dot');
+                    if (dot) dot.remove();
+                });
+                markAllBtn.style.display = 'none';
+            });
+        });
+    }
+
+    // Mark individual notification as read on click
+    document.querySelectorAll('.notif-row.unread').forEach(function(row) {
+        row.addEventListener('click', function() {
+            var id = row.dataset.id;
+            if (id) {
+                fetch('/b2c/api/notifications/' + id + '/read', {
+                    method: 'POST',
+                    headers: { [csrfHeader]: csrfToken }
+                });
+            }
+        });
+    });
+
+    // Filter pills
+    document.querySelectorAll('.filter-pill').forEach(function(pill) {
+        pill.addEventListener('click', function() {
+            document.querySelectorAll('.filter-pill').forEach(function(p) { p.classList.remove('active'); });
+            pill.classList.add('active');
+            var filter = pill.dataset.filter;
+
+            document.querySelectorAll('.notif-row').forEach(function(row) {
+                if (filter === 'all' || row.dataset.type === filter) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        });
+    });
+})();
+</script>
+</body>
+</html>

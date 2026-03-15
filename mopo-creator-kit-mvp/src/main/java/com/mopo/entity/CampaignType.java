@@ -1,0 +1,12 @@
+package com.mopo.entity;
+
+public enum CampaignType {
+    MEET_AND_GREET,
+    PREMIERE_TICKETS,
+    SIGNED_MERCHANDISE,
+    VIDEO_CALL_WITH_STAR,
+    EXCLUSIVE_SCREENING,
+    FAN_EVENT,
+    EARLY_TRAILER_ACCESS,
+    CUSTOM_PRIZE
+}

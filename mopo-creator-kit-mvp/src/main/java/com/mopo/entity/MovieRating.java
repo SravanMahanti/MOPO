@@ -41,7 +41,34 @@ public class MovieRating {
     // Social media metrics
     private Long socialMentions;
     private String socialSentiment;
-    
+
+    // AI-powered sentiment analysis fields
+    @Column(columnDefinition = "TEXT")
+    private String aiSentimentAnalysis;
+
+    private Integer positiveSentimentPct;
+    private Integer negativeSentimentPct;
+    private Integer neutralSentimentPct;
+
+    @Column(length = 1000)
+    private String keyThemes;
+
+    @Column(columnDefinition = "TEXT")
+    private String notableQuotes;
+
+    @Column(length = 50)
+    private String audienceEnthusiasm;
+
+    @Column(length = 50)
+    private String controversyLevel;
+
+    private Long totalEngagement;
+    private Long totalLikes;
+    private Long totalRetweets;
+
+    @Column(length = 50)
+    private String dataSource;
+
     private LocalDateTime fetchedAt;
     private LocalDateTime lastUpdatedAt;
 
@@ -169,6 +196,102 @@ public class MovieRating {
 
     public void setSocialSentiment(String socialSentiment) {
         this.socialSentiment = socialSentiment;
+    }
+
+    public String getAiSentimentAnalysis() {
+        return aiSentimentAnalysis;
+    }
+
+    public void setAiSentimentAnalysis(String aiSentimentAnalysis) {
+        this.aiSentimentAnalysis = aiSentimentAnalysis;
+    }
+
+    public Integer getPositiveSentimentPct() {
+        return positiveSentimentPct;
+    }
+
+    public void setPositiveSentimentPct(Integer positiveSentimentPct) {
+        this.positiveSentimentPct = positiveSentimentPct;
+    }
+
+    public Integer getNegativeSentimentPct() {
+        return negativeSentimentPct;
+    }
+
+    public void setNegativeSentimentPct(Integer negativeSentimentPct) {
+        this.negativeSentimentPct = negativeSentimentPct;
+    }
+
+    public Integer getNeutralSentimentPct() {
+        return neutralSentimentPct;
+    }
+
+    public void setNeutralSentimentPct(Integer neutralSentimentPct) {
+        this.neutralSentimentPct = neutralSentimentPct;
+    }
+
+    public String getKeyThemes() {
+        return keyThemes;
+    }
+
+    public void setKeyThemes(String keyThemes) {
+        this.keyThemes = keyThemes;
+    }
+
+    public String getNotableQuotes() {
+        return notableQuotes;
+    }
+
+    public void setNotableQuotes(String notableQuotes) {
+        this.notableQuotes = notableQuotes;
+    }
+
+    public String getAudienceEnthusiasm() {
+        return audienceEnthusiasm;
+    }
+
+    public void setAudienceEnthusiasm(String audienceEnthusiasm) {
+        this.audienceEnthusiasm = audienceEnthusiasm;
+    }
+
+    public String getControversyLevel() {
+        return controversyLevel;
+    }
+
+    public void setControversyLevel(String controversyLevel) {
+        this.controversyLevel = controversyLevel;
+    }
+
+    public Long getTotalEngagement() {
+        return totalEngagement;
+    }
+
+    public void setTotalEngagement(Long totalEngagement) {
+        this.totalEngagement = totalEngagement;
+    }
+
+    public Long getTotalLikes() {
+        return totalLikes;
+    }
+
+    public void setTotalLikes(Long totalLikes) {
+        this.totalLikes = totalLikes;
+    }
+
+    public Long getTotalRetweets() {
+        return totalRetweets;
+    }
+
+    public void setTotalRetweets(Long totalRetweets) {
+        this.totalRetweets = totalRetweets;
+    }
+
+    public String getDataSource() {
+        return dataSource;
+    }
+
+    public void setDataSource(String dataSource) {
+        this.dataSource = dataSource;
     }
 
     public LocalDateTime getFetchedAt() {

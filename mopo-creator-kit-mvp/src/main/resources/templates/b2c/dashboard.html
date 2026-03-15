@@ -2,11 +2,14 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MOPO - Discover Movies</title>
-    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/theme.js"></script>
     <style>
@@ -28,6 +31,99 @@
             background: radial-gradient(circle, rgba(198,40,40,0.1) 0%, transparent 70%);
             pointer-events: none;
         }
+        .section-title {
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+        .section-title i { margin-right: 8px; }
+
+        /* Movie Cards */
+        .movie-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border: none;
+            border-radius: 16px;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            position: relative;
+        }
+        .movie-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 50px rgba(198,40,40,0.2);
+        }
+        .movie-poster-wrap {
+            position: relative;
+            height: 320px;
+            overflow: hidden;
+        }
+        .movie-poster {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.5s;
+        }
+        .movie-card:hover .movie-poster {
+            transform: scale(1.1);
+        }
+        .movie-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            padding: 60px 15px 15px;
+        }
+        .movie-actions {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            z-index: 2;
+        }
+        .action-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: rgba(0,0,0,0.6);
+            color: #fff;
+            backdrop-filter: blur(4px);
+        }
+        .action-btn:hover { transform: scale(1.15); }
+        .action-btn.favorited { background: #e53935; color: #fff; }
+        .action-btn.watchlisted { background: #1e88e5; color: #fff; }
+        .movie-rating-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0,0,0,0.7);
+            color: #ffc107;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            z-index: 2;
+        }
+        .genre-tag {
+            display: inline-block;
+            background: rgba(255,255,255,0.12);
+            color: var(--mopo-muted);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            margin-right: 4px;
+            margin-bottom: 4px;
+        }
+
+        /* Promotion Cards */
         .promo-card {
             background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
             border: none;
@@ -42,7 +138,7 @@
         }
         .promo-image-wrap {
             position: relative;
-            height: 280px;
+            height: 220px;
             overflow: hidden;
         }
         .promo-image {
@@ -73,6 +169,25 @@
             font-size: 0.75rem;
             font-weight: 700;
         }
+
+        /* Horizontal Scroll Carousel */
+        .scroll-row {
+            display: flex;
+            overflow-x: auto;
+            gap: 20px;
+            padding-bottom: 10px;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+        }
+        .scroll-row::-webkit-scrollbar { height: 4px; }
+        .scroll-row::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+        .scroll-row > .scroll-item {
+            flex: 0 0 220px;
+            scroll-snap-align: start;
+        }
+        .scroll-item .movie-poster-wrap { height: 300px; }
+
+        /* User Nav */
         .user-nav {
             background: rgba(255,255,255,0.08);
             border-radius: 25px;
@@ -98,7 +213,7 @@
             border-radius: 30px;
             padding: 12px 20px;
             color: #fff;
-            width: 300px;
+            width: 340px;
         }
         .search-box:focus {
             background: rgba(255,255,255,0.15);
@@ -106,9 +221,7 @@
             outline: none;
             color: #fff;
         }
-        .search-box::placeholder {
-            color: rgba(255,255,255,0.5);
-        }
+        .search-box::placeholder { color: rgba(255,255,255,0.5); }
         .category-badge {
             background: rgba(255,255,255,0.1);
             color: var(--mopo-muted);
@@ -119,11 +232,16 @@
             transition: all 0.2s;
             text-decoration: none;
             display: inline-block;
+            border: none;
         }
         .category-badge:hover, .category-badge.active {
             background: var(--mopo-primary);
             color: #fff;
             text-decoration: none;
+        }
+        .category-badge.small {
+            padding: 5px 14px;
+            font-size: 0.8rem;
         }
         .featured-label {
             font-size: 0.75rem;
@@ -132,49 +250,238 @@
             color: var(--mopo-accent);
             font-weight: 700;
         }
+        .because-header {
+            color: var(--mopo-accent);
+            font-weight: 600;
+        }
+        .because-header span {
+            color: #fff;
+            font-weight: 700;
+        }
+        .nav-badge {
+            background: var(--mopo-primary);
+            color: #fff;
+            border-radius: 10px;
+            padding: 1px 7px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            margin-left: 5px;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .empty-state i {
+            display: block;
+            margin-bottom: 15px;
+            opacity: 0.4;
+        }
+
+        /* Autocomplete Dropdown */
+        .autocomplete-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: #1a1a2e;
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 12px;
+            margin-top: 6px;
+            max-height: 420px;
+            overflow-y: auto;
+            z-index: 1050;
+            box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+        }
+        .autocomplete-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 16px;
+            cursor: pointer;
+            transition: background 0.15s;
+            text-decoration: none;
+            color: inherit;
+        }
+        .autocomplete-item:hover, .autocomplete-item.ac-active {
+            background: rgba(255,255,255,0.08);
+        }
+        .autocomplete-poster {
+            width: 36px;
+            height: 54px;
+            border-radius: 6px;
+            object-fit: cover;
+            margin-right: 12px;
+            flex-shrink: 0;
+            background: rgba(255,255,255,0.05);
+        }
+        .autocomplete-info { overflow: hidden; }
+        .autocomplete-title {
+            font-weight: 600;
+            color: #fff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .autocomplete-meta {
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.5);
+        }
+        .autocomplete-footer {
+            padding: 10px 16px;
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.08);
+            color: var(--mopo-primary);
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+        .autocomplete-footer:hover {
+            background: rgba(255,255,255,0.05);
+        }
+
+        /* Filter Scroll */
+        .filter-scroll {
+            display: flex;
+            overflow-x: auto;
+            gap: 8px;
+            padding-bottom: 8px;
+            -webkit-overflow-scrolling: touch;
+            align-items: center;
+        }
+        .filter-scroll::-webkit-scrollbar { height: 0; }
+        .filter-scroll .category-badge { flex-shrink: 0; }
+
+        /* Discover Section */
+        .discover-header {
+            position: sticky;
+            top: 56px;
+            z-index: 100;
+            padding: 16px 0 8px;
+            margin: 0 -12px;
+            padding-left: 12px;
+            padding-right: 12px;
+        }
+        .sort-dropdown .dropdown-item {
+            color: rgba(255,255,255,0.8);
+        }
+        .sort-dropdown .dropdown-item:hover {
+            background: rgba(255,255,255,0.08);
+            color: #fff;
+        }
+        .sort-dropdown .dropdown-menu {
+            background: #1a1a2e;
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+        .sort-dropdown .dropdown-item.active-sort {
+            color: var(--mopo-primary);
+            font-weight: 600;
+        }
+
+        /* Fade-in animation for movie cards */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .movie-card-animated {
+            animation: fadeInUp 0.4s ease forwards;
+        }
+
+        /* Active search indicator */
+        .active-filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(198,40,40,0.2);
+            border: 1px solid rgba(198,40,40,0.3);
+            color: #fff;
+            padding: 4px 12px;
+            border-radius: 16px;
+            font-size: 0.8rem;
+        }
+        .filter-chip button {
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.6);
+            padding: 0;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+        .filter-chip button:hover { color: #fff; }
     </style>
 </head>
 <body>
 
 <nav class="navbar navbar-expand-lg navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand font-weight-bold" href="/b2c/dashboard">
+    <a class="navbar-brand fw-bold" href="/b2c/dashboard">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO</span>
     </a>
-    <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav">
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
         <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
-        <ul class="navbar-nav mr-auto ml-4">
+        <ul class="navbar-nav me-auto ms-4">
             <li class="nav-item">
                 <a class="nav-link active" href="/b2c/dashboard">
-                    <i class="fas fa-fire mr-1"></i> Trending
+                    <i class="fas fa-fire me-1"></i> Discover
                 </a>
             </li>
             <li class="nav-item">
-                <a class="nav-link" href="#">
-                    <i class="fas fa-star mr-1"></i> Favorites
+                <a class="nav-link" href="/b2c/campaigns">
+                    <i class="fas fa-trophy me-1"></i> Campaigns
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/community">
+                    <i class="fas fa-users me-1"></i> Community
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/favorites">
+                    <i class="fas fa-heart me-1"></i> Favorites
+                    <span class="nav-badge" th:if="${favorites != null && !favorites.isEmpty()}" th:text="${#lists.size(favorites)}">0</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/watchlist">
+                    <i class="fas fa-bookmark me-1"></i> Watchlist
+                    <span class="nav-badge" th:if="${watchlist != null && !watchlist.isEmpty()}" th:text="${#lists.size(watchlist)}">0</span>
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link" href="/b2c/leaderboard">
+                    <i class="fas fa-trophy me-1"></i> Leaderboard
                 </a>
             </li>
         </ul>
-        <form class="form-inline mr-3 d-none d-md-flex">
-            <input type="search" class="search-box" placeholder="Search movies...">
+        <form class="d-flex me-3 d-none d-md-flex position-relative" id="search-form" onsubmit="return handleSearchSubmit(event)">
+            <input type="search" class="search-box" id="search-input"
+                   placeholder="Search movies, actors, directors..."
+                   autocomplete="off">
+            <div id="autocomplete-dropdown" class="autocomplete-dropdown d-none"></div>
         </form>
-        <div class="mr-3 d-flex align-items-center">
+        <div class="me-3 d-flex align-items-center">
             <div data-theme-switcher></div>
         </div>
         <div class="dropdown">
-            <div class="user-nav" data-toggle="dropdown" style="cursor: pointer;">
+            <div class="user-nav" data-bs-toggle="dropdown" style="cursor: pointer;">
                 <span class="text-white d-none d-md-inline" th:text="${user != null ? user.name : 'User'}">User</span>
                 <div class="user-avatar" th:text="${user != null ? #strings.substring(user.name, 0, 1) : 'U'}">U</div>
             </div>
-            <div class="dropdown-menu dropdown-menu-right">
-                <a class="dropdown-item" href="#"><i class="fas fa-user mr-2"></i> Profile</a>
-                <a class="dropdown-item" href="#"><i class="fas fa-heart mr-2"></i> My Favorites</a>
+            <div class="dropdown-menu dropdown-menu-end">
+                <a class="dropdown-item" href="/b2c/profile"><i class="fas fa-user me-2"></i> Profile</a>
+                <a class="dropdown-item" href="/b2c/favorites"><i class="fas fa-heart me-2"></i> My Favorites</a>
+                <a class="dropdown-item" href="/b2c/watchlist"><i class="fas fa-bookmark me-2"></i> My Watchlist</a>
+                <a class="dropdown-item" href="/b2c/leaderboard"><i class="fas fa-trophy me-2"></i> Leaderboard</a>
+                <a class="dropdown-item" href="/b2c/rewards"><i class="fas fa-gift me-2"></i> Rewards</a>
                 <div class="dropdown-divider"></div>
                 <form th:action="@{/logout}" method="post" class="m-0">
                     <button type="submit" class="dropdown-item text-danger">
-                        <i class="fas fa-sign-out-alt mr-2"></i> Logout
+                        <i class="fas fa-sign-out-alt me-2"></i> Logout
                     </button>
                 </form>
             </div>
@@ -183,71 +490,347 @@
 </nav>
 
 <main class="container py-5">
+    <!-- Hero Section -->
     <div class="hero-section">
         <div class="row align-items-center">
             <div class="col-lg-7">
-                <span class="featured-label">Welcome to MOPO</span>
-                <h1 class="text-white display-4 font-weight-bold mt-2">
-                    Discover Amazing Movie Promotions
+                <span class="featured-label">Welcome back<span th:if="${user != null}" th:text="', ' + ${user.name}">User</span></span>
+                <h1 class="text-white display-4 fw-bold mt-2">
+                    Your Movie Universe
                 </h1>
                 <p class="text-muted lead mt-3">
-                    Get exclusive access to movie promotions, contests, giveaways, and more from your favorite studios.
+                    Discover movies, save favorites, build your watchlist, and get AI-powered recommendations tailored to your taste.
                 </p>
-                <div class="mt-4">
-                    <span class="category-badge active mr-2">All</span>
-                    <span class="category-badge mr-2">Action</span>
-                    <span class="category-badge mr-2">Comedy</span>
-                    <span class="category-badge mr-2">Drama</span>
-                    <span class="category-badge">Sci-Fi</span>
-                </div>
+                <!-- Mobile search (hidden on md+) -->
+                <form class="d-md-none mt-3" onsubmit="return handleSearchSubmit(event)">
+                    <div class="input-group">
+                        <input type="search" class="form-control search-box" id="search-input-mobile"
+                               placeholder="Search movies..." style="width: auto; flex: 1;">
+                        <button type="submit" class="btn btn-primary" style="border-radius: 0 30px 30px 0;">
+                            <i class="fas fa-search"></i>
+                        </button>
+                    </div>
+                </form>
             </div>
             <div class="col-lg-5 d-none d-lg-block text-center">
-                <i class="fas fa-ticket-alt fa-8x text-white" style="opacity: 0.15;"></i>
+                <div style="font-size: 5rem; opacity: 0.15;">
+                    <i class="fas fa-film"></i>
+                    <i class="fas fa-heart ms-3"></i>
+                </div>
             </div>
         </div>
     </div>
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h3 class="text-white mb-0">
-            <i class="fas fa-film mr-2 text-primary"></i> Current Promotions
-        </h3>
-        <span class="text-muted" th:text="${#lists.size(promotions)} + ' promotions'">0 promotions</span>
-    </div>
-
-    <div class="row">
-        <div class="col-lg-4 col-md-6 mb-4" th:each="promo, iterStat : ${promotions}">
-            <a th:href="@{/b2c/promotions/{id}(id=${promo.id})}" class="text-decoration-none">
-                <div class="card promo-card h-100">
-                    <div class="promo-image-wrap">
-                        <img th:src="${promo.imageUrl != null && !promo.imageUrl.isEmpty()} ? ${promo.imageUrl} : '/img/mopo-logo.svg'" 
-                             class="promo-image" th:alt="${promo.title}">
-                        <span class="promo-badge" th:if="${iterStat.index < 3}">
-                            <i class="fas fa-fire mr-1"></i> HOT
-                        </span>
-                        <div class="promo-overlay">
-                            <h5 class="text-warning font-weight-bold mb-1" th:text="${promo.title}">Title</h5>
-                        </div>
+    <!-- Gamification Widget -->
+    <div th:if="${gamificationStats != null}" class="mb-5">
+        <div style="background: linear-gradient(135deg, rgba(255,193,7,0.12), rgba(198,40,40,0.08)); border-radius: 16px; padding: 20px 28px;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div style="width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, #FFD700, #FFA000); display: flex; align-items: center; justify-content: center;">
+                        <i class="fas fa-bolt" style="color: #000; font-size: 1.2rem;"></i>
                     </div>
-                    <div class="card-body">
-                        <p class="text-muted small mb-3" th:text="${promo.description}">Description</p>
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="btn btn-primary btn-sm">
-                                <i class="fas fa-ticket-alt mr-1"></i> View Promotion
-                            </span>
-                            <span class="text-muted small">
-                                <i class="fas fa-eye mr-1"></i> 1.2K
-                            </span>
-                        </div>
+                    <div>
+                        <span class="text-warning fw-bold" style="font-size: 1.4rem;" th:text="${gamificationStats['totalPoints']}">0</span>
+                        <span class="text-muted"> points</span>
+                        <span class="ms-2" style="display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 0.75rem; font-weight: 600;"
+                              th:text="${gamificationStats['fanLevel']}"
+                              th:style="${gamificationStats['fanLevel'] == 'Legend'} ? 'background: linear-gradient(135deg, #FFD700, #FF6B00); color: #000;' : (${gamificationStats['fanLevel'] == 'Movie Star'} ? 'background: rgba(198,40,40,0.3); color: #ff6b6b;' : 'background: rgba(255,255,255,0.1); color: #aaa;')">Level</span>
                     </div>
                 </div>
-            </a>
+                <div class="d-flex align-items-center gap-4">
+                    <div class="d-flex align-items-center gap-2" th:if="${gamificationStats['loginStreak'] > 0}">
+                        <i class="fas fa-fire text-warning"></i>
+                        <span class="text-white fw-bold" th:text="${gamificationStats['loginStreak']}">0</span>
+                        <span class="text-muted small">day streak</span>
+                    </div>
+                    <div th:if="${userBadges != null && !userBadges.isEmpty()}" class="d-none d-md-flex align-items-center gap-2">
+                        <span th:each="badge, iter : ${userBadges}" th:if="${iter.index < 5}"
+                              style="width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, #FFD700, #FFA000); display: inline-flex; align-items: center; justify-content: center;"
+                              th:title="${badge.badgeName}">
+                            <i class="fas" th:classappend="${badge.badgeIcon}" style="color: #000; font-size: 0.65rem;"></i>
+                        </span>
+                        <span th:if="${#lists.size(userBadges) > 5}" class="text-muted small" th:text="'+' + (${#lists.size(userBadges)} - 5)">+2</span>
+                    </div>
+                    <a href="/b2c/leaderboard" class="btn btn-outline-warning btn-sm">
+                        <i class="fas fa-trophy me-1"></i> Leaderboard
+                    </a>
+                    <a href="/b2c/rewards" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-gift me-1"></i> Rewards
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Personalized Recommendations -->
+    <div th:if="${recommendations != null && !recommendations.isEmpty()}" class="mb-5">
+        <h4 class="section-title text-white">
+            <i class="fas fa-magic text-warning"></i> Recommended For You
+        </h4>
+        <div class="scroll-row">
+            <div class="scroll-item" th:each="movie : ${recommendations}">
+                <a th:href="@{/b2c/movies/{id}(id=${movie.id})}" class="text-decoration-none">
+                    <div class="card movie-card h-100">
+                        <div class="movie-poster-wrap">
+                            <img th:src="${movie.posterUrl != null && !movie.posterUrl.isEmpty()} ? ${movie.posterUrl} : '/img/mopo-logo.svg'"
+                                 class="movie-poster" th:alt="${movie.title}">
+                            <div th:if="${movie.tmdbRating != null}" class="movie-rating-badge">
+                                <i class="fas fa-star me-1"></i> <span th:text="${#numbers.formatDecimal(movie.tmdbRating, 1, 1)}">8.0</span>
+                            </div>
+                            <div class="movie-actions">
+                                <button class="action-btn favorite-btn"
+                                        th:classappend="${favoriteMovieIds != null && favoriteMovieIds.contains(movie.id)} ? 'favorited' : ''"
+                                        th:data-movie-id="${movie.id}"
+                                        title="Favorite">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                                <button class="action-btn watchlist-btn"
+                                        th:classappend="${watchlistMovieIds != null && watchlistMovieIds.contains(movie.id)} ? 'watchlisted' : ''"
+                                        th:data-movie-id="${movie.id}"
+                                        title="Add to Watchlist">
+                                    <i class="fas fa-bookmark"></i>
+                                </button>
+                            </div>
+                            <div class="movie-overlay">
+                                <h6 class="text-warning fw-bold mb-1" th:text="${movie.title}">Title</h6>
+                                <div>
+                                    <span class="genre-tag" th:each="g : ${movie.genre != null ? movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- "Because you liked X" Sections -->
+    <div th:if="${becauseYouLiked != null && !becauseYouLiked.isEmpty()}">
+        <div th:each="entry : ${becauseYouLiked}" class="mb-5">
+            <h5 class="because-header mb-3">
+                <i class="fas fa-sparkles me-1"></i>
+                Because you liked <span th:text="${entry.key.title}">Movie</span>
+            </h5>
+            <div class="scroll-row">
+                <div class="scroll-item" th:each="movie : ${entry.value}">
+                    <a th:href="@{/b2c/movies/{id}(id=${movie.id})}" class="text-decoration-none">
+                        <div class="card movie-card h-100">
+                            <div class="movie-poster-wrap">
+                                <img th:src="${movie.posterUrl != null && !movie.posterUrl.isEmpty()} ? ${movie.posterUrl} : '/img/mopo-logo.svg'"
+                                     class="movie-poster" th:alt="${movie.title}">
+                                <div th:if="${movie.tmdbRating != null}" class="movie-rating-badge">
+                                    <i class="fas fa-star me-1"></i> <span th:text="${#numbers.formatDecimal(movie.tmdbRating, 1, 1)}">8.0</span>
+                                </div>
+                                <div class="movie-actions">
+                                    <button class="action-btn favorite-btn"
+                                            th:classappend="${favoriteMovieIds != null && favoriteMovieIds.contains(movie.id)} ? 'favorited' : ''"
+                                            th:data-movie-id="${movie.id}">
+                                        <i class="fas fa-heart"></i>
+                                    </button>
+                                    <button class="action-btn watchlist-btn"
+                                            th:classappend="${watchlistMovieIds != null && watchlistMovieIds.contains(movie.id)} ? 'watchlisted' : ''"
+                                            th:data-movie-id="${movie.id}">
+                                        <i class="fas fa-bookmark"></i>
+                                    </button>
+                                </div>
+                                <div class="movie-overlay">
+                                    <h6 class="text-warning fw-bold mb-1" th:text="${movie.title}">Title</h6>
+                                    <div>
+                                        <span class="genre-tag" th:each="g : ${movie.genre != null ? movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Your Favorites -->
+    <div th:if="${favorites != null && !favorites.isEmpty()}" class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="section-title text-white mb-0">
+                <i class="fas fa-heart text-danger"></i> Your Favorites
+            </h4>
+            <a href="/b2c/favorites" class="btn btn-outline-light btn-sm">View All</a>
+        </div>
+        <div class="scroll-row">
+            <div class="scroll-item" th:each="fav : ${favorites}">
+                <a th:href="@{/b2c/movies/{id}(id=${fav.movie.id})}" class="text-decoration-none">
+                    <div class="card movie-card h-100">
+                        <div class="movie-poster-wrap">
+                            <img th:src="${fav.movie.posterUrl != null && !fav.movie.posterUrl.isEmpty()} ? ${fav.movie.posterUrl} : '/img/mopo-logo.svg'"
+                                 class="movie-poster" th:alt="${fav.movie.title}">
+                            <div th:if="${fav.movie.tmdbRating != null}" class="movie-rating-badge">
+                                <i class="fas fa-star me-1"></i> <span th:text="${#numbers.formatDecimal(fav.movie.tmdbRating, 1, 1)}">8.0</span>
+                            </div>
+                            <div class="movie-actions">
+                                <button class="action-btn favorite-btn favorited"
+                                        th:data-movie-id="${fav.movie.id}">
+                                    <i class="fas fa-heart"></i>
+                                </button>
+                            </div>
+                            <div class="movie-overlay">
+                                <h6 class="text-warning fw-bold mb-1" th:text="${fav.movie.title}">Title</h6>
+                                <div>
+                                    <span class="genre-tag" th:each="g : ${fav.movie.genre != null ? fav.movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Your Watchlist -->
+    <div th:if="${watchlist != null && !watchlist.isEmpty()}" class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="section-title text-white mb-0">
+                <i class="fas fa-bookmark text-info"></i> Your Watchlist
+            </h4>
+            <a href="/b2c/watchlist" class="btn btn-outline-light btn-sm">View All</a>
+        </div>
+        <div class="scroll-row">
+            <div class="scroll-item" th:each="wl : ${watchlist}">
+                <a th:href="@{/b2c/movies/{id}(id=${wl.movie.id})}" class="text-decoration-none">
+                    <div class="card movie-card h-100">
+                        <div class="movie-poster-wrap">
+                            <img th:src="${wl.movie.posterUrl != null && !wl.movie.posterUrl.isEmpty()} ? ${wl.movie.posterUrl} : '/img/mopo-logo.svg'"
+                                 class="movie-poster" th:alt="${wl.movie.title}">
+                            <div th:if="${wl.movie.tmdbRating != null}" class="movie-rating-badge">
+                                <i class="fas fa-star me-1"></i> <span th:text="${#numbers.formatDecimal(wl.movie.tmdbRating, 1, 1)}">8.0</span>
+                            </div>
+                            <div class="movie-actions">
+                                <button class="action-btn watchlist-btn watchlisted"
+                                        th:data-movie-id="${wl.movie.id}">
+                                    <i class="fas fa-bookmark"></i>
+                                </button>
+                            </div>
+                            <div class="movie-overlay">
+                                <h6 class="text-warning fw-bold mb-1" th:text="${wl.movie.title}">Title</h6>
+                                <div>
+                                    <span class="genre-tag" th:each="g : ${wl.movie.genre != null ? wl.movie.genre.split(',') : new String[0]}" th:text="${g.trim()}">Genre</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <!-- Discover Movies (AJAX-powered with infinite scroll)    -->
+    <!-- ═══════════════════════════════════════════════════════ -->
+    <div id="discover-section" class="mb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <h4 class="section-title text-white mb-0">
+                <i class="fas fa-compass text-primary"></i> Discover Movies
+            </h4>
+            <div class="d-flex align-items-center gap-3">
+                <span id="result-count" class="text-muted small"></span>
+                <div class="dropdown sort-dropdown">
+                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                        <i class="fas fa-sort me-1"></i> <span id="sort-label">Trending</span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li><a class="dropdown-item active-sort" href="#" data-sort="popular" onclick="changeSort('popular', this)"><i class="fas fa-fire me-2 text-warning"></i>Trending</a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="newest" onclick="changeSort('newest', this)"><i class="fas fa-calendar me-2 text-info"></i>Newest</a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="rating" onclick="changeSort('rating', this)"><i class="fas fa-star me-2 text-warning"></i>Highest Rated</a></li>
+                        <li><a class="dropdown-item" href="#" data-sort="title" onclick="changeSort('title', this)"><i class="fas fa-font me-2"></i>A - Z</a></li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
-        <div th:if="${#lists.isEmpty(promotions)}" class="col-12">
-            <div class="text-center py-5">
-                <i class="fas fa-ticket-alt fa-4x text-muted mb-3"></i>
-                <h5 class="text-muted">No promotions available yet</h5>
-                <p class="text-muted">Check back soon for exciting movie promotions!</p>
+        <!-- Genre Filters -->
+        <div class="filter-scroll mb-2">
+            <button class="category-badge genre-filter-btn active" data-genre="" onclick="selectGenre('', this)">All</button>
+            <button th:each="g : ${genres}" class="category-badge genre-filter-btn"
+                    th:text="${g}" th:data-genre="${g}" onclick="selectGenre(this.dataset.genre, this)">Genre</button>
+        </div>
+
+        <!-- Language Filters -->
+        <div th:if="${languages != null && !languages.isEmpty()}" class="filter-scroll mb-3">
+            <span class="text-muted me-2 flex-shrink-0" style="font-size: 0.85rem;"><i class="fas fa-globe me-1"></i>Language:</span>
+            <button th:each="l : ${languages}" class="category-badge small language-filter-btn"
+                    th:text="${l}" th:data-language="${l}" onclick="selectLanguage(this.dataset.language, this)">Language</button>
+        </div>
+
+        <!-- Active filter chips -->
+        <div id="active-filters" class="active-filters mb-3 d-none"></div>
+
+        <!-- Movie Grid -->
+        <div id="movie-grid" class="row"></div>
+
+        <!-- Loading Spinner -->
+        <div id="loading-spinner" class="text-center py-4 d-none">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="text-muted mt-2 small">Loading movies...</p>
+        </div>
+
+        <!-- No Results -->
+        <div id="no-results" class="empty-state d-none">
+            <i class="fas fa-search fa-4x text-muted"></i>
+            <h5 class="text-muted mt-3">No movies found</h5>
+            <p class="text-muted">Try adjusting your filters or search terms.</p>
+            <button class="btn btn-outline-primary btn-sm mt-2" onclick="clearAllFilters()">
+                <i class="fas fa-times me-1"></i> Clear All Filters
+            </button>
+        </div>
+
+        <!-- End Message -->
+        <div id="end-message" class="text-center py-4 d-none">
+            <p class="text-muted"><i class="fas fa-check-circle me-1"></i> You've seen all the movies!</p>
+        </div>
+
+        <!-- Infinite Scroll Sentinel -->
+        <div id="scroll-sentinel" style="height: 1px;"></div>
+    </div>
+
+    <!-- Current Promotions -->
+    <div class="mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h4 class="section-title text-white mb-0">
+                <i class="fas fa-ticket-alt text-warning"></i> Current Promotions
+            </h4>
+            <span class="text-muted" th:text="${#lists.size(promotions)} + ' promotions'">0 promotions</span>
+        </div>
+
+        <div class="row">
+            <div class="col-lg-4 col-md-6 mb-4" th:each="promo, iterStat : ${promotions}">
+                <a th:href="@{/b2c/promotions/{id}(id=${promo.id})}" class="text-decoration-none">
+                    <div class="card promo-card h-100">
+                        <div class="promo-image-wrap">
+                            <img th:src="${promo.imageUrl != null && !promo.imageUrl.isEmpty()} ? ${promo.imageUrl} : '/img/mopo-logo.svg'"
+                                 class="promo-image" th:alt="${promo.title}">
+                            <span class="promo-badge" th:if="${iterStat.index < 3}">
+                                <i class="fas fa-fire me-1"></i> HOT
+                            </span>
+                            <div class="promo-overlay">
+                                <h5 class="text-warning fw-bold mb-1" th:text="${promo.title}">Title</h5>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted small mb-3" th:text="${promo.description}">Description</p>
+                            <span class="btn btn-primary btn-sm">
+                                <i class="fas fa-ticket-alt me-1"></i> View Promotion
+                            </span>
+                        </div>
+                    </div>
+                </a>
+            </div>
+
+            <div th:if="${#lists.isEmpty(promotions)}" class="col-12">
+                <div class="empty-state">
+                    <i class="fas fa-ticket-alt fa-4x text-muted"></i>
+                    <h5 class="text-muted">No promotions available yet</h5>
+                    <p class="text-muted">Check back soon for exciting movie promotions!</p>
+                </div>
             </div>
         </div>
     </div>
@@ -259,8 +842,430 @@
     </div>
 </footer>
 
-<script src="https://code.jquery.com/jquery-3.5.1.slim.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.5.4/dist/umd/popper.min.js"></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/js/bootstrap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/notifications.js"></script>
+<script>
+(function() {
+    var csrfToken = document.querySelector('meta[name="_csrf"]').content;
+    var csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+
+    // ──── Discover State ────
+    var currentPage = 0;
+    var currentQuery = '';
+    var currentGenre = '';
+    var currentLanguage = '';
+    var currentSort = 'popular';
+    var isLoading = false;
+    var hasMore = true;
+    var autocompleteTimeout = null;
+    var acIndex = -1;
+
+    // ──── Favorite / Watchlist (global, works for server-rendered and AJAX cards) ────
+    document.addEventListener('click', function(e) {
+        var favBtn = e.target.closest('.favorite-btn');
+        if (favBtn) { e.preventDefault(); e.stopPropagation(); toggleFavorite(favBtn); return; }
+        var wlBtn = e.target.closest('.watchlist-btn');
+        if (wlBtn) { e.preventDefault(); e.stopPropagation(); toggleWatchlist(wlBtn); }
+    });
+
+    function toggleFavorite(btn) {
+        var movieId = btn.dataset.movieId;
+        fetch('/b2c/movies/' + movieId + '/favorite', { method: 'POST', headers: { [csrfHeader]: csrfToken } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                document.querySelectorAll('.favorite-btn[data-movie-id="' + movieId + '"]')
+                    .forEach(function(b) { b.classList.toggle('favorited', data.favorited); });
+            });
+    }
+
+    function toggleWatchlist(btn) {
+        var movieId = btn.dataset.movieId;
+        fetch('/b2c/movies/' + movieId + '/watchlist', { method: 'POST', headers: { [csrfHeader]: csrfToken } })
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                document.querySelectorAll('.watchlist-btn[data-movie-id="' + movieId + '"]')
+                    .forEach(function(b) { b.classList.toggle('watchlisted', data.inWatchlist); });
+            });
+    }
+
+    // ──── HTML Escaping ────
+    var escDiv = document.createElement('div');
+    function esc(text) {
+        if (!text) return '';
+        escDiv.textContent = text;
+        return escDiv.innerHTML;
+    }
+
+    // ──── Movie Loading ────
+    function loadMovies(reset) {
+        if (isLoading) return;
+        if (!reset && !hasMore) return;
+
+        if (reset) {
+            currentPage = 0;
+            hasMore = true;
+            document.getElementById('movie-grid').innerHTML = '';
+            document.getElementById('end-message').classList.add('d-none');
+            document.getElementById('no-results').classList.add('d-none');
+        }
+
+        isLoading = true;
+        document.getElementById('loading-spinner').classList.remove('d-none');
+
+        var params = new URLSearchParams();
+        if (currentQuery) params.set('q', currentQuery);
+        if (currentGenre) params.set('genre', currentGenre);
+        if (currentLanguage) params.set('language', currentLanguage);
+        params.set('sort', currentSort);
+        params.set('page', currentPage);
+        params.set('size', 12);
+
+        fetch('/b2c/api/movies?' + params.toString())
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                document.getElementById('loading-spinner').classList.add('d-none');
+                isLoading = false;
+
+                if (data.movies.length === 0 && currentPage === 0) {
+                    document.getElementById('no-results').classList.remove('d-none');
+                    document.getElementById('result-count').textContent = '0 movies';
+                    return;
+                }
+
+                renderMovies(data.movies);
+                hasMore = data.hasNext;
+                currentPage++;
+                document.getElementById('result-count').textContent = data.totalElements + ' movie' + (data.totalElements !== 1 ? 's' : '');
+
+                if (!hasMore) {
+                    document.getElementById('end-message').classList.remove('d-none');
+                }
+            })
+            .catch(function(err) {
+                console.error('Failed to load movies:', err);
+                document.getElementById('loading-spinner').classList.add('d-none');
+                isLoading = false;
+            });
+
+        updateUrl();
+        updateFilterChips();
+    }
+
+    function renderMovies(movies) {
+        var grid = document.getElementById('movie-grid');
+        movies.forEach(function(movie, idx) {
+            var col = document.createElement('div');
+            col.className = 'col-xl-3 col-lg-4 col-md-6 mb-4';
+            col.innerHTML = createMovieCard(movie);
+            col.querySelector('.movie-card').style.animationDelay = (idx * 0.05) + 's';
+            grid.appendChild(col);
+        });
+    }
+
+    function createMovieCard(movie) {
+        var posterSrc = movie.posterUrl || '/img/mopo-logo.svg';
+        var ratingHtml = movie.tmdbRating
+            ? '<div class="movie-rating-badge"><i class="fas fa-star me-1"></i> ' + movie.tmdbRating.toFixed(1) + '</div>'
+            : '';
+        var genres = movie.genre
+            ? movie.genre.split(',').map(function(g) { return '<span class="genre-tag">' + esc(g.trim()) + '</span>'; }).join('')
+            : '';
+        var descHtml = movie.description
+            ? '<p class="text-muted small mb-0">' + esc(movie.description) + '</p>'
+            : '';
+
+        return '<a href="/b2c/movies/' + movie.id + '" class="text-decoration-none">' +
+            '<div class="card movie-card movie-card-animated h-100">' +
+                '<div class="movie-poster-wrap">' +
+                    '<img src="' + esc(posterSrc) + '" class="movie-poster" alt="' + esc(movie.title) + '" loading="lazy">' +
+                    ratingHtml +
+                    '<div class="movie-actions">' +
+                        '<button class="action-btn favorite-btn ' + (movie.favorited ? 'favorited' : '') + '" data-movie-id="' + movie.id + '" title="Favorite">' +
+                            '<i class="fas fa-heart"></i>' +
+                        '</button>' +
+                        '<button class="action-btn watchlist-btn ' + (movie.inWatchlist ? 'watchlisted' : '') + '" data-movie-id="' + movie.id + '" title="Watchlist">' +
+                            '<i class="fas fa-bookmark"></i>' +
+                        '</button>' +
+                    '</div>' +
+                    '<div class="movie-overlay">' +
+                        '<h6 class="text-warning fw-bold mb-1">' + esc(movie.title) + '</h6>' +
+                        '<small class="text-muted">' + esc(movie.language || '') + '</small>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="card-body">' +
+                    '<div class="mb-2">' + genres + '</div>' +
+                    descHtml +
+                '</div>' +
+            '</div>' +
+        '</a>';
+    }
+
+    // ──── Search ────
+    window.handleSearchSubmit = function(e) {
+        e.preventDefault();
+        var input = document.getElementById('search-input');
+        var mobileInput = document.getElementById('search-input-mobile');
+        currentQuery = (input && input.value) || (mobileInput && mobileInput.value) || '';
+        if (input) input.value = currentQuery;
+        if (mobileInput) mobileInput.value = currentQuery;
+        hideAutocomplete();
+        loadMovies(true);
+        scrollToDiscover();
+        return false;
+    };
+
+    var searchInput = document.getElementById('search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', function(e) {
+            var q = e.target.value;
+            clearTimeout(autocompleteTimeout);
+            acIndex = -1;
+
+            if (q.length < 2) { hideAutocomplete(); return; }
+
+            autocompleteTimeout = setTimeout(function() {
+                fetch('/b2c/api/movies/autocomplete?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.json(); })
+                    .then(function(results) { showAutocomplete(results, q); });
+            }, 250);
+        });
+
+        searchInput.addEventListener('keydown', function(e) {
+            var dropdown = document.getElementById('autocomplete-dropdown');
+            if (dropdown.classList.contains('d-none')) return;
+            var items = dropdown.querySelectorAll('.autocomplete-item');
+
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                acIndex = Math.min(acIndex + 1, items.length - 1);
+                highlightAcItem(items);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                acIndex = Math.max(acIndex - 1, -1);
+                highlightAcItem(items);
+            } else if (e.key === 'Enter' && acIndex >= 0 && items[acIndex]) {
+                e.preventDefault();
+                items[acIndex].click();
+            } else if (e.key === 'Escape') {
+                hideAutocomplete();
+            }
+        });
+
+        searchInput.addEventListener('blur', function() {
+            setTimeout(hideAutocomplete, 200);
+        });
+    }
+
+    function highlightAcItem(items) {
+        items.forEach(function(item, i) {
+            item.classList.toggle('ac-active', i === acIndex);
+        });
+    }
+
+    function showAutocomplete(results, query) {
+        var dropdown = document.getElementById('autocomplete-dropdown');
+        if (!results.length) { hideAutocomplete(); return; }
+
+        var html = results.map(function(r) {
+            var poster = r.posterUrl || '/img/mopo-logo.svg';
+            var meta = [r.genre, r.year].filter(Boolean).join(' \u00b7 ');
+            return '<a href="/b2c/movies/' + r.id + '" class="autocomplete-item">' +
+                '<img src="' + esc(poster) + '" class="autocomplete-poster" alt="">' +
+                '<div class="autocomplete-info">' +
+                    '<div class="autocomplete-title">' + esc(r.title) + '</div>' +
+                    '<div class="autocomplete-meta">' + esc(meta) + '</div>' +
+                '</div>' +
+            '</a>';
+        }).join('');
+
+        html += '<div class="autocomplete-footer" onclick="document.getElementById(\'search-form\').dispatchEvent(new Event(\'submit\'))">' +
+            '<i class="fas fa-search me-1"></i> Search all for "' + esc(query) + '"' +
+        '</div>';
+
+        dropdown.innerHTML = html;
+        dropdown.classList.remove('d-none');
+    }
+
+    function hideAutocomplete() {
+        var dropdown = document.getElementById('autocomplete-dropdown');
+        if (dropdown) dropdown.classList.add('d-none');
+        acIndex = -1;
+    }
+
+    // ──── Genre Filter ────
+    window.selectGenre = function(genre, btn) {
+        currentGenre = genre;
+        document.querySelectorAll('.genre-filter-btn').forEach(function(b) { b.classList.remove('active'); });
+        btn.classList.add('active');
+        loadMovies(true);
+    };
+
+    // ──── Language Filter ────
+    window.selectLanguage = function(language, btn) {
+        if (btn.classList.contains('active')) {
+            currentLanguage = '';
+            btn.classList.remove('active');
+        } else {
+            currentLanguage = language;
+            document.querySelectorAll('.language-filter-btn').forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+        }
+        loadMovies(true);
+    };
+
+    // ──── Sort ────
+    window.changeSort = function(sort, el) {
+        if (el) el.preventDefault ? el.preventDefault() : null;
+        currentSort = sort;
+        document.getElementById('sort-label').textContent = getSortLabel(sort);
+        document.querySelectorAll('.sort-dropdown .dropdown-item').forEach(function(item) {
+            item.classList.toggle('active-sort', item.dataset.sort === sort);
+        });
+        loadMovies(true);
+    };
+
+    function getSortLabel(sort) {
+        switch (sort) {
+            case 'newest': return 'Newest';
+            case 'rating': return 'Highest Rated';
+            case 'title': return 'A - Z';
+            default: return 'Trending';
+        }
+    }
+
+    // ──── Clear Filters ────
+    window.clearAllFilters = function() {
+        currentQuery = '';
+        currentGenre = '';
+        currentLanguage = '';
+        currentSort = 'popular';
+
+        var input = document.getElementById('search-input');
+        if (input) input.value = '';
+        var mobileInput = document.getElementById('search-input-mobile');
+        if (mobileInput) mobileInput.value = '';
+
+        document.querySelectorAll('.genre-filter-btn').forEach(function(b) {
+            b.classList.toggle('active', b.dataset.genre === '');
+        });
+        document.querySelectorAll('.language-filter-btn').forEach(function(b) {
+            b.classList.remove('active');
+        });
+        document.getElementById('sort-label').textContent = 'Trending';
+        document.querySelectorAll('.sort-dropdown .dropdown-item').forEach(function(item) {
+            item.classList.toggle('active-sort', item.dataset.sort === 'popular');
+        });
+
+        loadMovies(true);
+    };
+
+    // ──── Active Filter Chips ────
+    function updateFilterChips() {
+        var container = document.getElementById('active-filters');
+        var chips = [];
+
+        if (currentQuery) {
+            chips.push('<span class="filter-chip"><i class="fas fa-search"></i> "' + esc(currentQuery) + '"' +
+                '<button onclick="clearSearchFilter()"><i class="fas fa-times"></i></button></span>');
+        }
+        if (currentGenre) {
+            chips.push('<span class="filter-chip"><i class="fas fa-tag"></i> ' + esc(currentGenre) +
+                '<button onclick="clearGenreFilter()"><i class="fas fa-times"></i></button></span>');
+        }
+        if (currentLanguage) {
+            chips.push('<span class="filter-chip"><i class="fas fa-globe"></i> ' + esc(currentLanguage) +
+                '<button onclick="clearLanguageFilter()"><i class="fas fa-times"></i></button></span>');
+        }
+
+        if (chips.length > 0) {
+            chips.push('<button class="btn btn-link btn-sm text-muted p-0" onclick="clearAllFilters()" style="font-size:0.8rem;">Clear all</button>');
+            container.innerHTML = chips.join('');
+            container.classList.remove('d-none');
+        } else {
+            container.classList.add('d-none');
+        }
+    }
+
+    window.clearSearchFilter = function() {
+        currentQuery = '';
+        var input = document.getElementById('search-input');
+        if (input) input.value = '';
+        loadMovies(true);
+    };
+
+    window.clearGenreFilter = function() {
+        currentGenre = '';
+        document.querySelectorAll('.genre-filter-btn').forEach(function(b) {
+            b.classList.toggle('active', b.dataset.genre === '');
+        });
+        loadMovies(true);
+    };
+
+    window.clearLanguageFilter = function() {
+        currentLanguage = '';
+        document.querySelectorAll('.language-filter-btn').forEach(function(b) { b.classList.remove('active'); });
+        loadMovies(true);
+    };
+
+    // ──── URL State ────
+    function updateUrl() {
+        var params = new URLSearchParams();
+        if (currentQuery) params.set('q', currentQuery);
+        if (currentGenre) params.set('genre', currentGenre);
+        if (currentLanguage) params.set('language', currentLanguage);
+        if (currentSort !== 'popular') params.set('sort', currentSort);
+        var url = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+        history.replaceState(null, '', url);
+    }
+
+    function loadStateFromUrl() {
+        var params = new URLSearchParams(window.location.search);
+        currentQuery = params.get('q') || '';
+        currentGenre = params.get('genre') || '';
+        currentLanguage = params.get('language') || '';
+        currentSort = params.get('sort') || 'popular';
+
+        var input = document.getElementById('search-input');
+        if (input && currentQuery) input.value = currentQuery;
+
+        if (currentGenre) {
+            document.querySelectorAll('.genre-filter-btn').forEach(function(b) {
+                b.classList.toggle('active', b.dataset.genre === currentGenre);
+            });
+        }
+        if (currentLanguage) {
+            document.querySelectorAll('.language-filter-btn').forEach(function(b) {
+                b.classList.toggle('active', b.dataset.language === currentLanguage);
+            });
+        }
+        if (currentSort !== 'popular') {
+            document.getElementById('sort-label').textContent = getSortLabel(currentSort);
+            document.querySelectorAll('.sort-dropdown .dropdown-item').forEach(function(item) {
+                item.classList.toggle('active-sort', item.dataset.sort === currentSort);
+            });
+        }
+    }
+
+    function scrollToDiscover() {
+        var el = document.getElementById('discover-section');
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // ──── Infinite Scroll ────
+    var observer = new IntersectionObserver(function(entries) {
+        if (entries[0].isIntersecting && !isLoading && hasMore) {
+            loadMovies(false);
+        }
+    }, { rootMargin: '300px' });
+
+    // ──── Init ────
+    document.addEventListener('DOMContentLoaded', function() {
+        var sentinel = document.getElementById('scroll-sentinel');
+        if (sentinel) observer.observe(sentinel);
+        loadStateFromUrl();
+        loadMovies(true);
+    });
+})();
+</script>
 </body>
 </html>
