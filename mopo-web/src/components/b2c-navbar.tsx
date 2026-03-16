@@ -1,0 +1,170 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
+  Award, Menu, X, Home, User as UserIcon, LogOut
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ThemeSwitcher } from "./theme-switcher";
+import { Avatar } from "./ui/avatar";
+import { useAuthStore } from "@/stores/auth-store";
+
+const navLinks = [
+  { label: "Discover", href: "/b2c/discover", icon: Compass },
+  { label: "Campaigns", href: "/b2c/campaigns", icon: Trophy },
+  { label: "Community", href: "/b2c/community", icon: Users },
+  { label: "Favorites", href: "/b2c/favorites", icon: Heart },
+  { label: "Watchlist", href: "/b2c/watchlist", icon: Bookmark },
+  { label: "Leaderboard", href: "/b2c/leaderboard", icon: Award },
+];
+
+const mobileTabLinks = [
+  { label: "Home", href: "/b2c", icon: Home },
+  { label: "Discover", href: "/b2c/discover", icon: Compass },
+  { label: "Community", href: "/b2c/community", icon: Users },
+  { label: "My MOPO", href: "/b2c/favorites", icon: Heart },
+  { label: "Profile", href: "/b2c/profile", icon: UserIcon },
+];
+
+export function B2CNavbar() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const pathname = usePathname();
+  const { user, clearAuth } = useAuthStore();
+
+  const isActive = (href: string) => pathname === href || (href !== "/b2c" && pathname.startsWith(href));
+
+  return (
+    <>
+      {/* Top navbar */}
+      <header className="sticky top-0 z-40 border-b border-[var(--mopo-border)] bg-gradient-to-r from-[var(--mopo-navbar-start)] to-[var(--mopo-navbar-end)] backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
+          {/* Brand */}
+          <Link href="/b2c" className="flex items-center gap-2 shrink-0">
+            <Film className="h-7 w-7 text-[var(--mopo-primary)]" />
+            <span className="text-xl font-extrabold tracking-tight hidden sm:inline">
+              MO<span className="text-[var(--mopo-primary)]">PO</span>
+            </span>
+          </Link>
+
+          {/* Desktop nav links */}
+          <nav className="hidden md:flex items-center gap-1 flex-1">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  isActive(link.href)
+                    ? "bg-[var(--mopo-primary)]/20 text-white"
+                    : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
+                )}
+              >
+                <link.icon className="h-4 w-4" />
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+
+          {/* Search */}
+          <div className={cn("hidden md:flex items-center", searchOpen && "!flex")}>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mopo-muted)]" />
+              <input
+                placeholder="Search movies..."
+                className="h-9 w-60 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] pl-9 pr-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)]"
+              />
+            </div>
+          </div>
+
+          {/* Right actions */}
+          <div className="flex items-center gap-2 ml-auto">
+            <button onClick={() => setSearchOpen(!searchOpen)} className="md:hidden p-2 text-[var(--mopo-muted)] hover:text-white">
+              <Search className="h-5 w-5" />
+            </button>
+
+            <ThemeSwitcher />
+
+            <Link href="/b2c/notifications" className="relative p-2 text-[var(--mopo-muted)] hover:text-white transition-colors">
+              <Bell className="h-5 w-5" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--mopo-primary)] text-[10px] font-bold text-white">3</span>
+            </Link>
+
+            {user && (
+              <div className="relative group">
+                <button className="flex items-center gap-2">
+                  <Avatar name={user.name} size="sm" />
+                </button>
+                <div className="absolute right-0 top-full hidden group-hover:block pt-2">
+                  <div className="rounded-xl border border-[var(--mopo-border)] bg-[var(--mopo-dropdown-bg)] p-2 shadow-xl min-w-[180px]">
+                    <div className="px-3 py-2 border-b border-[var(--mopo-border)] mb-1">
+                      <p className="text-sm font-medium text-[var(--mopo-text-primary)]">{user.name}</p>
+                      <p className="text-xs text-[var(--mopo-muted)]">{user.email}</p>
+                    </div>
+                    <Link href="/b2c/profile" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--mopo-text-secondary)] hover:bg-white/5 hover:text-white">
+                      <UserIcon className="h-4 w-4" /> Profile
+                    </Link>
+                    <Link href="/b2c/rewards" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--mopo-text-secondary)] hover:bg-white/5 hover:text-white">
+                      <Award className="h-4 w-4" /> Rewards
+                    </Link>
+                    <button onClick={clearAuth} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10">
+                      <LogOut className="h-4 w-4" /> Logout
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <button onClick={() => setMenuOpen(!menuOpen)} className="md:hidden p-2 text-[var(--mopo-muted)] hover:text-white">
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile menu */}
+        {menuOpen && (
+          <nav className="md:hidden border-t border-[var(--mopo-border)] px-4 py-3 space-y-1">
+            {navLinks.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
+                  isActive(link.href)
+                    ? "bg-[var(--mopo-primary)]/20 text-white"
+                    : "text-[var(--mopo-text-secondary)]"
+                )}
+              >
+                <link.icon className="h-5 w-5" />
+                {link.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      {/* Mobile bottom tabs */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 flex md:hidden border-t border-[var(--mopo-border)] bg-[var(--mopo-navbar-start)] backdrop-blur-xl">
+        {mobileTabLinks.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className={cn(
+              "flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition-colors",
+              isActive(link.href)
+                ? "text-[var(--mopo-primary)]"
+                : "text-[var(--mopo-muted)]"
+            )}
+          >
+            <link.icon className="h-5 w-5" />
+            {link.label}
+          </Link>
+        ))}
+      </nav>
+    </>
+  );
+}

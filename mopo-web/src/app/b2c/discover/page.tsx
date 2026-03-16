@@ -1,0 +1,297 @@
+"use client";
+
+import { useState, useCallback } from "react";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Search, Film, Star, Play, ChevronRight, SlidersHorizontal, X, Loader2,
+} from "lucide-react";
+import Link from "next/link";
+import { api } from "@/lib/api";
+import type { ApiResponse, PagedResponse, Movie } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+
+const GENRES = [
+  "All", "Action", "Drama", "Comedy", "Horror", "Sci-Fi",
+  "Romance", "Thriller", "Animation", "Documentary", "Adventure",
+];
+
+const SORT_OPTIONS = [
+  { value: "popularity", label: "Popular" },
+  { value: "releaseDate", label: "Latest" },
+  { value: "tmdbRating", label: "Top Rated" },
+];
+
+const container = {
+  hidden: { opacity: 0 },
+  show: { opacity: 1, transition: { staggerChildren: 0.05 } },
+};
+const fadeUp = {
+  hidden: { opacity: 0, y: 20 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
+};
+
+function MovieCard({ movie }: { movie: Movie }) {
+  return (
+    <Link href={`/movies/${movie.id}`} className="group">
+      <motion.div
+        variants={fadeUp}
+        whileHover={{ scale: 1.03 }}
+        transition={{ duration: 0.2 }}
+        className="relative"
+      >
+        <div className="relative aspect-[2/3] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--mopo-input-bg)]">
+          {movie.posterUrl ? (
+            <img
+              src={movie.posterUrl}
+              alt={movie.title}
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <Film className="h-12 w-12 text-[var(--mopo-muted)]" />
+            </div>
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+          <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+            <p className="text-xs text-white/80 line-clamp-2">{movie.description}</p>
+          </div>
+          {movie.tmdbRating && (
+            <div className="absolute top-2 right-2">
+              <Badge variant="accent" className="text-[10px] backdrop-blur-sm">
+                <Star className="mr-0.5 h-3 w-3" /> {movie.tmdbRating.toFixed(1)}
+              </Badge>
+            </div>
+          )}
+          {movie.trailerUrl && (
+            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="rounded-full bg-[var(--mopo-primary)] p-3 shadow-xl">
+                <Play className="h-5 w-5 text-white" fill="white" />
+              </div>
+            </div>
+          )}
+        </div>
+        <p className="mt-2 text-sm font-semibold truncate group-hover:text-[var(--mopo-primary)] transition-colors">
+          {movie.title}
+        </p>
+        <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)]">
+          {movie.releaseDate && <span>{movie.releaseDate.slice(0, 4)}</span>}
+          {movie.genre && <span>· {movie.genre.split(",")[0].trim()}</span>}
+        </div>
+      </motion.div>
+    </Link>
+  );
+}
+
+function HeroSkeleton() {
+  return <Skeleton className="h-[400px] w-full rounded-[var(--radius-xl)]" />;
+}
+
+function GridSkeleton() {
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+      {Array.from({ length: 12 }).map((_, i) => (
+        <div key={i}>
+          <Skeleton className="aspect-[2/3] w-full rounded-[var(--radius-lg)]" />
+          <Skeleton className="mt-2 h-4 w-3/4" />
+          <Skeleton className="mt-1 h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function DiscoverPage() {
+  const [search, setSearch] = useState("");
+  const [selectedGenre, setSelectedGenre] = useState("All");
+  const [sortBy, setSortBy] = useState("popularity");
+
+  const genreParam = selectedGenre === "All" ? undefined : selectedGenre;
+
+  const { data: featured, isLoading: featuredLoading } = useQuery({
+    queryKey: ["featured-movie"],
+    queryFn: () =>
+      api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
+        params: { page: 0, size: 1, sort: "popularity" },
+      }),
+  });
+
+  const {
+    data: moviesData,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["discover-movies", search, selectedGenre, sortBy],
+    queryFn: ({ pageParam = 0 }) =>
+      api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
+        params: {
+          page: pageParam,
+          size: 18,
+          sort: sortBy,
+          genre: genreParam,
+          search: search || undefined,
+        },
+      }),
+    getNextPageParam: (lastPage) =>
+      lastPage.data.hasNext ? lastPage.data.page + 1 : undefined,
+    initialPageParam: 0,
+  });
+
+  const allMovies = moviesData?.pages.flatMap((p) => p.data.items) ?? [];
+  const hero = featured?.data?.items?.[0];
+
+  const handleSearch = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value),
+    []
+  );
+
+  return (
+    <div className="space-y-8">
+      {/* Hero Section */}
+      {featuredLoading ? (
+        <HeroSkeleton />
+      ) : hero ? (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative">
+          <div className="relative h-[400px] rounded-[var(--radius-xl)] overflow-hidden">
+            {hero.bannerUrl || hero.posterUrl ? (
+              <img
+                src={hero.bannerUrl || hero.posterUrl}
+                alt={hero.title}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="h-full w-full bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent" />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
+            <div className="absolute bottom-0 left-0 p-8 max-w-lg">
+              <Badge variant="accent" className="mb-3">Featured</Badge>
+              <h1 className="text-3xl md:text-4xl font-extrabold text-white mb-2">{hero.title}</h1>
+              {hero.tagline && (
+                <p className="text-white/70 mb-4 line-clamp-2">{hero.tagline}</p>
+              )}
+              <div className="flex gap-3">
+                <Link href={`/movies/${hero.id}`}>
+                  <Button size="lg">
+                    <Film className="h-4 w-4 mr-1" /> View Details
+                  </Button>
+                </Link>
+                {hero.trailerUrl && (
+                  <Button variant="secondary" size="lg">
+                    <Play className="h-4 w-4 mr-1" /> Watch Trailer
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      ) : null}
+
+      {/* Search & Filters */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="space-y-4"
+      >
+        <div className="flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--mopo-muted)]" />
+            <Input
+              placeholder="Search movies..."
+              value={search}
+              onChange={handleSearch}
+              className="pl-10"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="h-4 w-4 text-[var(--mopo-muted)]" />
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-10 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-3 text-sm text-[var(--mopo-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Genre Chips */}
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {GENRES.map((genre) => (
+            <button
+              key={genre}
+              onClick={() => setSelectedGenre(genre)}
+              className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
+                selectedGenre === genre
+                  ? "bg-[var(--mopo-primary)] text-white shadow-lg shadow-[var(--mopo-primary)]/20"
+                  : "bg-[var(--mopo-input-bg)] text-[var(--mopo-text-secondary)] border border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/40"
+              }`}
+            >
+              {genre}
+            </button>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* Movie Grid */}
+      {isLoading ? (
+        <GridSkeleton />
+      ) : allMovies.length === 0 ? (
+        <EmptyState
+          icon={Film}
+          title="No movies found"
+          description={search ? `No results for "${search}"` : "No movies match your filters"}
+          action={{ label: "Clear Filters", onClick: () => { setSearch(""); setSelectedGenre("All"); } }}
+        />
+      ) : (
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${selectedGenre}-${sortBy}-${search}`}
+            variants={container}
+            initial="hidden"
+            animate="show"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4"
+          >
+            {allMovies.map((movie) => (
+              <MovieCard key={movie.id} movie={movie} />
+            ))}
+          </motion.div>
+        </AnimatePresence>
+      )}
+
+      {/* Load More */}
+      {hasNextPage && (
+        <div className="flex justify-center pt-4">
+          <Button
+            variant="secondary"
+            onClick={() => fetchNextPage()}
+            loading={isFetchingNextPage}
+          >
+            {isFetchingNextPage ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading...
+              </>
+            ) : (
+              <>Load More <ChevronRight className="h-4 w-4" /></>
+            )}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}

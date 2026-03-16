@@ -1,0 +1,245 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Megaphone, Plus, Edit, Trash2, Eye, X, Link2, Type,
+  FileText, Image as ImageIcon,
+} from "lucide-react";
+import { api } from "@/lib/api";
+import type { ApiResponse, Promotion } from "@/lib/types";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/ui/empty-state";
+
+const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
+const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
+
+interface PromoForm {
+  title: string;
+  description: string;
+  imageUrl: string;
+  videoUrl: string;
+}
+
+const emptyForm: PromoForm = { title: "", description: "", imageUrl: "", videoUrl: "" };
+
+export default function PromotionsPage() {
+  const queryClient = useQueryClient();
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState<PromoForm>(emptyForm);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["promotions"],
+    queryFn: () => api.get<ApiResponse<Promotion[]>>("/api/v1/promotions"),
+  });
+
+  const createMutation = useMutation({
+    mutationFn: () => api.post<ApiResponse<Promotion>>("/api/v1/promotions", form),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["promotions"] });
+      closeModal();
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: () => api.put<ApiResponse<Promotion>>(`/api/v1/promotions/${editingId}`, form),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["promotions"] });
+      closeModal();
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => api.delete(`/api/v1/promotions/${id}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["promotions"] }),
+  });
+
+  const promotions = data?.data ?? [];
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm(emptyForm);
+    setShowModal(true);
+  };
+
+  const openEdit = (p: Promotion) => {
+    setEditingId(p.id);
+    setForm({ title: p.title, description: p.description ?? "", imageUrl: p.imageUrl ?? "", videoUrl: p.videoUrl ?? "" });
+    setShowModal(true);
+  };
+
+  const closeModal = () => {
+    setShowModal(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId) updateMutation.mutate();
+    else createMutation.mutate();
+  };
+
+  return (
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
+      <motion.div variants={item} className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            <Megaphone className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
+            Promotions
+          </h1>
+          <p className="mt-1 text-[var(--mopo-text-secondary)]">Manage promotional content for your films.</p>
+        </div>
+        <Button onClick={openCreate}>
+          <Plus className="h-4 w-4" />
+          Create Promotion
+        </Button>
+      </motion.div>
+
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-60 rounded-[var(--radius-lg)]" />
+          ))}
+        </div>
+      ) : promotions.length === 0 ? (
+        <EmptyState
+          icon={Megaphone}
+          title="No promotions yet"
+          description="Create promotional content to market your films to fans."
+          action={{ label: "Create Promotion", onClick: openCreate }}
+        />
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {promotions.map((promo) => (
+            <motion.div key={promo.id} variants={item}>
+              <Card className="group overflow-hidden">
+                {promo.imageUrl && (
+                  <div className="aspect-video overflow-hidden bg-[var(--mopo-input-bg)]">
+                    <img
+                      src={promo.imageUrl}
+                      alt={promo.title}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                )}
+                <div className="p-5 space-y-3">
+                  <div className="flex items-start justify-between">
+                    <h3 className="text-base font-bold text-[var(--mopo-text-primary)] line-clamp-1">{promo.title}</h3>
+                    <div className="flex items-center gap-1 text-sm text-[var(--mopo-muted)]">
+                      <Eye className="h-4 w-4" />
+                      {promo.viewCount.toLocaleString()}
+                    </div>
+                  </div>
+                  {promo.description && (
+                    <p className="text-sm text-[var(--mopo-text-secondary)] line-clamp-2">{promo.description}</p>
+                  )}
+                  {promo.ownerName && (
+                    <p className="text-xs text-[var(--mopo-muted)]">by {promo.ownerName}</p>
+                  )}
+                  <div className="flex gap-2 pt-2 border-t border-[var(--mopo-border)]/50">
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(promo)}>
+                      <Edit className="h-3 w-3" /> Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => { if (confirm("Delete this promotion?")) deleteMutation.mutate(promo.id); }}
+                      loading={deleteMutation.isPending && deleteMutation.variables === promo.id}
+                    >
+                      <Trash2 className="h-3 w-3" /> Delete
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </motion.div>
+          ))}
+        </div>
+      )}
+
+      {/* Create/Edit Modal */}
+      <AnimatePresence>
+        {showModal && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={closeModal}
+              className="fixed inset-0 z-50 bg-black/60"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="fixed inset-x-4 top-[10%] z-50 mx-auto max-w-lg rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-[var(--mopo-modal-bg)] shadow-2xl"
+            >
+              <div className="flex items-center justify-between border-b border-[var(--mopo-border)] p-5">
+                <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">
+                  {editingId ? "Edit Promotion" : "Create Promotion"}
+                </h2>
+                <button onClick={closeModal} className="text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] transition-colors">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <form onSubmit={handleSubmit} className="p-5 space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <Type className="h-4 w-4 text-[var(--mopo-muted)]" /> Title
+                  </label>
+                  <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Promotion title" required />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <FileText className="h-4 w-4 text-[var(--mopo-muted)]" /> Description
+                  </label>
+                  <textarea
+                    value={form.description}
+                    onChange={(e) => setForm({ ...form, description: e.target.value })}
+                    placeholder="Describe the promotion..."
+                    rows={3}
+                    className="flex w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-4 py-2 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <ImageIcon className="h-4 w-4 text-[var(--mopo-muted)]" /> Image URL
+                  </label>
+                  <Input value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })} placeholder="https://example.com/image.jpg" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <Link2 className="h-4 w-4 text-[var(--mopo-muted)]" /> Video URL
+                  </label>
+                  <Input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://example.com/video.mp4" />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <Button type="button" variant="secondary" onClick={closeModal} className="flex-1">Cancel</Button>
+                  <Button
+                    type="submit"
+                    loading={createMutation.isPending || updateMutation.isPending}
+                    disabled={!form.title}
+                    className="flex-1"
+                  >
+                    {editingId ? "Update" : "Create"}
+                  </Button>
+                </div>
+                {(createMutation.isError || updateMutation.isError) && (
+                  <p className="text-sm text-red-400">
+                    {((createMutation.error ?? updateMutation.error) as Error)?.message}
+                  </p>
+                )}
+              </form>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}

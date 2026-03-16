@@ -1,0 +1,16 @@
+{
+  "name": "mopo-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MOPO Movie Promotion Platform - Monorepo",
+  "scripts": {
+    "web:dev": "cd mopo-web && npm run dev",
+    "web:build": "cd mopo-web && npm run build",
+    "web:start": "cd mopo-web && npm start",
+    "api:start": "cd mopo-creator-kit-mvp && mvn spring-boot:run",
+    "api:build": "cd mopo-creator-kit-mvp && mvn clean package -DskipTests",
+    "generate:types": "cd shared/openapi && bash generate.sh",
+    "dev": "concurrently \"npm run api:start\" \"npm run web:dev\"",
+    "docker:up": "cd mopo-creator-kit-mvp && docker-compose up -d"
+  }
+}

@@ -1,0 +1,258 @@
+package com.mopo.controller.api.v1;
+
+import com.mopo.dto.api.ApiResponse;
+import com.mopo.dto.api.MovieDto;
+import com.mopo.dto.api.PagedResponse;
+import com.mopo.entity.*;
+import com.mopo.repository.*;
+import com.mopo.service.FanSocialService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@RestController
+@RequestMapping("/api/v1/movies")
+@Tag(name = "Movies", description = "Movie discovery, search, reviews, and comments")
+public class MovieApiController {
+
+    private final MovieRepository movieRepository;
+    private final UserRepository userRepository;
+    private final FanFavoriteRepository fanFavoriteRepository;
+    private final FanWatchlistRepository fanWatchlistRepository;
+    private final FanSocialService fanSocialService;
+
+    public MovieApiController(MovieRepository movieRepository,
+                              UserRepository userRepository,
+                              FanFavoriteRepository fanFavoriteRepository,
+                              FanWatchlistRepository fanWatchlistRepository,
+                              FanSocialService fanSocialService) {
+        this.movieRepository = movieRepository;
+        this.userRepository = userRepository;
+        this.fanFavoriteRepository = fanFavoriteRepository;
+        this.fanWatchlistRepository = fanWatchlistRepository;
+        this.fanSocialService = fanSocialService;
+    }
+
+    @GetMapping
+    @Operation(summary = "Search and list movies with pagination and filters")
+    public ResponseEntity<ApiResponse<PagedResponse<MovieDto>>> searchMovies(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String genre,
+            @RequestParam(required = false) String language,
+            @RequestParam(defaultValue = "popular") String sort,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size,
+            Authentication authentication) {
+
+        try {
+            Specification<Movie> spec = MovieSpecifications.withFilters(q, genre, language);
+
+            Sort sortOrder = switch (sort) {
+                case "newest" -> Sort.by(Sort.Direction.DESC, "releaseDate");
+                case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating");
+                case "title" -> Sort.by(Sort.Direction.ASC, "title");
+                default -> Sort.by(Sort.Direction.DESC, "popularity");
+            };
+
+            Pageable pageable = PageRequest.of(page, Math.min(size, 36), sortOrder);
+            Page<Movie> moviesPage = movieRepository.findAll(spec, pageable);
+
+            User user = getUser(authentication);
+            Set<Long> favIds = Set.of();
+            Set<Long> wlIds = Set.of();
+            if (user != null) {
+                favIds = fanFavoriteRepository.findByUserIdOrderByFavoritedAtDesc(user.getId())
+                        .stream().map(f -> f.getMovie().getId()).collect(Collectors.toSet());
+                wlIds = fanWatchlistRepository.findByUserIdOrderByAddedAtDesc(user.getId())
+                        .stream().map(w -> w.getMovie().getId()).collect(Collectors.toSet());
+            }
+
+            Set<Long> finalFavIds = favIds;
+            Set<Long> finalWlIds = wlIds;
+
+            Page<MovieDto> dtoPage = moviesPage.map(movie -> {
+                MovieDto dto = MovieDto.from(movie);
+                dto.setIsFavorited(finalFavIds.contains(movie.getId()));
+                dto.setIsInWatchlist(finalWlIds.contains(movie.getId()));
+                return dto;
+            });
+
+            return ResponseEntity.ok(ApiResponse.ok(PagedResponse.from(dtoPage)));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to search movies: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get movie details with reviews, comments, and ratings")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMovie(
+            @PathVariable Long id, Authentication authentication) {
+        try {
+            Movie movie = movieRepository.findById(id).orElse(null);
+            if (movie == null) {
+                return ResponseEntity.status(404)
+                        .body(ApiResponse.error("Movie not found"));
+            }
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("movie", MovieDto.from(movie));
+
+            List<MovieReview> reviews = fanSocialService.getMovieReviews(id);
+            List<Map<String, Object>> reviewList = reviews.stream().map(r -> {
+                Map<String, Object> rm = new LinkedHashMap<>();
+                rm.put("id", r.getId());
+                rm.put("userId", r.getUser().getId());
+                rm.put("userName", r.getUser().getName());
+                rm.put("rating", r.getRating());
+                rm.put("reviewText", r.getReviewText());
+                rm.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : null);
+                return rm;
+            }).toList();
+            data.put("reviews", reviewList);
+            data.put("reviewCount", reviews.size());
+            data.put("averageRating", fanSocialService.getAverageRating(id));
+
+            List<FanComment> comments = fanSocialService.getMovieComments(id);
+            List<Map<String, Object>> commentList = comments.stream().map(c -> {
+                Map<String, Object> cm = new LinkedHashMap<>();
+                cm.put("id", c.getId());
+                cm.put("userId", c.getUser().getId());
+                cm.put("userName", c.getUser().getName());
+                cm.put("commentText", c.getCommentText());
+                cm.put("createdAt", c.getCreatedAt() != null ? c.getCreatedAt().toString() : null);
+                return cm;
+            }).toList();
+            data.put("comments", commentList);
+
+            User user = getUser(authentication);
+            if (user != null) {
+                data.put("isFavorited", fanFavoriteRepository.existsByUserIdAndMovieId(user.getId(), id));
+                data.put("isInWatchlist", fanWatchlistRepository.existsByUserIdAndMovieId(user.getId(), id));
+                data.put("userReview", fanSocialService.getUserReviewForMovie(user.getId(), id)
+                        .map(r -> Map.of(
+                                "id", (Object) r.getId(),
+                                "rating", r.getRating(),
+                                "reviewText", r.getReviewText() != null ? r.getReviewText() : ""))
+                        .orElse(null));
+            }
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to get movie: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/autocomplete")
+    @Operation(summary = "Search autocomplete for movies")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> autocomplete(
+            @RequestParam String q) {
+        try {
+            if (q == null || q.length() < 2) {
+                return ResponseEntity.ok(ApiResponse.ok(List.of()));
+            }
+
+            List<Movie> matches = movieRepository.findByTitleContainingIgnoreCase(q);
+            List<Map<String, Object>> results = matches.stream()
+                    .limit(8)
+                    .map(m -> {
+                        Map<String, Object> map = new LinkedHashMap<>();
+                        map.put("id", m.getId());
+                        map.put("title", m.getTitle());
+                        map.put("genre", m.getGenre() != null ? m.getGenre() : "");
+                        map.put("posterUrl", m.getPosterUrl() != null ? m.getPosterUrl() : "");
+                        map.put("year", m.getReleaseDate() != null ? String.valueOf(m.getReleaseDate().getYear()) : "");
+                        return map;
+                    })
+                    .toList();
+
+            return ResponseEntity.ok(ApiResponse.ok(results));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Autocomplete failed: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/review")
+    @Operation(summary = "Submit or update a movie review")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> submitReview(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+        try {
+            User user = getUser(authentication);
+            if (user == null) {
+                return ResponseEntity.status(401).body(ApiResponse.error("Not authenticated"));
+            }
+
+            Integer rating = (Integer) request.get("rating");
+            String reviewText = (String) request.get("reviewText");
+
+            if (rating == null || rating < 1 || rating > 10) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Rating must be between 1 and 10"));
+            }
+
+            MovieReview review = fanSocialService.submitReview(user, id, rating, reviewText);
+            Double avgRating = fanSocialService.getAverageRating(id);
+            long count = fanSocialService.getReviewCount(id);
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("reviewId", review.getId());
+            data.put("averageRating", avgRating != null ? avgRating : 0);
+            data.put("reviewCount", count);
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to submit review: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/comment")
+    @Operation(summary = "Add a comment to a movie")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> addComment(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> request,
+            Authentication authentication) {
+        try {
+            User user = getUser(authentication);
+            if (user == null) {
+                return ResponseEntity.status(401).body(ApiResponse.error("Not authenticated"));
+            }
+
+            String commentText = request.get("commentText");
+            if (commentText == null || commentText.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Comment text is required"));
+            }
+
+            FanComment comment = fanSocialService.addMovieComment(user, id, commentText.trim());
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("commentId", comment.getId());
+            data.put("userName", user.getName());
+            data.put("commentText", comment.getCommentText());
+            data.put("createdAt", comment.getCreatedAt().toString());
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to add comment: " + e.getMessage()));
+        }
+    }
+
+    private User getUser(Authentication authentication) {
+        if (authentication == null) return null;
+        return userRepository.findByEmail(authentication.getName()).orElse(null);
+    }
+}

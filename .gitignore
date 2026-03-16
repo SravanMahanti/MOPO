@@ -34,6 +34,25 @@ Thumbs.db
 *.log
 hs_err_pid*
 
+# Node.js / Next.js
+node_modules/
+.next/
+out/
+.env.local
+.env*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Flutter
+.dart_tool/
+.packages
+build/
+*.g.dart
+
+# Generated types
+**/src/lib/generated/
+
 # gstack / Claude Code safety — NEVER commit these
 .gstack/
 .claude/skills/gstack/

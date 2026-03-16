@@ -1,0 +1,211 @@
+package com.mopo.controller.api.v1;
+
+import com.mopo.dto.api.ApiResponse;
+import com.mopo.dto.api.MovieDto;
+import com.mopo.entity.Movie;
+import com.mopo.entity.PiracyReport;
+import com.mopo.entity.User;
+import com.mopo.repository.PromotionRepository;
+import com.mopo.repository.UserRepository;
+import com.mopo.repository.FanActivityRepository;
+import com.mopo.service.BoxOfficeService;
+import com.mopo.service.MovieTalkService;
+import com.mopo.service.PiracyDetectionService;
+import com.mopo.service.TmdbService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/v1/analytics")
+@Tag(name = "Analytics", description = "Box office, piracy, and movie talk analytics")
+public class AnalyticsApiController {
+
+    private final BoxOfficeService boxOfficeService;
+    private final PiracyDetectionService piracyDetectionService;
+    private final MovieTalkService movieTalkService;
+    private final TmdbService tmdbService;
+    private final UserRepository userRepository;
+    private final PromotionRepository promotionRepository;
+    private final FanActivityRepository fanActivityRepository;
+
+    public AnalyticsApiController(BoxOfficeService boxOfficeService,
+                                  PiracyDetectionService piracyDetectionService,
+                                  MovieTalkService movieTalkService,
+                                  TmdbService tmdbService,
+                                  UserRepository userRepository,
+                                  PromotionRepository promotionRepository,
+                                  FanActivityRepository fanActivityRepository) {
+        this.boxOfficeService = boxOfficeService;
+        this.piracyDetectionService = piracyDetectionService;
+        this.movieTalkService = movieTalkService;
+        this.tmdbService = tmdbService;
+        this.userRepository = userRepository;
+        this.promotionRepository = promotionRepository;
+        this.fanActivityRepository = fanActivityRepository;
+    }
+
+    @GetMapping("/dashboard")
+    @Operation(summary = "Get B2B dashboard stats")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(Authentication authentication) {
+        try {
+            User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+
+            Map<String, Object> dashboard = new HashMap<>();
+
+            long totalPromotions = promotionRepository.findByOwnerId(user.getId()).size();
+            long totalViews = promotionRepository.sumViewCountsByOwnerId(user.getId());
+            long totalEngagements = fanActivityRepository.countPromotionEngagements();
+            double engagementRate = totalViews > 0
+                    ? Math.round((double) totalEngagements / totalViews * 1000.0) / 10.0
+                    : 0.0;
+
+            dashboard.put("totalPromotions", totalPromotions);
+            dashboard.put("totalViews", totalViews);
+            dashboard.put("engagementRate", engagementRate);
+
+            List<Movie> movies = boxOfficeService.getAllMovies();
+            dashboard.put("movieCount", movies.size());
+
+            if (!movies.isEmpty()) {
+                Movie firstMovie = movies.get(0);
+                dashboard.put("selectedMovieId", firstMovie.getId());
+                dashboard.put("boxOfficeAnalytics", boxOfficeService.getBoxOfficeAnalytics(firstMovie.getId()));
+                dashboard.put("piracyStats", piracyDetectionService.getPiracyStatistics(firstMovie.getId()));
+                dashboard.put("movieTalkSummary", movieTalkService.getMovieTalkSummary(firstMovie.getId()));
+            }
+
+            return ResponseEntity.ok(ApiResponse.ok(dashboard));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to load dashboard: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/box-office/{movieId}")
+    @Operation(summary = "Get box office analytics for a movie")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBoxOfficeData(@PathVariable Long movieId) {
+        try {
+            Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+            if (movieOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("movie", MovieDto.from(movieOpt.get()));
+            data.put("analytics", boxOfficeService.getBoxOfficeAnalytics(movieId));
+            data.put("salesHistory", boxOfficeService.getSalesHistory(movieId));
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to load box office data: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/piracy/{movieId}")
+    @Operation(summary = "Get piracy statistics for a movie")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getPiracyData(@PathVariable Long movieId) {
+        try {
+            Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+            if (movieOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("movie", MovieDto.from(movieOpt.get()));
+            data.put("reports", piracyDetectionService.getReportsForMovie(movieId));
+            data.put("statistics", piracyDetectionService.getPiracyStatistics(movieId));
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to load piracy data: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/piracy/{movieId}/scan")
+    @Operation(summary = "Trigger a piracy scan for a movie")
+    public ResponseEntity<ApiResponse<List<PiracyReport>>> scanForPiracy(
+            @PathVariable Long movieId,
+            @RequestParam(required = false) String additionalQuery) {
+        try {
+            List<PiracyReport> reports = piracyDetectionService.scanForPiracy(movieId, additionalQuery);
+            return ResponseEntity.ok(ApiResponse.ok(reports,
+                    "Piracy scan completed. Found " + reports.size() + " potential piracy sources."));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Piracy scan failed: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/movie-talk/{movieId}")
+    @Operation(summary = "Get movie talk summary and ratings")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMovieTalkData(@PathVariable Long movieId) {
+        try {
+            Optional<Movie> movieOpt = boxOfficeService.getMovieById(movieId);
+            if (movieOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+
+            Map<String, Object> data = new HashMap<>();
+            data.put("movie", MovieDto.from(movieOpt.get()));
+            data.put("ratings", movieTalkService.getRatingsForMovie(movieId));
+            data.put("summary", movieTalkService.getMovieTalkSummary(movieId));
+
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to load movie talk data: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/movie-talk/{movieId}/refresh")
+    @Operation(summary = "Refresh movie talk ratings from external sources")
+    public ResponseEntity<ApiResponse<Void>> refreshMovieTalkData(@PathVariable Long movieId) {
+        try {
+            movieTalkService.refreshRatings(movieId);
+            return ResponseEntity.ok(ApiResponse.ok(null, "Ratings refreshed successfully."));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to refresh ratings: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/movies/search")
+    @Operation(summary = "Search TMDB for movies")
+    public ResponseEntity<ApiResponse<List<TmdbService.TmdbSearchResult>>> searchMovies(
+            @RequestParam String query) {
+        try {
+            List<TmdbService.TmdbSearchResult> results = tmdbService.searchMovies(query);
+            return ResponseEntity.ok(ApiResponse.ok(results));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Movie search failed: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/movies/import")
+    @Operation(summary = "Import a movie from TMDB by its TMDB ID")
+    public ResponseEntity<ApiResponse<MovieDto>> importMovieFromTmdb(@RequestParam Integer tmdbId) {
+        try {
+            Optional<Movie> imported = tmdbService.importMovie(tmdbId);
+            if (imported.isPresent()) {
+                return ResponseEntity.ok(ApiResponse.ok(MovieDto.from(imported.get()),
+                        "Movie imported successfully from TMDB."));
+            }
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to import movie from TMDB. Check API key configuration."));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Import failed: " + e.getMessage()));
+        }
+    }
+}
