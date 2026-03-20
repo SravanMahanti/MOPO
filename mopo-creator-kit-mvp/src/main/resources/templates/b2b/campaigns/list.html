@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .dashboard-header {
@@ -138,7 +139,7 @@
             <a href="/b2b/dashboard" class="sidebar-link">
                 <i class="fas fa-tachometer-alt"></i> Dashboard
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/dashboard#promotions-section" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
             </a>
             <a href="/b2b/campaigns" class="sidebar-link active">
@@ -165,7 +166,7 @@
             </a>
 
             <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/billing" class="sidebar-link">
                 <i class="fas fa-cog"></i> Settings
             </a>
         </div>
@@ -232,8 +233,10 @@
             <div class="row">
                 <div class="col-md-4 mb-4" th:each="campaign : ${campaigns}">
                     <div class="card promotion-card h-100">
-                        <img th:src="${(campaign.imageUrl != null && !campaign.imageUrl.isEmpty()) ? campaign.imageUrl : '/img/mopo-logo.svg'}"
-                             class="promotion-img" th:alt="${campaign.title}">
+                        <img th:src="${@posterResolutionService.resolveCampaignPoster(campaign)}"
+                             class="promotion-img" th:alt="${campaign.title}"
+                             loading="lazy"
+                             onerror="this.onerror=null;this.src='/img/campaign-poster-fallback.svg';">
                         <div class="card-body">
                             <div class="d-flex justify-content-between align-items-start mb-2">
                                 <h5 class="card-title text-warning mb-0" th:text="${campaign.title}">Campaign Title</h5>

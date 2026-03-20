@@ -168,11 +168,12 @@ public class MovieTalkService {
 
     /**
      * Fetch real Twitter data and run LLM-powered sentiment analysis.
-     * Gracefully falls back if Twitter API is not configured.
+     * Falls back to mock sentiment data if Twitter API is not configured.
      */
     private void fetchTwitterSentiment(Movie movie, List<MovieRating> ratings) {
         if (!twitterService.isConfigured()) {
-            logger.debug("Twitter API not configured; skipping social sentiment for '{}'", movie.getTitle());
+            logger.debug("Twitter API not configured; generating mock sentiment for '{}'", movie.getTitle());
+            ratings.add(fetchOrUpdateSimulatedRating(movie, "Twitter/X"));
             return;
         }
 

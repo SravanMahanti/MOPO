@@ -45,7 +45,7 @@ public class AiValuationService {
             """;
 
     @Autowired
-    private ClaudeService claudeService;
+    private AiProviderService aiProviderService;
 
     @Autowired
     private ClaudeConfig claudeConfig;
@@ -68,7 +68,7 @@ public class AiValuationService {
 
         String prompt = buildDealAnalysisPrompt(deal, valuations, genre, runtimeMinutes, releaseYear);
 
-        Optional<String> aiResponse = claudeService.sendMessage(SYSTEM_PROMPT, prompt);
+        Optional<String> aiResponse = aiProviderService.sendMessage(SYSTEM_PROMPT, prompt);
 
         return aiResponse.orElseGet(() -> generateFallbackAnalysis(deal, valuations, genre));
     }
@@ -82,13 +82,13 @@ public class AiValuationService {
 
         String prompt = buildValuationSummaryPrompt(valuations, genre, runtimeMinutes, releaseYear);
 
-        Optional<String> aiResponse = claudeService.sendMessage(SYSTEM_PROMPT, prompt);
+        Optional<String> aiResponse = aiProviderService.sendMessage(SYSTEM_PROMPT, prompt);
 
         return aiResponse.orElseGet(() -> generateFallbackValuationSummary(valuations, genre));
     }
 
     public boolean isAiEnabled() {
-        return claudeConfig.isConfigured();
+        return aiProviderService.isAnyProviderConfigured();
     }
 
     // --- Prompt builders ---

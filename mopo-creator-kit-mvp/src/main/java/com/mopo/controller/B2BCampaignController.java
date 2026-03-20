@@ -179,7 +179,11 @@ public class B2BCampaignController {
         Campaign campaign = campaignOpt.get();
         model.addAttribute("user", user);
         model.addAttribute("campaign", campaign);
-        model.addAttribute("a", analyticsService.getFullAnalytics(id));
+        // Template expects "analytics", "funnel", "conversion", "comparison" (not a single "a" map).
+        model.addAttribute("analytics", analyticsService.getFullAnalytics(id));
+        model.addAttribute("funnel", analyticsService.getEngagementFunnel(id));
+        model.addAttribute("conversion", analyticsService.getConversionTracking(id, user.getId()));
+        model.addAttribute("comparison", analyticsService.getCampaignComparison(id, user.getId()));
         model.addAttribute("campaignService", campaignService);
         return "b2b/campaigns/analytics";
     }

@@ -10,6 +10,7 @@ import java.util.List;
 @Repository
 public interface RoyaltyStatementRepository extends JpaRepository<RoyaltyStatement, Long> {
     List<RoyaltyStatement> findByUser(User user);
+    List<RoyaltyStatement> findByUserOrderByCreatedAtDesc(User user);
     List<RoyaltyStatement> findByStatus(String status);
     List<RoyaltyStatement> findByPlatform(String platform);
 }

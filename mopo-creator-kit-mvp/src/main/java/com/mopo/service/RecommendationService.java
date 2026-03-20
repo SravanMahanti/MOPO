@@ -32,20 +32,20 @@ public class RecommendationService {
     private final FanFavoriteRepository fanFavoriteRepository;
     private final FanWatchlistRepository fanWatchlistRepository;
     private final FanActivityRepository fanActivityRepository;
-    private final ClaudeService claudeService;
+    private final AiProviderService aiProviderService;
     private final ObjectMapper objectMapper;
 
     public RecommendationService(MovieRepository movieRepository,
                                   FanFavoriteRepository fanFavoriteRepository,
                                   FanWatchlistRepository fanWatchlistRepository,
                                   FanActivityRepository fanActivityRepository,
-                                  ClaudeService claudeService,
+                                  AiProviderService aiProviderService,
                                   ObjectMapper objectMapper) {
         this.movieRepository = movieRepository;
         this.fanFavoriteRepository = fanFavoriteRepository;
         this.fanWatchlistRepository = fanWatchlistRepository;
         this.fanActivityRepository = fanActivityRepository;
-        this.claudeService = claudeService;
+        this.aiProviderService = aiProviderService;
         this.objectMapper = objectMapper;
     }
 
@@ -198,7 +198,7 @@ public class RecommendationService {
         }
 
         try {
-            Optional<String> response = claudeService.sendMessage(systemPrompt, userMessage.toString());
+            Optional<String> response = aiProviderService.sendMessage(systemPrompt, userMessage.toString());
             if (response.isPresent()) {
                 String cleaned = response.get().trim();
                 int start = cleaned.indexOf('[');

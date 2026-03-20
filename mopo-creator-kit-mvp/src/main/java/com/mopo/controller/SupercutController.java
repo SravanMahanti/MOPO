@@ -10,6 +10,11 @@ import com.mopo.repository.UserRepository;
 import com.mopo.service.InstagramService;
 import com.mopo.service.SmartSupercutService;
 import com.mopo.service.SupercutService;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -18,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -131,8 +137,33 @@ public class SupercutController {
             defaultCaption = supercut.getPromotion().getTitle() + " - Check out our latest trailer!";
         }
         model.addAttribute("defaultCaption", defaultCaption);
-        
+
+        // Local FFmpeg output is a filesystem path; browsers need an HTTP URL to play video.
+        String pv = supercut.getProcessedVideoUrl();
+        String videoPlaybackUrl = null;
+        if (pv != null && !pv.isBlank()) {
+            if (pv.startsWith("http://") || pv.startsWith("https://")) {
+                videoPlaybackUrl = pv;
+            } else {
+                videoPlaybackUrl = "/b2b/supercuts/" + supercut.getId() + "/video";
+            }
+        }
+        model.addAttribute("videoPlaybackUrl", videoPlaybackUrl);
+
         return "b2b/view-supercut";
+    }
+
+    /**
+     * Stream processed MP4 from server temp dir (local paths are not loadable in &lt;video src&gt;).
+     */
+    @GetMapping("/{id}/video")
+    public ResponseEntity<Resource> streamProcessedVideo(@PathVariable Long id) {
+        Resource resource = supercutService.getProcessedVideoResource(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("video/mp4"))
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"supercut-" + id + ".mp4\"")
+                .body(resource);
     }
 
     @PostMapping("/{id}/publish")

@@ -112,7 +112,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         if (!userRepository.existsByEmail("fan@mopo.com")) {
             userRepository.save(new User(
                     "Demo Fan", "fan@mopo.com",
-                    passwordEncoder.encode("pass123"),
+                    passwordEncoder.encode("fan123"),
                     UserRole.B2C_USER, null));
         }
         return studio;

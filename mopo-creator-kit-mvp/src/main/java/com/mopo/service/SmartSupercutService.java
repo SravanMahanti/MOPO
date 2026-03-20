@@ -27,7 +27,7 @@ public class SmartSupercutService {
 
     private final WhisperService whisperService;
     private final SceneDetectionService sceneDetectionService;
-    private final ClaudeService claudeService;
+    private final AiProviderService aiProviderService;
     private final ClaudeConfig claudeConfig;
     private final SupercutService supercutService;
     private final ClipSuggestionRepository clipSuggestionRepository;
@@ -36,7 +36,7 @@ public class SmartSupercutService {
 
     public SmartSupercutService(WhisperService whisperService,
                                  SceneDetectionService sceneDetectionService,
-                                 ClaudeService claudeService,
+                                 AiProviderService aiProviderService,
                                  ClaudeConfig claudeConfig,
                                  SupercutService supercutService,
                                  ClipSuggestionRepository clipSuggestionRepository,
@@ -44,7 +44,7 @@ public class SmartSupercutService {
                                  ObjectMapper objectMapper) {
         this.whisperService = whisperService;
         this.sceneDetectionService = sceneDetectionService;
-        this.claudeService = claudeService;
+        this.aiProviderService = aiProviderService;
         this.claudeConfig = claudeConfig;
         this.supercutService = supercutService;
         this.clipSuggestionRepository = clipSuggestionRepository;
@@ -82,7 +82,7 @@ public class SmartSupercutService {
             }
 
             List<ClipSuggestion> suggestions;
-            if (claudeConfig.isConfigured()) {
+            if (aiProviderService.isAnyProviderConfigured()) {
                 suggestions = buildAiSuggestions(videoUrl, scenes, transcript, duration);
             } else if (!scenes.isEmpty()) {
                 suggestions = buildHeuristicSuggestions(videoUrl, scenes, transcript, duration);
@@ -179,7 +179,7 @@ public class SmartSupercutService {
             userMessage.append("No transcript available (no speech detected or Whisper not configured).\n");
         }
 
-        Optional<String> response = claudeService.sendMessage(systemPrompt, userMessage.toString());
+        Optional<String> response = aiProviderService.sendMessage(systemPrompt, userMessage.toString());
         if (response.isEmpty()) {
             return List.of();
         }

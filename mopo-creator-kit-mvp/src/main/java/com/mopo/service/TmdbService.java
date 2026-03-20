@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,6 +27,9 @@ public class TmdbService {
 
     private final RestTemplate restTemplate;
     private final MovieRepository movieRepository;
+
+    /** Cache TMDB search poster URLs by normalized title (avoid repeated API calls on list pages). */
+    private final ConcurrentHashMap<String, Optional<String>> posterUrlByTitleCache = new ConcurrentHashMap<>();
 
     @Value("${tmdb.api-key:}")
     private String apiKey;
@@ -88,6 +92,32 @@ public class TmdbService {
             logger.error("TMDB search failed for query '{}': {}", query, e.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * Best-effort movie poster URL from TMDB search by title (for campaign/promotion cards when no local image).
+     * Results are cached in memory. Returns empty if API is not configured or nothing matches.
+     */
+    public Optional<String> findPosterUrlForTitle(String title) {
+        if (!isConfigured() || title == null || title.isBlank()) {
+            return Optional.empty();
+        }
+        String key = title.trim().toLowerCase(Locale.ROOT);
+        if (posterUrlByTitleCache.containsKey(key)) {
+            return posterUrlByTitleCache.get(key);
+        }
+        List<TmdbSearchResult> results = searchMovies(title.trim());
+        Optional<String> found = Optional.empty();
+        for (TmdbSearchResult r : results) {
+            if (r.posterPath != null && !r.posterPath.isBlank()) {
+                found = Optional.of(r.posterPath);
+                break;
+            }
+        }
+        if (posterUrlByTitleCache.size() < 2048) {
+            posterUrlByTitleCache.put(key, found);
+        }
+        return found;
     }
 
     /**

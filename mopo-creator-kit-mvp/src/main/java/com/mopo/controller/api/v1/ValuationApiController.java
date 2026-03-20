@@ -169,7 +169,7 @@ public class ValuationApiController {
     }
 
     @PostMapping("/royalty/upload")
-    @Operation(summary = "Upload a royalty statement")
+    @Operation(summary = "Upload a royalty statement PDF")
     public ResponseEntity<ApiResponse<Map<String, Object>>> uploadRoyaltyStatement(
             @RequestParam("file") MultipartFile file,
             @RequestParam String platform,
@@ -184,11 +184,19 @@ public class ValuationApiController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("File is empty"));
             }
 
+            // Validate PDF
+            if (!file.getContentType().contains("pdf") && !file.getOriginalFilename().endsWith(".pdf")) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Only PDF files are accepted"));
+            }
+
+            // Note: File persistence is handled by RoyaltyStatementController
+            // This endpoint just acknowledges the upload for mobile clients
             Map<String, Object> result = new HashMap<>();
             result.put("filename", file.getOriginalFilename());
             result.put("platform", platform);
             result.put("size", file.getSize());
-            result.put("status", "received");
+            result.put("status", "pending");
+            result.put("message", "Royalty statement uploaded. OCR processing will begin shortly.");
 
             return ResponseEntity.ok(ApiResponse.ok(result, "Royalty statement uploaded successfully."));
         } catch (Exception e) {

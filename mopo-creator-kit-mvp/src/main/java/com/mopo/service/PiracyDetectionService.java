@@ -8,6 +8,8 @@ import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -189,6 +191,18 @@ public class PiracyDetectionService {
         return piracyReportRepository.findByMovieOrderByDetectedAtDesc(movieOpt.get());
     }
 
+    /**
+     * Paginated reports for the B2B piracy detail page (avoids loading thousands of rows into the DOM).
+     */
+    public Page<PiracyReport> getReportsPageForMovie(Long movieId, int page, int pageSize) {
+        Optional<Movie> movieOpt = movieRepository.findById(movieId);
+        if (movieOpt.isEmpty()) {
+            return Page.empty();
+        }
+        return piracyReportRepository.findByMovieOrderByDetectedAtDesc(
+                movieOpt.get(), PageRequest.of(page, pageSize));
+    }
+
     public Map<String, Object> getPiracyStatistics(Long movieId) {
         Map<String, Object> stats = new HashMap<>();
 
@@ -206,16 +220,26 @@ public class PiracyDetectionService {
         stats.put("activeReports", activeReports != null ? activeReports : 0L);
 
         List<Object[]> byContentType = piracyReportRepository.countByContentTypeForMovie(movie);
-        Map<String, Long> contentTypeMap = new HashMap<>();
+        Map<String, Long> contentTypeMap = new LinkedHashMap<>();
         for (Object[] row : byContentType) {
-            contentTypeMap.put((String) row[0], ((Number) row[1]).longValue());
+            if (row == null || row.length < 2) {
+                continue;
+            }
+            String key = row[0] != null ? String.valueOf(row[0]) : "Unknown";
+            long n = row[1] instanceof Number ? ((Number) row[1]).longValue() : 0L;
+            contentTypeMap.put(key, n);
         }
         stats.put("byContentType", contentTypeMap);
 
         List<Object[]> byRiskLevel = piracyReportRepository.countByRiskLevelForMovie(movie);
-        Map<String, Long> riskLevelMap = new HashMap<>();
+        Map<String, Long> riskLevelMap = new LinkedHashMap<>();
         for (Object[] row : byRiskLevel) {
-            riskLevelMap.put((String) row[0], ((Number) row[1]).longValue());
+            if (row == null || row.length < 2) {
+                continue;
+            }
+            String key = row[0] != null ? String.valueOf(row[0]) : "Unknown";
+            long n = row[1] instanceof Number ? ((Number) row[1]).longValue() : 0L;
+            riskLevelMap.put(key, n);
         }
         stats.put("byRiskLevel", riskLevelMap);
 

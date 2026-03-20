@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <script src="/js/theme.js"></script>
     <style>
@@ -70,6 +71,7 @@
         .main-content { padding: 30px; }
         .user-dropdown { background: rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 15px; }
         .city-badge { display: inline-block; padding: 5px 15px; margin: 3px; border-radius: 20px; background: rgba(40,167,69,0.2); color: #28a745; font-size: 0.8rem; }
+        .chart-canvas-wrap { position: relative; height: 300px; max-width: 100%; }
     </style>
 </head>
 <body>
@@ -103,7 +105,7 @@
     <div class="row">
         <div class="col-md-2 p-0 sidebar d-none d-md-block">
             <a href="/b2b/dashboard" class="sidebar-link"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
-            <a href="#" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
+            <a href="/b2b/dashboard#promotions-section" class="sidebar-link"><i class="fas fa-film"></i> My Promotions</a>
             <a href="/b2b/campaigns" class="sidebar-link"><i class="fas fa-bullhorn"></i> Campaigns</a>
             <a href="/b2b/supercuts" class="sidebar-link"><i class="fas fa-cut"></i> Supercuts</a>
             <div class="sidebar-divider"></div>
@@ -125,6 +127,18 @@
                     <li class="breadcrumb-item active text-white" th:text="${movie.title}">Movie</li>
                 </ol>
             </nav>
+
+            <!-- Switch movie without going back to the grid -->
+            <div class="movie-header py-3 mb-4" th:if="${movies != null && !movies.isEmpty()}">
+                <label for="boxOfficeMovieSelect" class="text-white me-2"><i class="fas fa-film me-1"></i> Movie</label>
+                <select id="boxOfficeMovieSelect" class="form-select form-select-sm bg-dark text-white border-secondary d-inline-block align-middle"
+                        style="max-width: min(100%, 380px);">
+                    <option th:each="m : ${movies}"
+                            th:value="${m.id}"
+                            th:selected="${m.id == movie.id}"
+                            th:text="${m.title}">Title</option>
+                </select>
+            </div>
 
             <!-- Movie Header -->
             <div class="movie-header">
@@ -209,13 +223,13 @@
                 <div class="col-lg-8 mb-4">
                     <div class="chart-card h-100">
                         <h5 class="text-white mb-4"><i class="fas fa-chart-line me-2"></i> Daily Revenue Trend</h5>
-                        <canvas id="revenueChart" height="300"></canvas>
+                        <div class="chart-canvas-wrap"><canvas id="revenueChart"></canvas></div>
                     </div>
                 </div>
                 <div class="col-lg-4 mb-4">
                     <div class="chart-card h-100">
                         <h5 class="text-white mb-4"><i class="fas fa-map-marker-alt me-2"></i> Revenue by City</h5>
-                        <canvas id="cityChart" height="300"></canvas>
+                        <div class="chart-canvas-wrap"><canvas id="cityChart"></canvas></div>
                     </div>
                 </div>
             </div>
@@ -267,70 +281,94 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 
-<script th:inline="javascript">
-    const chartDates = /*[[${analytics.chartDates}]]*/ [];
-    const chartRevenue = /*[[${analytics.chartRevenue}]]*/ [];
-    const chartTickets = /*[[${analytics.chartTickets}]]*/ [];
-    const cityBreakdown = /*[[${analytics.cityBreakdown}]]*/ [];
+<!-- th:utext: JSON must not be HTML-escaped or JSON.parse fails -->
+<script type="application/json" id="box-office-charts-data" th:utext="${boxOfficeChartsJson}">{}</script>
 
-    // Revenue Line Chart
-    if (chartDates.length > 0) {
-        const revenueCtx = document.getElementById('revenueChart').getContext('2d');
-        new Chart(revenueCtx, {
-            type: 'line',
-            data: {
-                labels: chartDates.map(d => new Date(d).toLocaleDateString('en-IN', {month: 'short', day: 'numeric'})),
-                datasets: [{
-                    label: 'Revenue (₹ Lakhs)',
-                    data: chartRevenue.map(r => r / 100000),
-                    borderColor: '#28a745',
-                    backgroundColor: 'rgba(40, 167, 69, 0.1)',
-                    fill: true,
-                    tension: 0.4
-                }, {
-                    label: 'Tickets (×100)',
-                    data: chartTickets.map(t => t / 100),
-                    borderColor: '#ffc107',
-                    backgroundColor: 'rgba(255, 193, 7, 0.1)',
-                    fill: false,
-                    tension: 0.4,
-                    yAxisID: 'y1'
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: '#fff' } } },
-                scales: {
-                    x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
-                    y: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Revenue (₹ Lakhs)', color: '#28a745' } },
-                    y1: { position: 'right', ticks: { color: '#999' }, grid: { display: false }, title: { display: true, text: 'Tickets (×100)', color: '#ffc107' } }
-                }
-            }
-        });
-    }
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var sel = document.getElementById('boxOfficeMovieSelect');
+        if (sel) {
+            sel.addEventListener('change', function () {
+                var id = this.value;
+                if (id) window.location.href = '/b2b/analytics/box-office/' + id;
+            });
+        }
 
-    // City Doughnut Chart
-    if (cityBreakdown.length > 0) {
-        const cityCtx = document.getElementById('cityChart').getContext('2d');
-        new Chart(cityCtx, {
-            type: 'doughnut',
-            data: {
-                labels: cityBreakdown.map(c => c.city),
-                datasets: [{
-                    data: cityBreakdown.map(c => c.revenue / 100000),
-                    backgroundColor: ['#28a745', '#20c997', '#17a2b8', '#007bff', '#6f42c1', '#e83e8c', '#fd7e14', '#ffc107', '#dc3545', '#6c757d']
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { position: 'bottom', labels: { color: '#fff', padding: 15 } }
-                }
+        var data = { chartDates: [], chartRevenue: [], chartTickets: [], cityBreakdown: [] };
+        var el = document.getElementById('box-office-charts-data');
+        if (el && el.textContent && el.textContent.trim()) {
+            try { data = JSON.parse(el.textContent); } catch (e) { console.warn('box office charts JSON', e); }
+        }
+        var chartDates = data.chartDates || [];
+        var chartRevenue = data.chartRevenue || [];
+        var chartTickets = data.chartTickets || [];
+        var cityBreakdown = data.cityBreakdown || [];
+
+        function num(x) { return typeof x === 'number' ? x : parseFloat(x) || 0; }
+
+        if (chartDates.length > 0 && typeof Chart !== 'undefined') {
+            var revenueCanvas = document.getElementById('revenueChart');
+            if (revenueCanvas) {
+                new Chart(revenueCanvas.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: chartDates.map(function (d) {
+                            return new Date(d).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+                        }),
+                        datasets: [{
+                            label: 'Revenue (₹ Lakhs)',
+                            data: chartRevenue.map(function (r) { return num(r) / 100000; }),
+                            borderColor: '#28a745',
+                            backgroundColor: 'rgba(40, 167, 69, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }, {
+                            label: 'Tickets (×100)',
+                            data: chartTickets.map(function (t) { return num(t) / 100; }),
+                            borderColor: '#ffc107',
+                            backgroundColor: 'rgba(255, 193, 7, 0.1)',
+                            fill: false,
+                            tension: 0.4,
+                            yAxisID: 'y1'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { labels: { color: '#fff' } } },
+                        scales: {
+                            x: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                            y: { ticks: { color: '#999' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Revenue (₹ Lakhs)', color: '#28a745' } },
+                            y1: { position: 'right', ticks: { color: '#999' }, grid: { display: false }, title: { display: true, text: 'Tickets (×100)', color: '#ffc107' } }
+                        }
+                    }
+                });
             }
-        });
-    }
+        }
+
+        if (cityBreakdown.length > 0 && typeof Chart !== 'undefined') {
+            var cityCanvas = document.getElementById('cityChart');
+            if (cityCanvas) {
+                new Chart(cityCanvas.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: cityBreakdown.map(function (c) { return c.city; }),
+                        datasets: [{
+                            data: cityBreakdown.map(function (c) { return num(c.revenue) / 100000; }),
+                            backgroundColor: ['#28a745', '#20c997', '#17a2b8', '#007bff', '#6f42c1', '#e83e8c', '#fd7e14', '#ffc107', '#dc3545', '#6c757d']
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#fff', padding: 15 } }
+                        }
+                    }
+                });
+            }
+        }
+    });
 </script>
 </body>
 </html>

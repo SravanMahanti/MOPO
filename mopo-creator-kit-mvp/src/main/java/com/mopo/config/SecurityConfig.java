@@ -91,6 +91,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(List.of(
                 "http://localhost:3000",
                 "http://localhost:8081",
+                "http://localhost:8000",
                 "https://app.mopo.com",
                 "https://mopo.com"
         ));

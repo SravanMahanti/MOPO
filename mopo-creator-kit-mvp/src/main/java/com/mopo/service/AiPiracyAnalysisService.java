@@ -52,11 +52,11 @@ public class AiPiracyAnalysisService {
         Rotten Tomatoes, Metacritic, or a news/review site is LEGITIMATE with riskLevel NONE.
         """;
 
-    private final ClaudeService claudeService;
+    private final AiProviderService aiProviderService;
     private final ObjectMapper objectMapper;
 
-    public AiPiracyAnalysisService(ClaudeService claudeService, ObjectMapper objectMapper) {
-        this.claudeService = claudeService;
+    public AiPiracyAnalysisService(AiProviderService aiProviderService, ObjectMapper objectMapper) {
+        this.aiProviderService = aiProviderService;
         this.objectMapper = objectMapper;
     }
 
@@ -82,9 +82,9 @@ public class AiPiracyAnalysisService {
 
         Optional<String> response;
         try {
-            response = claudeService.sendMessage(SYSTEM_PROMPT, userMessage);
+            response = aiProviderService.sendMessage(SYSTEM_PROMPT, userMessage);
         } catch (Exception e) {
-            log.warn("Claude call failed during piracy analysis: {}", e.getMessage());
+            log.warn("AI provider call failed during piracy analysis: {}", e.getMessage());
             return null;
         }
 

@@ -19,7 +19,7 @@ public class SocialSentimentService {
 
     private static final Logger logger = LoggerFactory.getLogger(SocialSentimentService.class);
 
-    private final ClaudeService claudeService;
+    private final AiProviderService aiProviderService;
     private final ObjectMapper objectMapper;
 
     private static final String SYSTEM_PROMPT = """
@@ -47,8 +47,8 @@ public class SocialSentimentService {
             - If tweets are too few or uninformative, still provide your best estimate
             """;
 
-    public SocialSentimentService(ClaudeService claudeService, ObjectMapper objectMapper) {
-        this.claudeService = claudeService;
+    public SocialSentimentService(AiProviderService aiProviderService, ObjectMapper objectMapper) {
+        this.aiProviderService = aiProviderService;
         this.objectMapper = objectMapper;
     }
 
@@ -78,9 +78,9 @@ public class SocialSentimentService {
             }
         }
 
-        Optional<String> aiResponse = claudeService.sendMessage(SYSTEM_PROMPT, userMessage.toString());
+        Optional<String> aiResponse = aiProviderService.sendMessage(SYSTEM_PROMPT, userMessage.toString());
         if (aiResponse.isEmpty()) {
-            logger.warn("Claude returned no response for sentiment analysis of '{}'", movieTitle);
+            logger.warn("AI provider returned no response for sentiment analysis of '{}'", movieTitle);
             return SentimentAnalysis.unknown();
         }
 
@@ -130,7 +130,7 @@ public class SocialSentimentService {
             return analysis;
 
         } catch (Exception e) {
-            logger.error("Failed to parse Claude sentiment response for '{}': {}", movieTitle, e.getMessage());
+            logger.error("Failed to parse AI provider sentiment response for '{}': {}", movieTitle, e.getMessage());
             return SentimentAnalysis.unknown();
         }
     }
@@ -153,7 +153,7 @@ public class SocialSentimentService {
             SentimentAnalysis a = new SentimentAnalysis();
             a.analyzed = false;
             a.overallSentiment = "UNKNOWN";
-            a.summary = "Sentiment analysis unavailable — Claude API not configured or returned no data.";
+            a.summary = "Sentiment analysis unavailable — AI provider not configured or returned no data.";
             return a;
         }
 

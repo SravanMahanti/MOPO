@@ -53,6 +53,10 @@ build/
 # Generated types
 **/src/lib/generated/
 
+# Local Spring overrides (API keys, tokens — never commit)
+mopo-creator-kit-mvp/src/main/resources/application-local.properties
+mopo-creator-kit-mvp/src/main/resources/application-secrets.properties
+
 # gstack / Claude Code safety — NEVER commit these
 .gstack/
 .claude/skills/gstack/

@@ -122,4 +122,25 @@ public class B2BController {
         }
         return "redirect:/b2b/dashboard";
     }
+
+    @GetMapping("/release-timing")
+    public String releaseTimingPage(Authentication authentication, Model model) {
+        User user = tenantService.resolveUser(authentication);
+        model.addAttribute("user", user);
+        return "b2b/release-timing";
+    }
+
+    @GetMapping("/audience-dna")
+    public String audienceDnaPage(Authentication authentication, Model model) {
+        User user = tenantService.resolveUser(authentication);
+        model.addAttribute("user", user);
+        return "b2b/audience-dna";
+    }
+
+    @GetMapping("/marketing-brief")
+    public String marketingBriefPage(Authentication authentication, Model model) {
+        User user = tenantService.resolveUser(authentication);
+        model.addAttribute("user", user);
+        return "b2b/marketing-brief";
+    }
 }

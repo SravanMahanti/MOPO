@@ -1,0 +1,6 @@
+# Copy to application-local.properties (gitignored) and fill in.
+
+tmdb.api-key=YOUR_TMDB_V3_API_KEY
+
+# Optional: run TMDB bulk import once on app startup (same as nightly scheduled job)
+# mopo.movie-pipeline.run-bulk-import-on-startup=true

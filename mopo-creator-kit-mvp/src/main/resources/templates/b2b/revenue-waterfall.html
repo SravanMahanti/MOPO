@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - Revenue Waterfall Transparency</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i {
+            margin-right: 12px;
+            width: 20px;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .form-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .waterfall-chart {
+            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01));
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .tier-bar {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .tier-name {
+            min-width: 180px;
+            font-weight: 500;
+            font-size: 0.95rem;
+        }
+        .tier-visual {
+            flex: 1;
+            position: relative;
+            height: 40px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 6px;
+            margin: 0 20px;
+            overflow: hidden;
+        }
+        .tier-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--bs-primary), var(--bs-info));
+            border-radius: 6px;
+            transition: width 0.4s ease;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            color: #fff;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .tier-fill.producer {
+            background: linear-gradient(90deg, #28a745, #20c997);
+        }
+        .tier-amount {
+            min-width: 150px;
+            text-align: right;
+            font-weight: 600;
+            color: var(--bs-primary);
+        }
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+            text-align: center;
+        }
+        .metric-label {
+            color: var(--mopo-muted);
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 8px;
+        }
+        .metric-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #fff;
+        }
+        .ai-insight-card {
+            background: linear-gradient(135deg, rgba(255,193,7,0.1), rgba(255,152,0,0.05));
+            border-radius: 12px;
+            padding: 25px;
+            border: 2px solid rgba(255,193,7,0.3);
+        }
+        .break-even-indicator {
+            background: linear-gradient(180deg, rgba(220,20,60,0.1), rgba(220,20,60,0.05));
+            border-radius: 12px;
+            padding: 20px;
+            border-left: 4px solid #dc143c;
+            margin-bottom: 20px;
+        }
+        .btn-custom {
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-custom-primary {
+            background: linear-gradient(135deg, var(--bs-primary), var(--bs-info));
+            color: #fff;
+        }
+        .btn-custom-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(13, 110, 253, 0.3);
+            color: #fff;
+        }
+        .form-input {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 12px 16px;
+            color: #fff;
+        }
+        .form-input::placeholder {
+            color: var(--mopo-muted);
+        }
+    </style>
+</head>
+<body class="dark-mode">
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: rgba(0,0,0,0.6); backdrop-filter: blur(10px);">
+        <div class="container-fluid">
+            <a class="navbar-brand fw-bold" href="/dashboard"><span style="color: var(--mopo-primary);">MOPO</span></a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <div class="ms-auto">
+                    <span class="text-light me-3" th:text="${#authentication.name}"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-lg-2 sidebar d-none d-lg-block">
+                <a href="/dashboard" class="sidebar-link">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+                <a href="/b2b/campaigns" class="sidebar-link">
+                    <i class="fas fa-megaphone"></i> Campaigns
+                </a>
+                <a href="/b2b/analytics/dashboard" class="sidebar-link">
+                    <i class="fas fa-chart-line"></i> Analytics
+                </a>
+                <a href="/b2b/revenue-waterfall" class="sidebar-link active">
+                    <i class="fas fa-water"></i> Revenue Waterfall
+                </a>
+                <a href="/b2b/piracy-shield" class="sidebar-link">
+                    <i class="fas fa-shield"></i> Piracy Shield
+                </a>
+            </div>
+
+            <div class="col-lg-10 main-content">
+                <h1 class="mb-4">
+                    <i class="fas fa-water" style="color: var(--mopo-primary);"></i> Revenue Waterfall Transparency
+                </h1>
+
+                <div class="form-card">
+                    <h5 class="mb-4">Calculate Revenue Waterfall</h5>
+                    <form id="waterfallForm">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Total Revenue ($)</label>
+                                <input type="number" id="totalRevenue" class="form-input form-control" step="0.01" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Distributor Fee (%)</label>
+                                <input type="number" id="distributorFee" class="form-input form-control" step="0.1" value="30" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Sales Agent Fee (%)</label>
+                                <input type="number" id="salesAgentFee" class="form-input form-control" step="0.1" value="10" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Production Budget ($)</label>
+                                <input type="number" id="productionBudget" class="form-input form-control" step="0.01" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Marketing Spend ($)</label>
+                                <input type="number" id="marketingSpend" class="form-input form-control" step="0.01" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Investor Share (%)</label>
+                                <input type="number" id="investorShare" class="form-input form-control" step="0.1" value="20" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <label class="form-label">Talent Participation (%)</label>
+                                <input type="number" id="talentParticipation" class="form-input form-control" step="0.1" value="5" required>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-custom btn-custom-primary">
+                            <i class="fas fa-calculator me-2"></i> Calculate Waterfall
+                        </button>
+                    </form>
+                </div>
+
+                <div id="resultsSection" style="display: none;">
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="metric-label">Producer Net</div>
+                            <div class="metric-value" id="producerNetValue">$0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">ROI %</div>
+                            <div class="metric-value" id="roiValue">0%</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="metric-label">Break-Even Revenue</div>
+                            <div class="metric-value" id="breakEvenValue">$0</div>
+                        </div>
+                    </div>
+
+                    <div class="break-even-indicator" id="breakEvenSection" style="display: none;">
+                        <h6>
+                            <i class="fas fa-exclamation-triangle me-2"></i> Break-Even Analysis
+                        </h6>
+                        <p id="breakEvenMessage" class="mb-0"></p>
+                    </div>
+
+                    <div class="waterfall-chart">
+                        <h5 class="mb-4">Revenue Flow Visualization</h5>
+                        <div id="waterfallBars"></div>
+                    </div>
+
+                    <div class="ai-insight-card">
+                        <h6 class="mb-3">
+                            <i class="fas fa-lightbulb me-2"></i> AI Fairness Analysis
+                        </h6>
+                        <p id="aiInsightText"></p>
+                    </div>
+
+                    <div class="mt-4">
+                        <button class="btn btn-custom btn-custom-primary" onclick="saveWaterfall()">
+                            <i class="fas fa-save me-2"></i> Save Analysis
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.getElementById('waterfallForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const input = {
+                totalRevenue: parseFloat(document.getElementById('totalRevenue').value),
+                distributorFee: parseFloat(document.getElementById('distributorFee').value),
+                salesAgentFee: parseFloat(document.getElementById('salesAgentFee').value),
+                productionBudget: parseFloat(document.getElementById('productionBudget').value),
+                marketingSpend: parseFloat(document.getElementById('marketingSpend').value),
+                investorShare: parseFloat(document.getElementById('investorShare').value),
+                talentParticipation: parseFloat(document.getElementById('talentParticipation').value)
+            };
+
+            try {
+                const response = await fetch('/api/v1/revenue-waterfall/calculate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(input)
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    displayResults(result.data);
+                    document.getElementById('resultsSection').style.display = 'block';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error calculating waterfall');
+            }
+        });
+
+        function displayResults(data) {
+            document.getElementById('producerNetValue').textContent = '$' + formatNumber(data.producerNet);
+            document.getElementById('roiValue').textContent = data.roi.toFixed(1) + '%';
+            document.getElementById('breakEvenValue').textContent = '$' + formatNumber(data.breakEvenPoint);
+            document.getElementById('aiInsightText').textContent = data.aiInsight;
+
+            // Show break-even section if needed
+            const totalRevenue = data.tiers[0].amount * 100 / data.tiers[0].percentage;
+            if (totalRevenue < data.breakEvenPoint) {
+                document.getElementById('breakEvenSection').style.display = 'block';
+                document.getElementById('breakEvenMessage').textContent =
+                    `This project needs $${formatNumber(data.breakEvenPoint)} in revenue to break even. ` +
+                    `Currently at $${formatNumber(totalRevenue)}.`;
+            }
+
+            // Render waterfall bars
+            const barsContainer = document.getElementById('waterfallBars');
+            barsContainer.innerHTML = '';
+
+            data.tiers.forEach(tier => {
+                const maxWidth = 100;
+                const width = (tier.amount / data.tiers[data.tiers.length - 1].cumulative) * maxWidth;
+
+                const bar = document.createElement('div');
+                bar.className = 'tier-bar';
+                bar.innerHTML = `
+                    <div class="tier-name">${tier.name}</div>
+                    <div class="tier-visual">
+                        <div class="tier-fill${tier.isProducerTier ? ' producer' : ''}"
+                             style="width: ${width}%">
+                            ${tier.percentage.toFixed(1)}%
+                        </div>
+                    </div>
+                    <div class="tier-amount">$${formatNumber(tier.amount)}</div>
+                `;
+                barsContainer.appendChild(bar);
+            });
+
+            window.currentResult = data;
+        }
+
+        function formatNumber(num) {
+            return num.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+
+        function saveWaterfall() {
+            if (!window.currentResult) return;
+            alert('Waterfall saved! (Feature would persist to database)');
+        }
+    </script>
+</body>
+</html>

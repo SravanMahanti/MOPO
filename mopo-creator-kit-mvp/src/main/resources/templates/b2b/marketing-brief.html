@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MOPO - AI Marketing Brief Generator</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/themes.css">
+    <link rel="stylesheet" href="/css/design-system.css">
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
+    <script src="/js/theme.js"></script>
+    <style>
+        .sidebar {
+            background: linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.2));
+            min-height: calc(100vh - 56px);
+            padding-top: 20px;
+        }
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            padding: 12px 20px;
+            color: var(--mopo-muted);
+            text-decoration: none;
+            transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background: rgba(255,255,255,0.05);
+            border-left-color: var(--mopo-primary);
+            text-decoration: none;
+        }
+        .sidebar-link i {
+            margin-right: 12px;
+            width: 20px;
+        }
+        .main-content {
+            padding: 30px;
+        }
+        .form-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .brief-card {
+            background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-left: 5px solid var(--mopo-primary);
+        }
+        .brief-card.secondary {
+            border-left-color: #6c757d;
+        }
+        .channel-badge {
+            display: inline-block;
+            padding: 8px 14px;
+            border-radius: 20px;
+            background: rgba(var(--bs-primary-rgb), 0.2);
+            border: 1px solid var(--bs-primary);
+            color: var(--bs-primary);
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin: 4px 4px 4px 0;
+        }
+        .budget-bar {
+            height: 12px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+        .budget-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--bs-primary), var(--bs-info));
+            transition: width 0.3s ease;
+        }
+        .kpi-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .header-section {
+            margin-bottom: 30px;
+        }
+        .header-section h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+        .header-section p {
+            color: var(--mopo-muted);
+            font-size: 1.1rem;
+        }
+        .loading-spinner {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+        .loading-spinner.active {
+            display: block;
+        }
+        .results-section {
+            display: none;
+        }
+        .results-section.active {
+            display: block;
+        }
+        .collapsible-section {
+            cursor: pointer;
+            user-select: none;
+        }
+        .collapsible-section .collapse-icon {
+            transition: transform 0.3s ease;
+        }
+        .collapsible-section.collapsed .collapse-icon {
+            transform: rotate(-90deg);
+        }
+        .section-content {
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+        .form-label {
+            color: #fff;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        .form-control, .form-select {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        .form-control:focus, .form-select:focus {
+            background: rgba(255,255,255,0.08);
+            border-color: var(--mopo-primary);
+            color: #fff;
+            box-shadow: 0 0 0 0.25rem rgba(var(--bs-primary-rgb), 0.25);
+        }
+        .form-control::placeholder {
+            color: var(--mopo-muted);
+        }
+        .btn-primary-mopo {
+            background: linear-gradient(135deg, var(--mopo-primary), #1a6ba8);
+            border: none;
+            color: #fff;
+            padding: 10px 24px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+        .btn-primary-mopo:hover {
+            background: linear-gradient(135deg, #1a6ba8, var(--mopo-primary));
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(26, 171, 223, 0.3);
+            color: #fff;
+            text-decoration: none;
+        }
+        .tagline-display {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--mopo-primary);
+            font-style: italic;
+            margin: 15px 0;
+        }
+        .timeline-item {
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 12px;
+            border-left: 4px solid var(--bs-primary);
+        }
+        .phase-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 16px;
+            background: var(--bs-primary);
+            color: #000;
+            font-weight: 600;
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body class="bg-dark">
+    <nav class="navbar navbar-expand-lg navbar-dark" style="background: linear-gradient(90deg, rgba(0,0,0,0.8), rgba(26,107,168,0.2));">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/b2b/dashboard">
+                <i class="fas fa-film" style="color: var(--mopo-primary); margin-right: 8px;"></i>
+                <strong>MOPO</strong> Marketing Brief Generator
+            </a>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-2 sidebar">
+                <a href="/b2b/dashboard" class="sidebar-link">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+                <a href="/b2b/campaigns/list" class="sidebar-link">
+                    <i class="fas fa-bullhorn"></i> Campaigns
+                </a>
+                <a href="/b2b/marketing-brief" class="sidebar-link active">
+                    <i class="fas fa-wand-magic-sparkles"></i> Marketing Brief
+                </a>
+                <a href="/b2b/audience-dna" class="sidebar-link">
+                    <i class="fas fa-dna"></i> Audience DNA
+                </a>
+                <a href="/b2b/revenue-waterfall" class="sidebar-link">
+                    <i class="fas fa-water"></i> Revenue Waterfall
+                </a>
+            </div>
+
+            <!-- Main Content -->
+            <div class="col-md-10 main-content">
+                <div class="header-section">
+                    <h1><i class="fas fa-wand-magic-sparkles" style="color: var(--mopo-primary); margin-right: 10px;"></i>AI Marketing Brief Generator</h1>
+                    <p>Generate comprehensive marketing strategies powered by AI. Save time and money on agency fees.</p>
+                </div>
+
+                <!-- Form Section -->
+                <div class="form-card">
+                    <h5 class="mb-4"><i class="fas fa-cog" style="color: var(--mopo-primary); margin-right: 8px;"></i>Generate New Brief</h5>
+
+                    <form id="briefForm">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="movieSelect" class="form-label">Select Movie</label>
+                                <select id="movieSelect" class="form-select" required>
+                                    <option value="">-- Choose a movie --</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="budget" class="form-label">Marketing Budget (USD)</label>
+                                <input type="number" id="budget" class="form-control" placeholder="50000" step="1000" min="0" required>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="releaseDate" class="form-label">Release Date</label>
+                                <input type="date" id="releaseDate" class="form-control" required>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label for="distributionType" class="form-label">Distribution Type</label>
+                                <select id="distributionType" class="form-select" required>
+                                    <option value="">-- Select type --</option>
+                                    <option value="THEATRICAL">Theatrical Release</option>
+                                    <option value="STREAMING">Streaming Only</option>
+                                    <option value="HYBRID">Hybrid (Theatrical + Streaming)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="regions" class="form-label">Target Regions</label>
+                            <div id="regionsContainer" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;">
+                                <label><input type="checkbox" value="North America" class="region-checkbox"> North America</label>
+                                <label><input type="checkbox" value="Europe" class="region-checkbox"> Europe</label>
+                                <label><input type="checkbox" value="Asia" class="region-checkbox"> Asia</label>
+                                <label><input type="checkbox" value="Latin America" class="region-checkbox"> Latin America</label>
+                                <label><input type="checkbox" value="India" class="region-checkbox"> India</label>
+                                <label><input type="checkbox" value="Middle East" class="region-checkbox"> Middle East</label>
+                            </div>
+                        </div>
+
+                        <button type="button" onclick="generateBrief()" class="btn btn-primary-mopo mt-3">
+                            <i class="fas fa-sparkles" style="margin-right: 8px;"></i>Generate Marketing Brief
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div class="loading-spinner" id="loadingSpinner">
+                    <div class="spinner-border" style="color: var(--mopo-primary); width: 50px; height: 50px;" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-3" style="color: var(--mopo-muted);">Generating your marketing brief... This may take a minute.</p>
+                </div>
+
+                <!-- Results Section -->
+                <div class="results-section" id="resultsSection">
+                    <div class="mb-4">
+                        <button onclick="resetForm()" class="btn btn-outline-secondary btn-sm">
+                            <i class="fas fa-plus" style="margin-right: 8px;"></i>Generate Another Brief
+                        </button>
+                    </div>
+
+                    <!-- Executive Summary -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Executive Summary
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1000px;">
+                            <p class="mt-3" id="executiveSummary"></p>
+                        </div>
+                    </div>
+
+                    <!-- Target Audience -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Target Audience
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1000px;">
+                            <div class="mt-3">
+                                <h6 style="color: var(--mopo-primary); margin-top: 15px;">Primary Audience</h6>
+                                <div id="primaryAudience"></div>
+                            </div>
+                            <div>
+                                <h6 style="color: #6c757d; margin-top: 15px;">Secondary Audience</h6>
+                                <div id="secondaryAudience"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Key Messaging -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Key Messaging
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1000px;">
+                            <div class="mt-3">
+                                <h6>Tagline</h6>
+                                <p class="tagline-display" id="tagline"></p>
+
+                                <h6 style="margin-top: 15px;">Elevator Pitch</h6>
+                                <p id="elevatorPitch"></p>
+
+                                <h6 style="margin-top: 15px;">Press Angle</h6>
+                                <p id="pressAngle"></p>
+
+                                <h6 style="margin-top: 15px;">Social Hook</h6>
+                                <p id="socialHook"></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Channel Strategy -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Channel Strategy & Budget
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 2000px;">
+                            <div id="channelStrategy" class="mt-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- Campaign Timeline -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Campaign Timeline
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 2000px;">
+                            <div id="timeline" class="mt-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- Budget Allocation -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chart-pie"></i>
+                                Budget Allocation
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1000px;">
+                            <div id="budgetAllocation" class="mt-3"></div>
+                        </div>
+                    </div>
+
+                    <!-- Competitive Positioning -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Competitive Positioning
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1000px;">
+                            <p id="competitivePositioning" class="mt-3"></p>
+                        </div>
+                    </div>
+
+                    <!-- KPIs -->
+                    <div class="brief-card">
+                        <div class="collapsible-section" onclick="toggleSection(this)">
+                            <h5 style="margin: 0;">
+                                <i class="fas fa-chevron-down collapse-icon"></i>
+                                Key Performance Indicators (KPIs)
+                            </h5>
+                        </div>
+                        <div class="section-content" style="max-height: 1500px;">
+                            <div id="kpis" class="mt-3"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Load movies on page load
+        async function loadMovies() {
+            try {
+                const response = await fetch('/api/v1/movies');
+                const movies = await response.json();
+                const select = document.getElementById('movieSelect');
+                select.innerHTML = '<option value="">-- Choose a movie --</option>';
+                movies.forEach(movie => {
+                    const option = document.createElement('option');
+                    option.value = movie.id;
+                    option.textContent = movie.title;
+                    select.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading movies:', error);
+                alert('Error loading movies. Please refresh the page.');
+            }
+        }
+
+        async function generateBrief() {
+            const movieId = document.getElementById('movieSelect').value;
+            const budget = parseFloat(document.getElementById('budget').value);
+            const releaseDate = document.getElementById('releaseDate').value;
+            const distributionType = document.getElementById('distributionType').value;
+
+            const regions = Array.from(document.querySelectorAll('.region-checkbox:checked'))
+                .map(cb => cb.value);
+
+            if (!movieId || !budget || !releaseDate || !distributionType || regions.length === 0) {
+                alert('Please fill in all fields and select at least one region.');
+                return;
+            }
+
+            document.getElementById('loadingSpinner').classList.add('active');
+            document.getElementById('resultsSection').classList.remove('active');
+
+            try {
+                const response = await fetch(`/api/v1/marketing-brief/generate/${movieId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        budget: budget,
+                        targetRegions: regions,
+                        releaseDate: releaseDate,
+                        distributionType: distributionType
+                    })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    displayBrief(JSON.parse(data.data.briefJson));
+                    document.getElementById('resultsSection').classList.add('active');
+                } else {
+                    alert('Error generating brief: ' + data.error);
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error generating brief. Please try again.');
+            } finally {
+                document.getElementById('loadingSpinner').classList.remove('active');
+            }
+        }
+
+        function displayBrief(brief) {
+            // Executive Summary
+            document.getElementById('executiveSummary').textContent = brief.executiveSummary;
+
+            // Target Audience
+            const primary = brief.targetAudience.primary;
+            document.getElementById('primaryAudience').innerHTML = `
+                <p><strong>${primary.description}</strong></p>
+                <p><strong>Age Range:</strong> ${primary.ageRange}</p>
+                <p><strong>Interests:</strong> ${primary.interests.join(', ')}</p>
+            `;
+
+            const secondary = brief.targetAudience.secondary;
+            document.getElementById('secondaryAudience').innerHTML = `
+                <p><strong>${secondary.description}</strong></p>
+                <p><strong>Age Range:</strong> ${secondary.ageRange}</p>
+                <p><strong>Interests:</strong> ${secondary.interests.join(', ')}</p>
+            `;
+
+            // Key Messaging
+            document.getElementById('tagline').textContent = `"${brief.keyMessaging.tagline}"`;
+            document.getElementById('elevatorPitch').textContent = brief.keyMessaging.elevatorPitch;
+            document.getElementById('pressAngle').textContent = brief.keyMessaging.pressAngle;
+            document.getElementById('socialHook').textContent = brief.keyMessaging.socialHook;
+
+            // Channel Strategy
+            let channelsHtml = '';
+            brief.channelStrategy.forEach(channel => {
+                channelsHtml += `
+                    <div class="kpi-item">
+                        <h6 style="color: var(--mopo-primary); margin-bottom: 8px;">${channel.channel}</h6>
+                        <p><strong>Budget Allocation:</strong> ${channel.budget_pct}%</p>
+                        <p><strong>Timing:</strong> ${channel.timing}</p>
+                        <p><strong>Tactics:</strong></p>
+                        <ul style="margin-bottom: 0;">
+                            ${channel.tactics.map(t => `<li>${t}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+            document.getElementById('channelStrategy').innerHTML = channelsHtml;
+
+            // Timeline
+            let timelineHtml = '';
+            brief.timeline.forEach(phase => {
+                timelineHtml += `
+                    <div class="timeline-item">
+                        <div class="phase-badge">${phase.phase}</div>
+                        <p><strong>Weeks:</strong> ${phase.weeks}</p>
+                        <p><strong>Activities:</strong></p>
+                        <ul style="margin-bottom: 0;">
+                            ${phase.activities.map(a => `<li>${a}</li>`).join('')}
+                        </ul>
+                    </div>
+                `;
+            });
+            document.getElementById('timeline').innerHTML = timelineHtml;
+
+            // Budget Allocation
+            let budgetHtml = `<p><strong>Total Budget:</strong> $${brief.budgetAllocation.total.toLocaleString()}</p>`;
+            budgetHtml += '<p style="margin-top: 15px;"><strong>Breakdown:</strong></p>';
+            brief.budgetAllocation.breakdown.forEach(item => {
+                const percentage = (item.amount / brief.budgetAllocation.total * 100).toFixed(1);
+                budgetHtml += `
+                    <div style="margin-bottom: 15px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                            <span>${item.category}</span>
+                            <span style="color: var(--mopo-primary); font-weight: 600;">$${item.amount.toLocaleString()}</span>
+                        </div>
+                        <div class="budget-bar">
+                            <div class="budget-fill" style="width: ${percentage}%"></div>
+                        </div>
+                        <small style="color: var(--mopo-muted);">${percentage}%</small>
+                    </div>
+                `;
+            });
+            document.getElementById('budgetAllocation').innerHTML = budgetHtml;
+
+            // Competitive Positioning
+            document.getElementById('competitivePositioning').textContent = brief.competitivePositioning;
+
+            // KPIs
+            let kpisHtml = '';
+            brief.kpis.forEach(kpi => {
+                kpisHtml += `
+                    <div class="kpi-item">
+                        <h6 style="color: var(--mopo-primary); margin-bottom: 8px;">${kpi.metric}</h6>
+                        <p><strong>Target:</strong> ${kpi.target}</p>
+                        <p><strong>Measurement:</strong> ${kpi.measurement}</p>
+                    </div>
+                `;
+            });
+            document.getElementById('kpis').innerHTML = kpisHtml;
+        }
+
+        function toggleSection(element) {
+            element.classList.toggle('collapsed');
+            const content = element.parentElement.querySelector('.section-content');
+            if (element.classList.contains('collapsed')) {
+                content.style.maxHeight = '0';
+            } else {
+                content.style.maxHeight = content.scrollHeight + 'px';
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('briefForm').reset();
+            document.getElementById('resultsSection').classList.remove('active');
+            document.getElementById('loadingSpinner').classList.remove('active');
+        }
+
+        // Initialize on page load
+        window.addEventListener('DOMContentLoaded', loadMovies);
+    </script>
+</body>
+</html>

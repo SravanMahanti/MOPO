@@ -47,4 +47,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     @Query("SELECT DISTINCT m.language FROM Movie m WHERE m.language IS NOT NULL")
     List<String> findDistinctLanguageStrings();
+
+    @Query("SELECT m FROM Movie m WHERE m.director = :director AND m.id <> :excludeId")
+    List<Movie> findByDirectorAndIdNot(@Param("director") String director, @Param("excludeId") Long excludeId);
 }

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .campaign-hero {
@@ -242,8 +243,9 @@
 
     <!-- Campaign Hero -->
     <div class="campaign-hero">
-        <img th:src="${campaign.imageUrl != null && !campaign.imageUrl.isEmpty()} ? ${campaign.imageUrl} : '/img/mopo-logo.svg'"
-             class="campaign-hero-img" th:alt="${campaign.title}">
+        <img th:src="${@posterResolutionService.resolveCampaignPoster(campaign)}"
+             class="campaign-hero-img" th:alt="${campaign.title}"
+             onerror="this.onerror=null;this.src='/img/campaign-poster-fallback.svg';">
         <div class="campaign-hero-overlay">
             <span class="campaign-type-badge" th:text="${campaignService.getCampaignTypeLabel(campaign.campaignType)}">Prize Type</span>
             <h1 class="text-white display-5 fw-bold mb-2" th:text="${campaign.title}">Campaign Title</h1>

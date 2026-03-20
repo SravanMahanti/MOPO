@@ -8,6 +8,8 @@ import com.mopo.entity.User;
 import com.mopo.repository.SupercutRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -370,6 +372,36 @@ public class SupercutService {
 
     public Optional<Supercut> findById(Long id) {
         return supercutRepository.findById(id);
+    }
+
+    /**
+     * Resolve the processed MP4 on disk for secure streaming to the browser.
+     * Rejects paths outside {@link #OUTPUT_DIR} to prevent path traversal.
+     * Remote URLs are not returned here — the UI should use the URL directly.
+     */
+    public Optional<Resource> getProcessedVideoResource(Long supercutId) {
+        Optional<Supercut> opt = supercutRepository.findById(supercutId);
+        if (opt.isEmpty()) {
+            return Optional.empty();
+        }
+        String stored = opt.get().getProcessedVideoUrl();
+        if (stored == null || stored.isBlank()) {
+            return Optional.empty();
+        }
+        if (stored.startsWith("http://") || stored.startsWith("https://")) {
+            return Optional.empty();
+        }
+        Path baseDir = Path.of(OUTPUT_DIR).toAbsolutePath().normalize();
+        Path filePath = Path.of(stored).toAbsolutePath().normalize();
+        if (!filePath.startsWith(baseDir)) {
+            logger.warn("Blocked processed video path outside output dir for supercut {}: {}", supercutId, stored);
+            return Optional.empty();
+        }
+        if (!Files.isRegularFile(filePath)) {
+            logger.warn("Processed video file missing for supercut {}: {}", supercutId, filePath);
+            return Optional.empty();
+        }
+        return Optional.of(new FileSystemResource(filePath));
     }
 
     public List<Supercut> findByPromotionId(Long promotionId) {

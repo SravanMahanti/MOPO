@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .detail-card {
@@ -168,7 +169,7 @@
             <a href="/b2b/dashboard" class="sidebar-link">
                 <i class="fas fa-tachometer-alt"></i> Dashboard
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/dashboard#promotions-section" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
             </a>
             <a href="/b2b/campaigns" class="sidebar-link">
@@ -177,10 +178,10 @@
             <a href="/b2b/supercuts" class="sidebar-link active">
                 <i class="fas fa-cut"></i> Supercuts
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/analytics" class="sidebar-link">
                 <i class="fas fa-chart-line"></i> Analytics
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/billing" class="sidebar-link">
                 <i class="fas fa-cog"></i> Settings
             </a>
         </div>
@@ -233,10 +234,10 @@
             <div class="row">
                 <div class="col-md-8">
                     <!-- Video Preview -->
-                    <div class="video-container mb-4" th:if="${supercut.processedVideoUrl != null}">
+                    <div class="video-container mb-4" th:if="${videoPlaybackUrl != null}">
                         <h6 class="text-muted mb-3"><i class="fas fa-video me-2"></i> Processed Video</h6>
-                        <video controls>
-                            <source th:src="${supercut.processedVideoUrl}" type="video/mp4">
+                        <video controls preload="metadata">
+                            <source th:src="${videoPlaybackUrl}" type="video/mp4">
                             Your browser does not support the video tag.
                         </video>
                     </div>

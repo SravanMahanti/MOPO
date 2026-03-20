@@ -1,5 +1,7 @@
 package com.mopo.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mopo.entity.*;
 import com.mopo.repository.MovieRepository;
 import com.mopo.repository.TheatreRepository;
@@ -8,6 +10,7 @@ import com.mopo.service.BoxOfficeService;
 import com.mopo.service.MovieTalkService;
 import com.mopo.service.PiracyDetectionService;
 import com.mopo.service.TmdbService;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +23,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,6 +34,9 @@ import java.util.Optional;
 @RequestMapping("/b2b/analytics")
 public class AnalyticsController {
 
+    /** Max rows rendered on piracy detail (export still includes all). */
+    private static final int PIRACY_DETAIL_PAGE_SIZE = 250;
+
     private final BoxOfficeService boxOfficeService;
     private final PiracyDetectionService piracyDetectionService;
     private final MovieTalkService movieTalkService;
@@ -35,6 +44,7 @@ public class AnalyticsController {
     private final MovieRepository movieRepository;
     private final TheatreRepository theatreRepository;
     private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
 
     public AnalyticsController(BoxOfficeService boxOfficeService, 
                                PiracyDetectionService piracyDetectionService,
@@ -42,7 +52,8 @@ public class AnalyticsController {
                                TmdbService tmdbService,
                                MovieRepository movieRepository,
                                TheatreRepository theatreRepository,
-                               UserRepository userRepository) {
+                               UserRepository userRepository,
+                               ObjectMapper objectMapper) {
         this.boxOfficeService = boxOfficeService;
         this.piracyDetectionService = piracyDetectionService;
         this.movieTalkService = movieTalkService;
@@ -50,6 +61,7 @@ public class AnalyticsController {
         this.movieRepository = movieRepository;
         this.theatreRepository = theatreRepository;
         this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
     }
 
     // ============ Box Office Analytics ============
@@ -73,9 +85,24 @@ public class AnalyticsController {
         }
         
         model.addAttribute("movie", movieOpt.get());
-        model.addAttribute("analytics", boxOfficeService.getBoxOfficeAnalytics(movieId));
+        Map<String, Object> analytics = boxOfficeService.getBoxOfficeAnalytics(movieId);
+        model.addAttribute("analytics", analytics);
         model.addAttribute("salesHistory", boxOfficeService.getSalesHistory(movieId));
-        
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+
+        // Chart data as JSON — avoids th:inline JavaScript breaking on BigDecimal / complex types
+        try {
+            Map<String, Object> charts = new LinkedHashMap<>();
+            charts.put("chartDates", analytics.getOrDefault("chartDates", Collections.emptyList()));
+            charts.put("chartRevenue", analytics.getOrDefault("chartRevenue", Collections.emptyList()));
+            charts.put("chartTickets", analytics.getOrDefault("chartTickets", Collections.emptyList()));
+            charts.put("cityBreakdown", analytics.getOrDefault("cityBreakdown", Collections.emptyList()));
+            model.addAttribute("boxOfficeChartsJson", objectMapper.writeValueAsString(charts));
+        } catch (JsonProcessingException e) {
+            model.addAttribute("boxOfficeChartsJson",
+                    "{\"chartDates\":[],\"chartRevenue\":[],\"chartTickets\":[],\"cityBreakdown\":[]}");
+        }
+
         return "b2b/analytics/box-office-detail";
     }
 
@@ -100,9 +127,27 @@ public class AnalyticsController {
         }
         
         model.addAttribute("movie", movieOpt.get());
-        model.addAttribute("reports", piracyDetectionService.getReportsForMovie(movieId));
-        model.addAttribute("statistics", piracyDetectionService.getPiracyStatistics(movieId));
-        
+
+        Page<PiracyReport> reportPage = piracyDetectionService.getReportsPageForMovie(movieId, 0, PIRACY_DETAIL_PAGE_SIZE);
+        model.addAttribute("reports", reportPage.getContent());
+        model.addAttribute("reportsTotalCount", reportPage.getTotalElements());
+        model.addAttribute("reportsTruncated", reportPage.getTotalElements() > reportPage.getNumberOfElements());
+
+        Map<String, Object> statistics = piracyDetectionService.getPiracyStatistics(movieId);
+        model.addAttribute("statistics", statistics);
+
+        try {
+            Object ct = statistics.get("byContentType");
+            Object rl = statistics.get("byRiskLevel");
+            model.addAttribute("byContentTypeChartJson",
+                    objectMapper.writeValueAsString(ct != null ? ct : Collections.emptyMap()));
+            model.addAttribute("byRiskLevelChartJson",
+                    objectMapper.writeValueAsString(rl != null ? rl : Collections.emptyMap()));
+        } catch (JsonProcessingException e) {
+            model.addAttribute("byContentTypeChartJson", "{}");
+            model.addAttribute("byRiskLevelChartJson", "{}");
+        }
+
         return "b2b/analytics/piracy-detail";
     }
 
@@ -159,11 +204,46 @@ public class AnalyticsController {
             return "redirect:/b2b/analytics/movie-talk";
         }
         
-        model.addAttribute("movie", movieOpt.get());
-        model.addAttribute("ratings", movieTalkService.getRatingsForMovie(movieId));
-        model.addAttribute("summary", movieTalkService.getMovieTalkSummary(movieId));
-        
+        Movie movie = movieOpt.get();
+        List<MovieRating> ratings = movieTalkService.getRatingsForMovie(movieId);
+        Map<String, Object> summary = movieTalkService.getMovieTalkSummary(movieId);
+
+        model.addAttribute("movie", movie);
+        model.addAttribute("ratings", ratings);
+        model.addAttribute("summary", summary);
+        try {
+            model.addAttribute("movieTalkChartsJson", buildMovieTalkChartsJson(ratings, summary));
+        } catch (JsonProcessingException e) {
+            model.addAttribute("movieTalkChartsJson", "{\"ratings\":[],\"twitter\":{}}");
+        }
+        model.addAttribute("movies", boxOfficeService.getAllMovies());
+
         return "b2b/analytics/movie-talk-detail";
+    }
+
+    /**
+     * Chart-only JSON for the movie-talk detail page. Avoids th:inline serialization of JPA entities
+     * (nested Movie, LocalDateTime) which can break rendering or produce invalid JavaScript.
+     */
+    private String buildMovieTalkChartsJson(List<MovieRating> ratings, Map<String, Object> summary)
+            throws JsonProcessingException {
+        List<Map<String, Object>> chartRatings = new ArrayList<>();
+        for (MovieRating r : ratings) {
+            if (r.getRating() != null && r.getSource() != null && !r.getSource().isBlank()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("source", r.getSource());
+                row.put("rating", r.getRating());
+                chartRatings.add(row);
+            }
+        }
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("ratings", chartRatings);
+        Map<String, Object> twitter = new LinkedHashMap<>();
+        twitter.put("positivePct", summary.get("twitterPositivePct"));
+        twitter.put("neutralPct", summary.get("twitterNeutralPct"));
+        twitter.put("negativePct", summary.get("twitterNegativePct"));
+        root.put("twitter", twitter);
+        return objectMapper.writeValueAsString(root);
     }
 
     @PostMapping("/movie-talk/{movieId}/refresh")

@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .hero-section {
@@ -806,8 +807,10 @@
                 <a th:href="@{/b2c/promotions/{id}(id=${promo.id})}" class="text-decoration-none">
                     <div class="card promo-card h-100">
                         <div class="promo-image-wrap">
-                            <img th:src="${promo.imageUrl != null && !promo.imageUrl.isEmpty()} ? ${promo.imageUrl} : '/img/mopo-logo.svg'"
-                                 class="promo-image" th:alt="${promo.title}">
+                            <img th:src="${@posterResolutionService.resolvePromotionPoster(promo)}"
+                                 class="promo-image" th:alt="${promo.title}"
+                                 loading="lazy"
+                                 onerror="this.onerror=null;this.src='/img/campaign-poster-fallback.svg';">
                             <span class="promo-badge" th:if="${iterStat.index < 3}">
                                 <i class="fas fa-fire me-1"></i> HOT
                             </span>

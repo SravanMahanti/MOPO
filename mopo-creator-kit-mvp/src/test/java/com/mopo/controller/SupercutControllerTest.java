@@ -19,6 +19,10 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -179,6 +183,31 @@ class SupercutControllerTest {
         mockMvc.perform(get("/b2b/supercuts/999"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/b2b/supercuts"));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testStreamProcessedVideo() throws Exception {
+        Path dir = Path.of(System.getProperty("java.io.tmpdir"), "mopo-supercuts");
+        Files.createDirectories(dir);
+        Path file = dir.resolve("test-supercut-" + UUID.randomUUID() + ".mp4");
+        Files.write(file, new byte[]{0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70}); // minimal ftyp-ish bytes
+
+        Supercut supercut = new Supercut("Stream Test", "https://example.com/video.mp4", 0, 10);
+        supercut.setStatus(SupercutStatus.READY);
+        supercut.setProcessedVideoUrl(file.toAbsolutePath().toString());
+        supercut = supercutRepository.save(supercut);
+
+        mockMvc.perform(get("/b2b/supercuts/" + supercut.getId() + "/video"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "video/mp4"));
+    }
+
+    @Test
+    @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
+    void testStreamProcessedVideoNotFound() throws Exception {
+        mockMvc.perform(get("/b2b/supercuts/999999/video"))
+                .andExpect(status().isNotFound());
     }
 
     @Test

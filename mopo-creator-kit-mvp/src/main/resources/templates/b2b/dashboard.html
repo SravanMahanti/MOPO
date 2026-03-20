@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .dashboard-header {
@@ -159,7 +160,7 @@
             <a href="/b2b/dashboard" class="sidebar-link active">
                 <i class="fas fa-tachometer-alt"></i> Dashboard
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/dashboard#promotions-section" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
             </a>
             <a href="/b2b/campaigns" class="sidebar-link">
@@ -171,7 +172,7 @@
             
             <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
             <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">Analytics Suite</div>
-            
+
             <a href="/b2b/analytics" class="sidebar-link">
                 <i class="fas fa-chart-pie"></i> Overview
             </a>
@@ -184,12 +185,22 @@
             <a href="/b2b/analytics/movie-talk" class="sidebar-link">
                 <i class="fas fa-comments"></i> Movie Talk
             </a>
-            
+
+            <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
+            <div style="padding: 10px 20px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: var(--mopo-muted);">AI Features</div>
+
+            <a href="/b2b/release-timing" class="sidebar-link">
+                <i class="fas fa-calendar-check"></i> Release Timing
+            </a>
+            <a href="/b2b/audience-dna" class="sidebar-link">
+                <i class="fas fa-dna"></i> Audience DNA
+            </a>
+
             <div style="border-top: 1px solid rgba(255,255,255,0.1); margin: 15px 0;"></div>
             <a href="/b2b/billing" class="sidebar-link">
                 <i class="fas fa-credit-card"></i> Billing
             </a>
-            <a href="#" class="sidebar-link">
+            <a href="/b2b/billing" class="sidebar-link">
                 <i class="fas fa-cog"></i> Settings
             </a>
         </div>
@@ -238,15 +249,17 @@
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-3">
+            <div id="promotions-section" class="d-flex justify-content-between align-items-center mb-3">
                 <h4 class="text-white mb-0"><i class="fas fa-film me-2"></i> Your Promotions</h4>
             </div>
 
             <div class="row">
                 <div class="col-md-4 mb-4" th:each="promo : ${promotions}">
                     <div class="card promotion-card h-100">
-                        <img th:src="${promo.imageUrl != null && !promo.imageUrl.isEmpty()} ? ${promo.imageUrl} : '/img/mopo-logo.svg'" 
-                             class="promotion-img" th:alt="${promo.title}">
+                        <img th:src="${@posterResolutionService.resolvePromotionPoster(promo)}"
+                             class="promotion-img" th:alt="${promo.title}"
+                             loading="lazy"
+                             onerror="this.onerror=null;this.src='/img/campaign-poster-fallback.svg';">
                         <div class="card-body">
                             <h5 class="card-title text-warning" th:text="${promo.title}">Promotion Title</h5>
                             <p class="card-text text-muted small" th:text="${promo.description}">Description</p>

@@ -12,13 +12,13 @@ import static org.mockito.Mockito.*;
 class AiPiracyAnalysisServiceTest {
 
     private AiPiracyAnalysisService service;
-    private ClaudeService claudeService;
+    private AiProviderService aiProviderService;
 
     @BeforeEach
     void setUp() {
-        claudeService = mock(ClaudeService.class);
-        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.empty());
-        service = new AiPiracyAnalysisService(claudeService, new ObjectMapper());
+        aiProviderService = mock(AiProviderService.class);
+        when(aiProviderService.sendMessage(anyString(), anyString())).thenReturn(Optional.empty());
+        service = new AiPiracyAnalysisService(aiProviderService, new ObjectMapper());
     }
 
     // -----------------------------------------------------------------------
@@ -234,7 +234,7 @@ class AiPiracyAnalysisServiceTest {
               "analysisSummary": "1337x.to is a well-known torrent index."
             }
             """;
-        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
+        when(aiProviderService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
 
         AiPiracyAnalysisService.AiAnalysisResult result =
             service.analyze("https://1337x.to/movie", "1337x.to", "Movie Torrent", "seeds peers");
@@ -257,7 +257,7 @@ class AiPiracyAnalysisServiceTest {
               "analysisSummary": "Netflix is a legitimate streaming platform."
             }
             """;
-        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
+        when(aiProviderService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(llmJson));
 
         AiPiracyAnalysisService.AiAnalysisResult result =
             service.analyze("https://netflix.com/movie", "netflix.com", "Watch on Netflix", "Official");
@@ -269,7 +269,7 @@ class AiPiracyAnalysisServiceTest {
 
     @Test
     void testFallsBackToHeuristicWhenLlmReturnsGarbage() {
-        when(claudeService.sendMessage(anyString(), anyString())).thenReturn(Optional.of("not valid json at all"));
+        when(aiProviderService.sendMessage(anyString(), anyString())).thenReturn(Optional.of("not valid json at all"));
 
         AiPiracyAnalysisService.AiAnalysisResult result =
             service.analyze("https://1337x.to/movie", "1337x.to", "Torrent Download", null);
@@ -280,7 +280,7 @@ class AiPiracyAnalysisServiceTest {
 
     @Test
     void testFallsBackToHeuristicWhenLlmThrows() {
-        when(claudeService.sendMessage(anyString(), anyString())).thenThrow(new RuntimeException("API error"));
+        when(aiProviderService.sendMessage(anyString(), anyString())).thenThrow(new RuntimeException("API error"));
 
         AiPiracyAnalysisService.AiAnalysisResult result =
             service.analyze("https://piratebay.org/movie", "piratebay", "Full Movie", null);

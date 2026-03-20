@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 class SmartSupercutServiceTest {
 
@@ -195,12 +196,12 @@ class SmartSupercutServiceTest {
         OpenAiConfig openAiConfig = new OpenAiConfig();
         WhisperService whisperService = new WhisperService(openAiConfig, objectMapper);
         SceneDetectionService sceneDetectionService = new SceneDetectionService();
-        ClaudeService claudeService = new ClaudeService();
+        AiProviderService aiProviderService = mock(AiProviderService.class);
         ClaudeConfig claudeConfig = new ClaudeConfig();
         SupercutService supercutService = new SupercutService(null, null);
 
         return new SmartSupercutService(
-                whisperService, sceneDetectionService, claudeService, claudeConfig,
+                whisperService, sceneDetectionService, aiProviderService, claudeConfig,
                 supercutService, null, null, objectMapper);
     }
 }

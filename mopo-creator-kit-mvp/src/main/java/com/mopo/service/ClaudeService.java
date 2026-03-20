@@ -29,6 +29,10 @@ public class ClaudeService {
     @Autowired
     private ObjectMapper objectMapper;
 
+    public boolean isConfigured() {
+        return claudeConfig != null && claudeConfig.isConfigured();
+    }
+
     /**
      * Send a prompt to the Claude API and return the text response.
      * Returns empty if Claude is not configured or the call fails.

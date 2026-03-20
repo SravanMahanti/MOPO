@@ -5,6 +5,8 @@ import com.mopo.entity.Movie;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,6 +17,8 @@ public interface PiracyReportRepository extends JpaRepository<PiracyReport, Long
     List<PiracyReport> findByMovie(Movie movie);
     
     List<PiracyReport> findByMovieOrderByDetectedAtDesc(Movie movie);
+
+    Page<PiracyReport> findByMovieOrderByDetectedAtDesc(Movie movie, Pageable pageable);
     
     List<PiracyReport> findByReportBatchId(String reportBatchId);
     

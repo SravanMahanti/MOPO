@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/css/themes.css">
     <link rel="stylesheet" href="/css/design-system.css">
     <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/mopo-theme.css">
     <script src="/js/theme.js"></script>
     <style>
         .promo-hero { position: relative; min-height: 400px; display: flex; align-items: flex-end; background-size: cover; background-position: center; border-radius: 20px; overflow: hidden; margin-top: 30px; }
@@ -62,7 +63,9 @@
         <i class="fas fa-arrow-left me-2"></i> Back to Promotions
     </a>
 
-    <div class="promo-hero" th:style="'background-image: url(' + (${promotion.imageUrl != null && !promotion.imageUrl.isEmpty()} ? ${promotion.imageUrl} : '/img/mopo-logo.svg') + ')'">
+    <div class="promo-hero"
+         th:with="heroPoster=${@posterResolutionService.resolvePromotionPoster(promotion)}"
+         th:style="|background-image: url('${heroPoster}');|">
         <div class="promo-hero-content">
             <span class="promo-badge"><i class="fas fa-fire me-1"></i> Active Promotion</span>
             <h1 class="promo-title" th:text="${promotion.title}">Promotion Title</h1>
