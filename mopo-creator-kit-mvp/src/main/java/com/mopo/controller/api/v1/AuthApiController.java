@@ -48,12 +48,16 @@ public class AuthApiController {
     public ResponseEntity<ApiResponse<AuthResponse>> login(@RequestBody Map<String, String> request) {
         try {
             String email = request.get("email");
+            if (email == null || email.isBlank()) {
+                email = request.get("username");
+            }
             String password = request.get("password");
 
-            if (email == null || password == null) {
+            if (email == null || email.isBlank() || password == null) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("Email and password are required"));
             }
+            email = email.trim();
 
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));
@@ -61,7 +65,8 @@ public class AuthApiController {
             String token = jwtTokenProvider.generateToken(authentication);
             String refreshToken = jwtTokenProvider.generateRefreshToken(authentication);
 
-            User user = userRepository.findByEmail(email).orElseThrow();
+            // Use canonical email from SecurityContext (matches DB casing)
+            User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
             AuthResponse authResponse = new AuthResponse(token, refreshToken, jwtExpirationMs / 1000, UserDto.from(user));
 
             return ResponseEntity.ok(ApiResponse.ok(authResponse));
@@ -85,13 +90,15 @@ public class AuthApiController {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("Name, email, and password are required"));
             }
+            email = email.trim();
+            name = name.trim();
 
             if ("b2b".equals(type) && (companyName == null || companyName.trim().isEmpty())) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("Company name is required for studio registration"));
             }
 
-            if (userRepository.existsByEmail(email)) {
+            if (userRepository.existsByEmailIgnoreCase(email)) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("An account with this email already exists"));
             }

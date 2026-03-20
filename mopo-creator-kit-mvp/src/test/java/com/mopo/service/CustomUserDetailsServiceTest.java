@@ -37,7 +37,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testLoadUserByUsernameForB2BUser() {
-        when(userRepository.findByEmail("studio@mopo.com")).thenReturn(Optional.of(b2bUser));
+        when(userRepository.findByEmailIgnoreCase("studio@mopo.com")).thenReturn(Optional.of(b2bUser));
 
         UserDetails userDetails = customUserDetailsService.loadUserByUsername("studio@mopo.com");
 
@@ -50,7 +50,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testLoadUserByUsernameForB2CUser() {
-        when(userRepository.findByEmail("fan@mopo.com")).thenReturn(Optional.of(b2cUser));
+        when(userRepository.findByEmailIgnoreCase("fan@mopo.com")).thenReturn(Optional.of(b2cUser));
 
         UserDetails userDetails = customUserDetailsService.loadUserByUsername("fan@mopo.com");
 
@@ -63,7 +63,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testLoadUserByUsernameNotFound() {
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("nonexistent@example.com")).thenReturn(Optional.empty());
 
         assertThrows(UsernameNotFoundException.class, () -> 
             customUserDetailsService.loadUserByUsername("nonexistent@example.com")
@@ -72,7 +72,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testLoadUserByUsernameExceptionMessage() {
-        when(userRepository.findByEmail("nonexistent@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmailIgnoreCase("nonexistent@example.com")).thenReturn(Optional.empty());
 
         UsernameNotFoundException exception = assertThrows(UsernameNotFoundException.class, () -> 
             customUserDetailsService.loadUserByUsername("nonexistent@example.com")
@@ -83,7 +83,7 @@ class CustomUserDetailsServiceTest {
 
     @Test
     void testUserHasSingleAuthority() {
-        when(userRepository.findByEmail("studio@mopo.com")).thenReturn(Optional.of(b2bUser));
+        when(userRepository.findByEmailIgnoreCase("studio@mopo.com")).thenReturn(Optional.of(b2bUser));
 
         UserDetails userDetails = customUserDetailsService.loadUserByUsername("studio@mopo.com");
 
