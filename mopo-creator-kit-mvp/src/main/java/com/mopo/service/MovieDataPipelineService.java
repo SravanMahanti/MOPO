@@ -36,8 +36,10 @@ public class MovieDataPipelineService {
     @Value("${tmdb.image-base-url:https://image.tmdb.org/t/p}")
     private String imageBaseUrl;
 
+    @Value("${mopo.movie-pipeline.import-max-pages:5}")
+    private int importMaxPages;
+
     private static final int MOVIES_PER_REGION = 150;
-    private static final int MAX_PAGES = 5;
 
     // Region configuration: (region_code, language_code, display_name)
     private static final Map<String, RegionConfig> REGIONS = new LinkedHashMap<>();
@@ -106,7 +108,8 @@ public class MovieDataPipelineService {
     private int importMoviesFromEndpoint(RegionConfig region, String endpoint, Set<Integer> alreadyImported) {
         int imported = 0;
 
-        for (int page = 1; page <= MAX_PAGES; page++) {
+        int maxPages = Math.max(1, Math.min(importMaxPages, 20));
+        for (int page = 1; page <= maxPages; page++) {
             try {
                 String url = UriComponentsBuilder.fromHttpUrl(baseUrl + endpoint)
                         .queryParam("api_key", apiKey)
@@ -134,7 +137,7 @@ public class MovieDataPipelineService {
                     }
 
                     // Check if exists in database
-                    if (movieRepository.findByTmdbId(item.id).isPresent()) {
+                    if (movieRepository.existsByTmdbId(item.id)) {
                         alreadyImported.add(item.id);
                         continue;
                     }
@@ -233,7 +236,7 @@ public class MovieDataPipelineService {
      */
     @Transactional
     public Optional<Movie> refreshMovieFromTmdb(int tmdbId) {
-        Optional<Movie> existing = movieRepository.findByTmdbId(tmdbId);
+        Optional<Movie> existing = movieRepository.findFirstByTmdbIdOrderByIdAsc(tmdbId);
         if (existing.isEmpty()) {
             return Optional.empty();
         }

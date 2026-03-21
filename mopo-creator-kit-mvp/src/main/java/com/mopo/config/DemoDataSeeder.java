@@ -44,6 +44,7 @@ public class DemoDataSeeder implements CommandLineRunner {
     private final DiscussionThreadRepository discussionThreadRepository;
     private final FanTheoryRepository fanTheoryRepository;
     private final BehindTheScenesRepository behindTheScenesRepository;
+    private final SceneReactionRepository sceneReactionRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DemoDataSeeder(UserRepository userRepository,
@@ -63,6 +64,7 @@ public class DemoDataSeeder implements CommandLineRunner {
                           DiscussionThreadRepository discussionThreadRepository,
                           FanTheoryRepository fanTheoryRepository,
                           BehindTheScenesRepository behindTheScenesRepository,
+                          SceneReactionRepository sceneReactionRepository,
                           PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.promotionRepository = promotionRepository;
@@ -81,6 +83,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         this.discussionThreadRepository = discussionThreadRepository;
         this.fanTheoryRepository = fanTheoryRepository;
         this.behindTheScenesRepository = behindTheScenesRepository;
+        this.sceneReactionRepository = sceneReactionRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -115,6 +118,14 @@ public class DemoDataSeeder implements CommandLineRunner {
                     passwordEncoder.encode("fan123"),
                     UserRole.B2C_USER, null));
         }
+
+        if (!userRepository.existsByEmail("admin@mopo.com")) {
+            userRepository.save(new User(
+                    "MOPO Admin", "admin@mopo.com",
+                    passwordEncoder.encode("admin123"),
+                    UserRole.ADMIN, null));
+            log.info("Demo admin created: admin@mopo.com (use for POST /api/v1/admin/import-movies)");
+        }
         return studio;
     }
 
@@ -147,8 +158,23 @@ public class DemoDataSeeder implements CommandLineRunner {
             seedTheatresAndTicketSales(pushpa2);
             seedMovieRatings(pushpa2);
             seedPiracyReports(pushpa2);
-            seedAdditionalMovies();
         }
+        // Idempotent: fills catalog even if DB already had movies (e.g. partial import).
+        seedRegionalBlockbustersIfAbsent();
+        seedInternationalCatalogForB2cAiIfAbsent();
+        seedB2cAiSampleReactions();
+    }
+
+    /** Skip insert when title already exists (exact match). Uses existsByTitle so duplicate rows do not crash. */
+    private void saveMovieIfAbsent(Movie movie) {
+        if (movie.getTitle() == null || movie.getTitle().isBlank()) {
+            return;
+        }
+        if (movieRepository.existsByTitle(movie.getTitle())) {
+            return;
+        }
+        movieRepository.save(movie);
+        log.info("Demo catalog: added movie \"{}\"", movie.getTitle());
     }
 
     private Movie createPushpa2() {
@@ -289,7 +315,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
     }
 
-    private void seedAdditionalMovies() {
+    private void seedRegionalBlockbustersIfAbsent() {
         Movie rrr = new Movie();
         rrr.setTitle("RRR");
         rrr.setDescription("A fictitious story about two legendary revolutionaries and their journey away from home before they started fighting for their country in the 1920s.");
@@ -306,7 +332,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         rrr.setTmdbRating(7.8);
         rrr.setTmdbVoteCount(3800);
         rrr.setPopularity(85.0);
-        movieRepository.save(rrr);
+        saveMovieIfAbsent(rrr);
 
         Movie baahubali2 = new Movie();
         baahubali2.setTitle("Baahubali 2: The Conclusion");
@@ -323,7 +349,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         baahubali2.setTmdbRating(7.4);
         baahubali2.setTmdbVoteCount(2900);
         baahubali2.setPopularity(72.0);
-        movieRepository.save(baahubali2);
+        saveMovieIfAbsent(baahubali2);
 
         Movie kgf2 = new Movie();
         kgf2.setTitle("KGF: Chapter 2");
@@ -340,7 +366,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         kgf2.setTmdbRating(7.5);
         kgf2.setTmdbVoteCount(1500);
         kgf2.setPopularity(68.0);
-        movieRepository.save(kgf2);
+        saveMovieIfAbsent(kgf2);
 
         Movie jawan = new Movie();
         jawan.setTitle("Jawan");
@@ -357,7 +383,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         jawan.setTmdbRating(7.1);
         jawan.setTmdbVoteCount(1200);
         jawan.setPopularity(60.0);
-        movieRepository.save(jawan);
+        saveMovieIfAbsent(jawan);
 
         Movie animal = new Movie();
         animal.setTitle("Animal");
@@ -374,7 +400,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         animal.setTmdbRating(6.8);
         animal.setTmdbVoteCount(800);
         animal.setPopularity(55.0);
-        movieRepository.save(animal);
+        saveMovieIfAbsent(animal);
 
         Movie vikram = new Movie();
         vikram.setTitle("Vikram");
@@ -391,7 +417,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         vikram.setTmdbRating(7.6);
         vikram.setTmdbVoteCount(1100);
         vikram.setPopularity(62.0);
-        movieRepository.save(vikram);
+        saveMovieIfAbsent(vikram);
 
         Movie pathaan = new Movie();
         pathaan.setTitle("Pathaan");
@@ -408,7 +434,189 @@ public class DemoDataSeeder implements CommandLineRunner {
         pathaan.setTmdbRating(6.9);
         pathaan.setTmdbVoteCount(900);
         pathaan.setPopularity(58.0);
-        movieRepository.save(pathaan);
+        saveMovieIfAbsent(pathaan);
+    }
+
+    /**
+     * Extra English/international titles so mood-journey genre heuristics (comedy, drama, horror, etc.)
+     * and mobile search always return something useful. All ratings &gt; 6.5 for MoodJourneyService filters.
+     */
+    private void seedInternationalCatalogForB2cAiIfAbsent() {
+        Movie m;
+
+        m = new Movie();
+        m.setTitle("The Dark Knight");
+        m.setDescription("Batman raises the stakes in his war on crime with the help of Lt. Jim Gordon and DA Harvey Dent.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg");
+        m.setGenre("Action, Crime, Drama, Thriller");
+        m.setLanguage("English");
+        m.setDirector("Christopher Nolan");
+        m.setCast("Christian Bale, Heath Ledger, Aaron Eckhart");
+        m.setReleaseDate(LocalDate.of(2008, 7, 18));
+        m.setRuntimeMinutes(152);
+        m.setCertification("PG-13");
+        m.setTmdbRating(9.0);
+        m.setPopularity(88.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Inception");
+        m.setDescription("A thief who steals corporate secrets through dream-sharing technology is offered a chance at redemption.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg");
+        m.setGenre("Action, Sci-Fi, Thriller");
+        m.setLanguage("English");
+        m.setDirector("Christopher Nolan");
+        m.setCast("Leonardo DiCaprio, Joseph Gordon-Levitt, Ellen Page");
+        m.setReleaseDate(LocalDate.of(2010, 7, 16));
+        m.setRuntimeMinutes(148);
+        m.setCertification("PG-13");
+        m.setTmdbRating(8.8);
+        m.setPopularity(86.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Interstellar");
+        m.setDescription("Explorers travel through a wormhole in space in an attempt to ensure humanity's survival.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg");
+        m.setGenre("Adventure, Drama, Sci-Fi");
+        m.setLanguage("English");
+        m.setDirector("Christopher Nolan");
+        m.setCast("Matthew McConaughey, Anne Hathaway, Jessica Chastain");
+        m.setReleaseDate(LocalDate.of(2014, 11, 7));
+        m.setRuntimeMinutes(169);
+        m.setCertification("PG-13");
+        m.setTmdbRating(8.7);
+        m.setPopularity(84.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Dune");
+        m.setDescription("A noble family becomes embroiled in a war for control over the galaxy's most valuable asset.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/d5NXSklXo0qyIYkgV94XAgMIckC.jpg");
+        m.setGenre("Sci-Fi, Adventure, Drama");
+        m.setLanguage("English");
+        m.setDirector("Denis Villeneuve");
+        m.setCast("Timothée Chalamet, Rebecca Ferguson, Oscar Isaac");
+        m.setReleaseDate(LocalDate.of(2021, 10, 22));
+        m.setRuntimeMinutes(155);
+        m.setCertification("PG-13");
+        m.setTmdbRating(8.0);
+        m.setPopularity(82.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Get Out");
+        m.setDescription("A young African-American visits his white girlfriend's parents for the weekend.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/tFXcEccSQMf3lfhfXKSU7iYX1mT.jpg");
+        m.setGenre("Horror, Mystery, Thriller");
+        m.setLanguage("English");
+        m.setDirector("Jordan Peele");
+        m.setCast("Daniel Kaluuya, Allison Williams, Bradley Whitford");
+        m.setReleaseDate(LocalDate.of(2017, 2, 24));
+        m.setRuntimeMinutes(104);
+        m.setCertification("R");
+        m.setTmdbRating(7.8);
+        m.setPopularity(78.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Knives Out");
+        m.setDescription("A detective investigates the death of a patriarch of an eccentric, combative family.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/pThyQovXQrw2n0l9zU9YCDyjs1.jpg");
+        m.setGenre("Comedy, Crime, Drama, Mystery");
+        m.setLanguage("English");
+        m.setDirector("Rian Johnson");
+        m.setCast("Daniel Craig, Ana de Armas, Chris Evans");
+        m.setReleaseDate(LocalDate.of(2019, 11, 27));
+        m.setRuntimeMinutes(130);
+        m.setCertification("PG-13");
+        m.setTmdbRating(7.9);
+        m.setPopularity(76.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Bridesmaids");
+        m.setDescription("Competition between the maid of honor and a bridesmaid over who is the bride's best friend.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/yWiL7hSzIXy4WrK69JhXGuQpj5m.jpg");
+        m.setGenre("Comedy, Romance");
+        m.setLanguage("English");
+        m.setDirector("Paul Feig");
+        m.setCast("Kristen Wiig, Maya Rudolph, Rose Byrne");
+        m.setReleaseDate(LocalDate.of(2011, 5, 13));
+        m.setRuntimeMinutes(125);
+        m.setCertification("R");
+        m.setTmdbRating(6.8);
+        m.setPopularity(70.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Inside Out");
+        m.setDescription("Young Riley is uprooted from her Midwest life when her father starts a new job in San Francisco.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/lRHE0vzfW05dut8fOkTbPPPWGkW.jpg");
+        m.setGenre("Animation, Adventure, Comedy, Family");
+        m.setLanguage("English");
+        m.setDirector("Pete Docter");
+        m.setCast("Amy Poehler, Bill Hader, Lewis Black");
+        m.setReleaseDate(LocalDate.of(2015, 6, 19));
+        m.setRuntimeMinutes(95);
+        m.setCertification("PG");
+        m.setTmdbRating(8.1);
+        m.setPopularity(83.0);
+        saveMovieIfAbsent(m);
+
+        m = new Movie();
+        m.setTitle("Spider-Man: Into the Spider-Verse");
+        m.setDescription("Teen Miles Morales becomes Spider-Man of his reality, crossing paths with counterparts from other dimensions.");
+        m.setPosterUrl("https://image.tmdb.org/t/p/w500/iiZZdoQBEKCvmpDwC1ZSyOw4tVe.jpg");
+        m.setGenre("Animation, Action, Adventure, Sci-Fi");
+        m.setLanguage("English");
+        m.setDirector("Bob Persichetti, Peter Ramsey, Rodney Rothman");
+        m.setCast("Shameik Moore, Jake Johnson, Hailee Steinfeld");
+        m.setReleaseDate(LocalDate.of(2018, 12, 14));
+        m.setRuntimeMinutes(117);
+        m.setCertification("PG");
+        m.setTmdbRating(8.4);
+        m.setPopularity(81.0);
+        saveMovieIfAbsent(m);
+    }
+
+    /**
+     * Pre-populates scene reactions for the demo fan on a flagship title so Scene Vibes heatmap
+     * and director alignment are testable before recording live taps.
+     */
+    private void seedB2cAiSampleReactions() {
+        User fan = userRepository.findByEmail("fan@mopo.com").orElse(null);
+        if (fan == null) {
+            return;
+        }
+        Movie movie = movieRepository.findFirstByTitleOrderByIdAsc("Pushpa 2: The Rule")
+                .or(() -> movieRepository.findAll().stream().findFirst())
+                .orElse(null);
+        if (movie == null) {
+            return;
+        }
+        if (sceneReactionRepository.countByMovieId(movie.getId()) > 0) {
+            return;
+        }
+        LocalDateTime base = LocalDateTime.now().minusDays(1);
+        recordSample(fan.getId(), movie.getId(), 120, SceneReaction.Emotion.TENSE, base);
+        recordSample(fan.getId(), movie.getId(), 900, SceneReaction.Emotion.EXCITED, base.plusMinutes(2));
+        recordSample(fan.getId(), movie.getId(), 2100, SceneReaction.Emotion.HAPPY, base.plusMinutes(4));
+        recordSample(fan.getId(), movie.getId(), 3600, SceneReaction.Emotion.SAD, base.plusMinutes(6));
+        recordSample(fan.getId(), movie.getId(), 4800, SceneReaction.Emotion.EXCITED, base.plusMinutes(8));
+        recordSample(fan.getId(), movie.getId(), 6000, SceneReaction.Emotion.SCARED, base.plusMinutes(10));
+        recordSample(fan.getId(), movie.getId(), 7200, SceneReaction.Emotion.HAPPY, base.plusMinutes(12));
+        log.info("Demo B2C AI: seeded {} sample scene reactions for movie id {}", 7, movie.getId());
+    }
+
+    private void recordSample(Long userId, Long movieId, int ts, SceneReaction.Emotion emotion, LocalDateTime at) {
+        SceneReaction r = new SceneReaction();
+        r.setMovieId(movieId);
+        r.setUserId(userId);
+        r.setTimestampSeconds(ts);
+        r.setEmotion(emotion);
+        r.setCreatedAt(at);
+        sceneReactionRepository.save(r);
     }
 
     private void seedNotifications() {

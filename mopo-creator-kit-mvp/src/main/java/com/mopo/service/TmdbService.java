@@ -84,7 +84,7 @@ public class TmdbService {
                         result.voteCount = r.voteCount;
                         result.popularity = r.popularity;
                         result.originalLanguage = r.originalLanguage;
-                        result.alreadyImported = movieRepository.findByTmdbId(r.id).isPresent();
+                        result.alreadyImported = movieRepository.existsByTmdbId(r.id);
                         return result;
                     })
                     .collect(Collectors.toList());
@@ -130,7 +130,7 @@ public class TmdbService {
             return Optional.empty();
         }
 
-        Optional<Movie> existing = movieRepository.findByTmdbId(tmdbId);
+        Optional<Movie> existing = movieRepository.findFirstByTmdbIdOrderByIdAsc(tmdbId);
         if (existing.isPresent()) {
             return refreshMovieFromTmdb(existing.get());
         }

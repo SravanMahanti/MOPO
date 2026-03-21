@@ -86,26 +86,31 @@ export default function ProfilePage() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       {/* Profile Header */}
-      <Card className="overflow-hidden">
-        <div className="relative h-32 bg-gradient-to-r from-[var(--mopo-primary)]/30 via-[var(--mopo-accent)]/10 to-transparent" />
-        <CardContent className="relative -mt-14 pb-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4">
-            <div className="rounded-full border-4 border-[var(--mopo-bg-start)] shadow-xl">
-              <Avatar name={user?.name ?? "User"} size="lg" className="h-24 w-24 text-2xl" />
-            </div>
-            <div className="flex-1">
+      <Card className="overflow-hidden border border-[var(--mopo-border)]">
+        <div className="relative h-40 bg-gradient-to-r from-[var(--mopo-primary)]/25 via-[var(--mopo-accent)]/15 to-transparent">
+          <div className="absolute top-0 right-0 w-72 h-72 bg-[var(--mopo-primary)]/10 rounded-full blur-3xl -mr-32 -mt-24" />
+        </div>
+        <CardContent className="relative -mt-20 pb-6">
+          <div className="flex flex-col sm:flex-row items-start sm:items-end gap-4 md:gap-6">
+            <motion.div
+              whileHover={{ scale: 1.05 }}
+              className="rounded-full border-4 border-[var(--mopo-bg-start)] shadow-xl overflow-hidden"
+            >
+              <Avatar name={user?.name ?? "User"} size="lg" className="h-28 w-28 text-3xl" />
+            </motion.div>
+            <div className="flex-1 min-w-0 mt-2">
               {editing ? (
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="text-xl font-bold mb-1 max-w-xs"
+                  className="text-2xl font-bold mb-2 max-w-xs"
                 />
               ) : (
-                <h1 className="text-2xl font-extrabold">{user?.name}</h1>
+                <h1 className="text-3xl font-extrabold tracking-tight">{user?.name}</h1>
               )}
               <p className="text-sm text-[var(--mopo-text-secondary)]">{user?.email}</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-shrink-0">
               {editing ? (
                 <>
                   <Button
@@ -117,6 +122,7 @@ export default function ProfilePage() {
                       setBio(user?.bio ?? "");
                       setFavoriteGenres(user?.favoriteGenres?.split(",").map((g) => g.trim()).filter(Boolean) ?? []);
                     }}
+                    className="gap-1"
                   >
                     <X className="h-4 w-4" /> Cancel
                   </Button>
@@ -124,13 +130,14 @@ export default function ProfilePage() {
                     size="sm"
                     onClick={() => updateMutation.mutate()}
                     loading={updateMutation.isPending}
+                    className="gap-1"
                   >
                     <Save className="h-4 w-4" /> Save
                   </Button>
                 </>
               ) : (
-                <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-                  <Edit3 className="h-4 w-4" /> Edit Profile
+                <Button variant="secondary" size="sm" onClick={() => setEditing(true)} className="gap-1">
+                  <Edit3 className="h-4 w-4" /> Edit
                 </Button>
               )}
             </div>
@@ -219,25 +226,28 @@ export default function ProfilePage() {
       {/* Badges */}
       {gamification?.badges && gamification.badges.length > 0 && (
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[var(--mopo-border)]">
             <CardTitle className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-[var(--mopo-accent)]" /> Badges
+              <Award className="h-5 w-5 text-[var(--mopo-accent)]" /> Badges ({gamification.badges.length})
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {gamification.badges.map((badge) => (
+              {gamification.badges.map((badge, idx) => (
                 <motion.div
                   key={badge.id}
-                  whileHover={{ scale: 1.05 }}
-                  className="flex flex-col items-center text-center p-4 rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/30"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: idx * 0.05 }}
+                  whileHover={{ scale: 1.1, y: -4 }}
+                  className="flex flex-col items-center text-center p-4 rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-gradient-to-br from-[var(--mopo-primary)]/10 to-[var(--mopo-accent)]/5 hover:border-[var(--mopo-primary)]/40 transition-all"
                 >
-                  <div className="text-3xl mb-2">{badge.badgeIcon || "🏆"}</div>
-                  <p className="text-sm font-bold">{badge.badgeName}</p>
+                  <div className="text-4xl mb-2">{badge.badgeIcon || "🏆"}</div>
+                  <p className="text-sm font-bold line-clamp-2">{badge.badgeName}</p>
                   {badge.badgeDescription && (
-                    <p className="text-xs text-[var(--mopo-muted)] mt-1">{badge.badgeDescription}</p>
+                    <p className="text-[10px] text-[var(--mopo-muted)] mt-2 line-clamp-2">{badge.badgeDescription}</p>
                   )}
-                  <p className="text-[10px] text-[var(--mopo-muted)] mt-2">
+                  <p className="text-[10px] text-[var(--mopo-muted)] mt-3 font-medium">
                     {new Date(badge.earnedAt).toLocaleDateString()}
                   </p>
                 </motion.div>
@@ -249,39 +259,51 @@ export default function ProfilePage() {
 
       {/* Recent Activity */}
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-[var(--mopo-border)]">
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[var(--mopo-primary)]" /> Recent Activity
           </CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           {activityLoading ? (
             <div className="space-y-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
+                <Skeleton key={i} className="h-14 w-full rounded-lg" />
               ))}
             </div>
           ) : activities.length === 0 ? (
-            <p className="text-center py-8 text-[var(--mopo-muted)]">No recent activity</p>
+            <div className="text-center py-12">
+              <Clock className="h-12 w-12 text-[var(--mopo-muted)]/30 mx-auto mb-3" />
+              <p className="text-[var(--mopo-muted)]">No recent activity</p>
+              <p className="text-xs text-[var(--mopo-muted)] mt-1">Start engaging with movies to see activity here!</p>
+            </div>
           ) : (
-            <div className="space-y-3">
-              {activities.slice(0, 10).map((activity) => {
+            <div className="space-y-2">
+              {activities.slice(0, 10).map((activity, idx) => {
                 const Icon = activityIcons[activity.type] ?? Zap;
                 return (
-                  <div key={activity.id} className="flex items-center gap-3 text-sm">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--mopo-input-bg)]">
-                      <Icon className="h-4 w-4 text-[var(--mopo-primary)]" />
+                  <motion.div
+                    key={activity.id}
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: idx * 0.05 }}
+                    className="flex items-center gap-3 p-3 rounded-[var(--radius-md)] hover:bg-[var(--mopo-input-bg)]/40 transition-colors"
+                  >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mopo-input-bg)]/60 flex-shrink-0">
+                      <Icon className="h-5 w-5 text-[var(--mopo-primary)]" />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <span className="text-[var(--mopo-text-secondary)]">{activity.message}</span>
-                      {activity.movieTitle && (
-                        <span className="font-semibold text-[var(--mopo-accent)]"> {activity.movieTitle}</span>
-                      )}
+                      <p className="text-sm">
+                        <span className="text-[var(--mopo-text-secondary)]">{activity.message}</span>
+                        {activity.movieTitle && (
+                          <span className="font-semibold text-[var(--mopo-accent)] ml-1">{activity.movieTitle}</span>
+                        )}
+                      </p>
                     </div>
-                    <span className="text-xs text-[var(--mopo-muted)] flex-shrink-0">
+                    <span className="text-xs text-[var(--mopo-muted)] flex-shrink-0 whitespace-nowrap">
                       {new Date(activity.createdAt).toLocaleDateString()}
                     </span>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>

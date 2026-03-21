@@ -109,12 +109,14 @@ export default function PromotionsPage() {
           ))}
         </div>
       ) : promotions.length === 0 ? (
-        <EmptyState
-          icon={Megaphone}
-          title="No promotions yet"
-          description="Create promotional content to market your films to fans."
-          action={{ label: "Create Promotion", onClick: openCreate }}
-        />
+        <motion.div variants={item}>
+          <EmptyState
+            icon={Megaphone}
+            title="No promotions yet"
+            description="Create promotional content to market your films to fans."
+            action={{ label: "Create Promotion", onClick: openCreate }}
+          />
+        </motion.div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {promotions.map((promo) => (
@@ -129,11 +131,11 @@ export default function PromotionsPage() {
                     />
                   </div>
                 )}
-                <div className="p-5 space-y-3">
-                  <div className="flex items-start justify-between">
+                <div className="p-5 space-y-3 flex flex-col h-full">
+                  <div className="flex items-start justify-between gap-3">
                     <h3 className="text-base font-bold text-[var(--mopo-text-primary)] line-clamp-1">{promo.title}</h3>
-                    <div className="flex items-center gap-1 text-sm text-[var(--mopo-muted)]">
-                      <Eye className="h-4 w-4" />
+                    <div className="flex items-center gap-1 text-xs text-[var(--mopo-muted)] shrink-0 bg-white/5 rounded px-2 py-1">
+                      <Eye className="h-3 w-3" />
                       {promo.viewCount.toLocaleString()}
                     </div>
                   </div>
@@ -143,8 +145,8 @@ export default function PromotionsPage() {
                   {promo.ownerName && (
                     <p className="text-xs text-[var(--mopo-muted)]">by {promo.ownerName}</p>
                   )}
-                  <div className="flex gap-2 pt-2 border-t border-[var(--mopo-border)]/50">
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(promo)}>
+                  <div className="flex flex-col gap-2 pt-3 mt-auto border-t border-[var(--mopo-border)]/50">
+                    <Button size="sm" variant="secondary" onClick={() => openEdit(promo)} className="w-full justify-center">
                       <Edit className="h-3 w-3" /> Edit
                     </Button>
                     <Button
@@ -152,6 +154,7 @@ export default function PromotionsPage() {
                       variant="destructive"
                       onClick={() => { if (confirm("Delete this promotion?")) deleteMutation.mutate(promo.id); }}
                       loading={deleteMutation.isPending && deleteMutation.variables === promo.id}
+                      className="w-full justify-center"
                     >
                       <Trash2 className="h-3 w-3" /> Delete
                     </Button>
@@ -178,7 +181,7 @@ export default function PromotionsPage() {
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="fixed inset-x-4 top-[10%] z-50 mx-auto max-w-lg rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-[var(--mopo-modal-bg)] shadow-2xl"
+              className="fixed inset-x-4 top-1/2 z-50 mx-auto max-w-lg -translate-y-1/2 rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-modal-bg)] shadow-2xl"
             >
               <div className="flex items-center justify-between border-b border-[var(--mopo-border)] p-5">
                 <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">
@@ -188,7 +191,7 @@ export default function PromotionsPage() {
                   <X className="h-5 w-5" />
                 </button>
               </div>
-              <form onSubmit={handleSubmit} className="p-5 space-y-4">
+              <form onSubmit={handleSubmit} className="p-6 space-y-5 max-h-[70vh] overflow-y-auto">
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
                     <Type className="h-4 w-4 text-[var(--mopo-muted)]" /> Title
@@ -219,7 +222,14 @@ export default function PromotionsPage() {
                   </label>
                   <Input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://example.com/video.mp4" />
                 </div>
-                <div className="flex gap-3 pt-2">
+                {(createMutation.isError || updateMutation.isError) && (
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+                    <p className="text-sm text-red-400">
+                      {((createMutation.error ?? updateMutation.error) as Error)?.message}
+                    </p>
+                  </div>
+                )}
+                <div className="flex gap-3 pt-4">
                   <Button type="button" variant="secondary" onClick={closeModal} className="flex-1">Cancel</Button>
                   <Button
                     type="submit"
@@ -230,11 +240,6 @@ export default function PromotionsPage() {
                     {editingId ? "Update" : "Create"}
                   </Button>
                 </div>
-                {(createMutation.isError || updateMutation.isError) && (
-                  <p className="text-sm text-red-400">
-                    {((createMutation.error ?? updateMutation.error) as Error)?.message}
-                  </p>
-                )}
               </form>
             </motion.div>
           </>

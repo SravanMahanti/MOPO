@@ -207,4 +207,27 @@ public class FanSocialService {
         stats.put("followingCount", fanFollowRepository.countByFollowerId(userId));
         return stats;
     }
+
+    /**
+     * Calculate genre match percentage for a user against a specific genre.
+     * Used by SpoilerShieldService for personalized review context.
+     */
+    public Double calculateGenreMatch(Long userId, String targetGenre) {
+        if (targetGenre == null || targetGenre.isEmpty()) {
+            return 0.0;
+        }
+
+        List<MovieReview> userReviews = movieReviewRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        if (userReviews.isEmpty()) {
+            return 0.0;
+        }
+
+        long matchCount = userReviews.stream()
+                .filter(review -> review.getMovie() != null &&
+                        review.getMovie().getGenre() != null &&
+                        review.getMovie().getGenre().toLowerCase().contains(targetGenre.toLowerCase()))
+                .count();
+
+        return (matchCount * 100.0) / userReviews.size();
+    }
 }

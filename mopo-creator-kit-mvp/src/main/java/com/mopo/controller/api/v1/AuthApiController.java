@@ -1,5 +1,9 @@
 package com.mopo.controller.api.v1;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.dto.api.AuthResponse;
 import com.mopo.dto.api.UserDto;
@@ -9,6 +13,8 @@ import com.mopo.repository.UserRepository;
 import com.mopo.security.JwtTokenProvider;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -17,30 +23,46 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.Map;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1/auth")
 @Tag(name = "Authentication", description = "JWT authentication and user registration")
 public class AuthApiController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthApiController.class);
+    private static final String GOOGLE_TOKENINFO_BASE = "https://www.googleapis.com/oauth2/v1/tokeninfo";
+
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final long jwtExpirationMs;
+    private final RestTemplate restTemplate;
+    private final ObjectMapper objectMapper;
+    /** Must match the OAuth 2.0 Web client ID used by the frontend (JWT aud claim). Empty = skip check (dev only). */
+    private final String googleWebClientId;
 
     public AuthApiController(AuthenticationManager authenticationManager,
                              JwtTokenProvider jwtTokenProvider,
                              UserRepository userRepository,
                              PasswordEncoder passwordEncoder,
-                             @Value("${jwt.expiration-ms}") long jwtExpirationMs) {
+                             @Value("${jwt.expiration-ms}") long jwtExpirationMs,
+                             RestTemplate restTemplate,
+                             ObjectMapper objectMapper,
+                             @Value("${google.web-client-id:}") String googleWebClientId) {
         this.authenticationManager = authenticationManager;
         this.jwtTokenProvider = jwtTokenProvider;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtExpirationMs = jwtExpirationMs;
+        this.restTemplate = restTemplate;
+        this.objectMapper = objectMapper;
+        this.googleWebClientId = googleWebClientId;
     }
 
     @PostMapping("/login")
@@ -83,7 +105,14 @@ public class AuthApiController {
             String name = request.get("name");
             String email = request.get("email");
             String password = request.get("password");
-            String type = request.getOrDefault("type", "b2c");
+            // Accept B2B/b2b/studio and B2C/b2c/fan (frontend sends B2B/B2C from toggles)
+            String typeRaw = request.getOrDefault("type", "b2c");
+            String type = typeRaw == null ? "b2c" : typeRaw.trim().toLowerCase();
+            if ("studio".equals(type)) {
+                type = "b2b";
+            } else if ("fan".equals(type)) {
+                type = "b2c";
+            }
             String companyName = request.get("companyName");
 
             if (name == null || email == null || password == null) {
@@ -93,7 +122,8 @@ public class AuthApiController {
             email = email.trim();
             name = name.trim();
 
-            if ("b2b".equals(type) && (companyName == null || companyName.trim().isEmpty())) {
+            boolean isB2b = "b2b".equals(type);
+            if (isB2b && (companyName == null || companyName.trim().isEmpty())) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("Company name is required for studio registration"));
             }
@@ -103,7 +133,7 @@ public class AuthApiController {
                         .body(ApiResponse.error("An account with this email already exists"));
             }
 
-            UserRole role = "b2b".equals(type) ? UserRole.B2B_USER : UserRole.B2C_USER;
+            UserRole role = isB2b ? UserRole.B2B_USER : UserRole.B2C_USER;
             User user = new User(name, email, passwordEncoder.encode(password), role, companyName);
             userRepository.save(user);
 
@@ -173,5 +203,180 @@ public class AuthApiController {
     @Operation(summary = "Logout (client should discard tokens)")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> logout() {
         return ResponseEntity.ok(ApiResponse.ok(Map.of("loggedOut", true), "Logged out successfully"));
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Authenticate with Google OAuth2 ID token")
+    public ResponseEntity<ApiResponse<AuthResponse>> googleAuth(@RequestBody GoogleTokenRequest request) {
+        try {
+            if (request.getIdToken() == null || request.getIdToken().isBlank()) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("INVALID_TOKEN", "ID token is required"));
+            }
+
+            // Verify Google ID token server-side
+            GoogleTokenInfo tokenInfo = verifyGoogleToken(request.getIdToken());
+            if (tokenInfo == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("INVALID_TOKEN", "Google ID token verification failed"));
+            }
+
+            String email = tokenInfo.getEmail();
+            String name = tokenInfo.getName();
+
+            // Find or create user
+            Optional<User> existingUser = userRepository.findByEmail(email);
+            User user;
+
+            if (existingUser.isPresent()) {
+                user = existingUser.get();
+                // Link Google provider if not already linked
+                if (user.getProvider() == null) {
+                    user.setProvider("GOOGLE");
+                    user.setProviderId(tokenInfo.getSub());
+                    userRepository.save(user);
+                }
+            } else {
+                // Create new user from Google data
+                user = new User(name, email, null, UserRole.B2C_USER);
+                user.setProvider("GOOGLE");
+                user.setProviderId(tokenInfo.getSub());
+                userRepository.save(user);
+                log.info("Created new user via Google OAuth: {}", email);
+            }
+
+            // Generate JWT tokens
+            // Use a custom authentication token since password is null for OAuth users
+            Authentication authentication = new GoogleOAuthToken(email, user.getId());
+
+            String token = jwtTokenProvider.generateToken(authentication);
+            String refreshToken = jwtTokenProvider.generateRefreshToken(authentication);
+            AuthResponse authResponse = new AuthResponse(token, refreshToken, jwtExpirationMs / 1000, UserDto.from(user));
+
+            return ResponseEntity.ok(ApiResponse.ok(authResponse, "Google authentication successful"));
+
+        } catch (Exception e) {
+            log.error("Google authentication failed: {}", e.getMessage());
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("AUTH_FAILED", "Google authentication failed: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * Verify Google ID token with Google's API.
+     */
+    private GoogleTokenInfo verifyGoogleToken(String idToken) {
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(GOOGLE_TOKENINFO_BASE)
+                    .queryParam("id_token", idToken)
+                    .build(true)
+                    .toUriString();
+            String response = restTemplate.getForObject(url, String.class);
+
+            if (response == null) {
+                return null;
+            }
+
+            JsonNode node = objectMapper.readTree(response);
+
+            if (node.has("error")) {
+                log.warn("Google token verification error: {}", node.path("error_description").asText("unknown"));
+                return null;
+            }
+
+            if (googleWebClientId != null && !googleWebClientId.isBlank()) {
+                String aud = node.path("aud").asText("");
+                if (!googleWebClientId.equals(aud)) {
+                    log.warn("Google ID token aud does not match configured google.web-client-id");
+                    return null;
+                }
+            }
+
+            GoogleTokenInfo info = new GoogleTokenInfo();
+            // tokeninfo returns user_id (legacy) or sub depending on token type
+            String sub = node.path("sub").asText(null);
+            if (sub == null || sub.isBlank()) {
+                sub = node.path("user_id").asText("");
+            }
+            info.setSub(sub);
+            info.setEmail(node.path("email").asText());
+            info.setName(node.path("name").asText());
+            info.setVerified(node.path("verified_email").asBoolean(false));
+
+            if (info.getEmail() == null || info.getEmail().isBlank()) {
+                return null;
+            }
+
+            return info;
+        } catch (Exception e) {
+            log.error("Failed to verify Google token: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    // --- DTOs ---
+
+    public static class GoogleTokenRequest {
+        @JsonProperty("idToken")
+        @JsonAlias({"token", "credential"})
+        private String idToken;
+
+        public String getIdToken() { return idToken; }
+        public void setIdToken(String idToken) { this.idToken = idToken; }
+    }
+
+    public static class GoogleTokenInfo {
+        private String sub;
+        private String email;
+        private String name;
+        private boolean verified;
+
+        public String getSub() { return sub; }
+        public void setSub(String sub) { this.sub = sub; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public boolean isVerified() { return verified; }
+        public void setVerified(boolean verified) { this.verified = verified; }
+    }
+
+    /**
+     * Minimal Authentication token for OAuth users without passwords.
+     */
+    public static class GoogleOAuthToken implements Authentication {
+        private final String username;
+        private final Long userId;
+        private boolean authenticated = true;
+
+        public GoogleOAuthToken(String username, Long userId) {
+            this.username = username;
+            this.userId = userId;
+        }
+
+        @Override
+        public String getName() { return username; }
+
+        @Override
+        public Object getPrincipal() { return username; }
+
+        @Override
+        public Object getCredentials() { return null; }
+
+        @Override
+        public Object getDetails() { return userId; }
+
+        @Override
+        public boolean isAuthenticated() { return authenticated; }
+
+        @Override
+        public void setAuthenticated(boolean isAuthenticated) throws IllegalArgumentException {
+            this.authenticated = isAuthenticated;
+        }
+
+        @Override
+        public java.util.Collection<? extends org.springframework.security.core.GrantedAuthority> getAuthorities() {
+            return java.util.Collections.emptyList();
+        }
     }
 }

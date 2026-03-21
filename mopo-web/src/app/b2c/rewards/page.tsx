@@ -84,37 +84,41 @@ export default function RewardsPage() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold flex items-center gap-3">
-          <Gift className="h-7 w-7 text-[var(--mopo-accent)]" />
+        <h1 className="text-3xl md:text-4xl font-extrabold flex items-center gap-3 tracking-tight">
+          <Gift className="h-8 w-8 text-[var(--mopo-accent)]" />
           Rewards
         </h1>
-        <p className="text-[var(--mopo-text-secondary)] mt-1">
+        <p className="text-[var(--mopo-text-secondary)] mt-2 text-lg">
           Redeem your hard-earned points for awesome rewards
         </p>
       </div>
 
       {/* Points Balance */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
-        <Card className="overflow-hidden border-[var(--mopo-accent)]/20">
-          <div className="relative p-8 text-center">
-            <div className="absolute inset-0 bg-gradient-to-r from-[var(--mopo-accent)]/5 via-transparent to-[var(--mopo-accent)]/5" />
+        <Card className="overflow-hidden border border-[var(--mopo-accent)]/30">
+          <div className="relative p-8 md:p-10 text-center">
+            <div className="absolute inset-0 bg-gradient-to-br from-[var(--mopo-accent)]/10 via-transparent to-[var(--mopo-accent)]/5" />
+            <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--mopo-accent)]/5 rounded-full blur-3xl -mr-16 -mt-16" />
             <div className="relative">
               {statsLoading ? (
-                <Skeleton className="h-16 w-40 mx-auto" />
+                <Skeleton className="h-20 w-48 mx-auto rounded-lg" />
               ) : (
                 <>
-                  <div className="flex items-center justify-center gap-2 mb-2">
-                    <Zap className="h-8 w-8 text-[var(--mopo-accent)]" />
+                  <div className="flex items-center justify-center gap-3 mb-3">
+                    <motion.div whileHover={{ scale: 1.1, rotate: 10 }} transition={{ type: "spring" }}>
+                      <Zap className="h-10 w-10 text-[var(--mopo-accent)]" />
+                    </motion.div>
                     <motion.span
                       key={points}
-                      initial={{ scale: 1.2, opacity: 0 }}
+                      initial={{ scale: 1.3, opacity: 0 }}
                       animate={{ scale: 1, opacity: 1 }}
-                      className="text-5xl font-extrabold tracking-tight"
+                      transition={{ type: "spring", bounce: 0.5 }}
+                      className="text-6xl font-extrabold tracking-tight"
                     >
                       {points.toLocaleString()}
                     </motion.span>
                   </div>
-                  <p className="text-[var(--mopo-text-secondary)] font-medium">Available Points</p>
+                  <p className="text-[var(--mopo-text-secondary)] font-medium text-lg">Available Points</p>
                 </>
               )}
             </div>
@@ -124,7 +128,7 @@ export default function RewardsPage() {
 
       {/* Available Rewards */}
       <div>
-        <h2 className="text-xl font-bold mb-4">Available Rewards</h2>
+        <h2 className="text-2xl font-bold mb-6">Available Rewards</h2>
         {rewardsLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -149,49 +153,65 @@ export default function RewardsPage() {
               const canAfford = points >= reward.pointCost;
 
               return (
-                <motion.div key={reward.id} variants={fadeUp}>
-                  <Card className={`overflow-hidden h-full flex flex-col ${!reward.isAvailable ? "opacity-50" : ""}`}>
-                    <div className="relative h-[140px] bg-gradient-to-br from-[var(--mopo-primary)]/10 to-[var(--mopo-accent)]/10 flex items-center justify-center">
+                <motion.div
+                  key={reward.id}
+                  variants={fadeUp}
+                  whileHover={reward.isAvailable ? { y: -4 } : {}}
+                  className="h-full"
+                >
+                  <Card className={`overflow-hidden h-full flex flex-col border transition-all ${
+                    !reward.isAvailable
+                      ? "opacity-60 border-[var(--mopo-border)]"
+                      : "hover:border-[var(--mopo-primary)]/40 hover:shadow-lg hover:shadow-[var(--mopo-primary)]/10"
+                  }`}>
+                    <div className="relative h-[160px] bg-gradient-to-br from-[var(--mopo-primary)]/15 via-[var(--mopo-accent)]/8 to-transparent flex items-center justify-center overflow-hidden group">
                       {reward.imageUrl ? (
-                        <img
-                          src={reward.imageUrl}
-                          alt={reward.name}
-                          className="h-full w-full object-cover"
-                        />
+                        <>
+                          <img
+                            src={reward.imageUrl}
+                            alt={reward.name}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
+                        </>
                       ) : (
-                        <Icon className="h-16 w-16 text-[var(--mopo-accent)]/30" />
+                        <Icon className="h-20 w-20 text-[var(--mopo-accent)]/25" />
                       )}
-                      <div className="absolute top-3 right-3">
-                        <Badge variant="accent" className="font-extrabold">
-                          <Zap className="mr-0.5 h-3 w-3" /> {reward.pointCost.toLocaleString()}
+                      <motion.div className="absolute top-3 right-3" whileHover={{ scale: 1.1 }}>
+                        <Badge variant="accent" className="font-extrabold gap-1">
+                          <Zap className="h-3 w-3" /> {reward.pointCost.toLocaleString()}
                         </Badge>
-                      </div>
+                      </motion.div>
                       {!reward.isAvailable && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                          <Badge variant="danger">Out of Stock</Badge>
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+                          <Badge variant="danger" className="text-sm">Out of Stock</Badge>
                         </div>
                       )}
                     </div>
-                    <CardContent className="pt-4 flex-1 flex flex-col">
-                      <Badge variant="secondary" className="text-[10px] self-start mb-2">
-                        {reward.category}
+                    <CardContent className="pt-5 flex-1 flex flex-col">
+                      <Badge variant="secondary" className="text-[10px] py-1 self-start mb-2 capitalize">
+                        {reward.category.toLowerCase()}
                       </Badge>
-                      <h3 className="text-sm font-bold">{reward.name}</h3>
-                      <p className="text-xs text-[var(--mopo-text-secondary)] mt-1 flex-1">
+                      <h3 className="text-sm font-bold mb-2 line-clamp-2">{reward.name}</h3>
+                      <p className="text-xs text-[var(--mopo-text-secondary)] flex-1 line-clamp-2 mb-3">
                         {reward.description}
                       </p>
                       {reward.stock != null && reward.stock > 0 && (
-                        <p className="text-[10px] text-[var(--mopo-muted)] mt-2">{reward.stock} left</p>
+                        <p className="text-[10px] text-[var(--mopo-muted)] mb-3 font-medium">
+                          🔥 {reward.stock} left in stock
+                        </p>
                       )}
-                      <Button
-                        className="mt-3 w-full"
-                        size="sm"
-                        disabled={!reward.isAvailable || !canAfford}
-                        onClick={() => redeemMutation.mutate(reward.id)}
-                        loading={redeemMutation.isPending}
-                      >
-                        {!canAfford ? `Need ${(reward.pointCost - points).toLocaleString()} more` : "Redeem"}
-                      </Button>
+                      <motion.div whileHover={canAfford && reward.isAvailable ? { scale: 1.02 } : {}}>
+                        <Button
+                          className="w-full"
+                          size="sm"
+                          disabled={!reward.isAvailable || !canAfford}
+                          onClick={() => redeemMutation.mutate(reward.id)}
+                          loading={redeemMutation.isPending}
+                        >
+                          {!canAfford ? `Need ${(reward.pointCost - points).toLocaleString()}` : "Redeem Now"}
+                        </Button>
+                      </motion.div>
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -203,7 +223,7 @@ export default function RewardsPage() {
 
       {/* Redemption History */}
       <Card>
-        <CardHeader>
+        <CardHeader className="border-b border-[var(--mopo-border)]">
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-[var(--mopo-primary)]" /> Redemption History
           </CardTitle>

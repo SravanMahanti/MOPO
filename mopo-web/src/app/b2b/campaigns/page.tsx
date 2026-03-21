@@ -73,12 +73,14 @@ export default function CampaignsPage() {
           ))}
         </div>
       ) : campaigns.length === 0 ? (
-        <EmptyState
-          icon={Trophy}
-          title="No campaigns yet"
-          description="Create your first campaign to engage fans with contests, sweepstakes, and more."
-          action={{ label: "Create Campaign", onClick: () => {} }}
-        />
+        <motion.div variants={item}>
+          <EmptyState
+            icon={Trophy}
+            title="No campaigns yet"
+            description="Create your first campaign to engage fans with contests, sweepstakes, and more."
+            action={{ label: "Create Campaign", onClick: () => {} }}
+          />
+        </motion.div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {campaigns.map((campaign) => (
@@ -101,61 +103,71 @@ export default function CampaignsPage() {
                   {campaign.description && (
                     <p className="text-sm text-[var(--mopo-text-secondary)] line-clamp-2">{campaign.description}</p>
                   )}
-                  <div className="flex flex-wrap gap-4 text-xs text-[var(--mopo-muted)]">
-                    <span className="flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5" />
-                      {campaign.uniqueParticipants ?? 0} participants
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <BarChart3 className="h-3.5 w-3.5" />
-                      {campaign.totalEntries ?? 0} entries
-                    </span>
-                    {campaign.endDate && (
-                      <span className="flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5" />
-                        {new Date(campaign.endDate).toLocaleDateString()}
-                      </span>
-                    )}
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-white/5">
+                      <Users className="h-4 w-4 text-[var(--mopo-muted)]" />
+                      <div>
+                        <div className="font-semibold text-[var(--mopo-text-primary)]">{campaign.uniqueParticipants ?? 0}</div>
+                        <div className="text-[var(--mopo-muted)]">participants</div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 p-2 rounded-lg bg-white/5">
+                      <BarChart3 className="h-4 w-4 text-[var(--mopo-muted)]" />
+                      <div>
+                        <div className="font-semibold text-[var(--mopo-text-primary)]">{campaign.totalEntries ?? 0}</div>
+                        <div className="text-[var(--mopo-muted)]">entries</div>
+                      </div>
+                    </div>
                   </div>
+                  {campaign.endDate && (
+                    <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)]">
+                      <Calendar className="h-3.5 w-3.5" />
+                      Ends {new Date(campaign.endDate).toLocaleDateString()}
+                    </div>
+                  )}
                   {campaign.movieTitle && (
                     <Badge variant="secondary" className="self-start">{campaign.movieTitle}</Badge>
                   )}
 
-                  <div className="flex gap-2 mt-auto pt-3 border-t border-[var(--mopo-border)]/50">
-                    <Link href={`/b2b/campaigns/${campaign.id}`} className="flex-1">
-                      <Button variant="ghost" size="sm" className="w-full">
-                        Details <ArrowRight className="ml-1 h-3 w-3" />
+                  <div className="flex flex-col gap-2 mt-auto pt-4 border-t border-[var(--mopo-border)]/50">
+                    <Link href={`/b2b/campaigns/${campaign.id}`} className="w-full">
+                      <Button variant="secondary" size="sm" className="w-full justify-center">
+                        View Details <ArrowRight className="ml-1 h-3 w-3" />
                       </Button>
                     </Link>
-                    {campaign.status === "DRAFT" && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => activateMutation.mutate(campaign.id)}
-                        loading={activateMutation.isPending && activateMutation.variables === campaign.id}
-                      >
-                        <Play className="h-3 w-3" /> Activate
-                      </Button>
-                    )}
-                    {campaign.status === "ACTIVE" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => endMutation.mutate(campaign.id)}
-                        loading={endMutation.isPending && endMutation.variables === campaign.id}
-                      >
-                        <Square className="h-3 w-3" /> End
-                      </Button>
-                    )}
-                    {campaign.status === "ENDED" && (
-                      <Button
-                        size="sm"
-                        onClick={() => selectWinnersMutation.mutate(campaign.id)}
-                        loading={selectWinnersMutation.isPending && selectWinnersMutation.variables === campaign.id}
-                      >
-                        <Award className="h-3 w-3" /> Winners
-                      </Button>
-                    )}
+                    <div className="flex gap-2">
+                      {campaign.status === "DRAFT" && (
+                        <Button
+                          size="sm"
+                          onClick={() => activateMutation.mutate(campaign.id)}
+                          loading={activateMutation.isPending && activateMutation.variables === campaign.id}
+                          className="flex-1"
+                        >
+                          <Play className="h-3 w-3" /> Activate
+                        </Button>
+                      )}
+                      {campaign.status === "ACTIVE" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => endMutation.mutate(campaign.id)}
+                          loading={endMutation.isPending && endMutation.variables === campaign.id}
+                          className="flex-1"
+                        >
+                          <Square className="h-3 w-3" /> End
+                        </Button>
+                      )}
+                      {campaign.status === "ENDED" && (
+                        <Button
+                          size="sm"
+                          onClick={() => selectWinnersMutation.mutate(campaign.id)}
+                          loading={selectWinnersMutation.isPending && selectWinnersMutation.variables === campaign.id}
+                          className="flex-1"
+                        >
+                          <Award className="h-3 w-3" /> Winners
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </Card>

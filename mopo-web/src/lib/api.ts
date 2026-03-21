@@ -1,7 +1,17 @@
+import { useAuthStore } from "@/stores/auth-store";
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
 
 interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
+}
+
+function getAuthHeaders(): HeadersInit {
+  if (typeof window === "undefined") {
+    return {};
+  }
+  const token = useAuthStore.getState().token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 class ApiClient {
@@ -24,11 +34,14 @@ class ApiClient {
       if (qs) url += `?${qs}`;
     }
 
+    const authHeaders = getAuthHeaders();
+
     const response = await fetch(url, {
       ...fetchOptions,
       credentials: "include",
       headers: {
         "Content-Type": "application/json",
+        ...authHeaders,
         ...fetchOptions.headers,
       },
     });

@@ -37,7 +37,7 @@ const fadeUp = {
 
 function MovieCard({ movie }: { movie: Movie }) {
   return (
-    <Link href={`/movies/${movie.id}`} className="group">
+    <Link href={`/b2c/movies/${movie.id}`} className="group">
       <motion.div
         variants={fadeUp}
         whileHover={{ scale: 1.03 }}
@@ -112,11 +112,15 @@ export default function DiscoverPage() {
 
   const genreParam = selectedGenre === "All" ? undefined : selectedGenre;
 
+  /** Backend MovieApiController: sort = popular | newest | rating | title */
+  const sortApi =
+    sortBy === "releaseDate" ? "newest" : sortBy === "tmdbRating" ? "rating" : "popular";
+
   const { data: featured, isLoading: featuredLoading } = useQuery({
     queryKey: ["featured-movie"],
     queryFn: () =>
       api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
-        params: { page: 0, size: 1, sort: "popularity" },
+        params: { page: 0, size: 1, sort: "popular" },
       }),
   });
 
@@ -133,9 +137,9 @@ export default function DiscoverPage() {
         params: {
           page: pageParam,
           size: 18,
-          sort: sortBy,
+          sort: sortApi,
           genre: genreParam,
-          search: search || undefined,
+          q: search.trim() || undefined,
         },
       }),
     getNextPageParam: (lastPage) =>
@@ -158,34 +162,44 @@ export default function DiscoverPage() {
         <HeroSkeleton />
       ) : hero ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative">
-          <div className="relative h-[400px] rounded-[var(--radius-xl)] overflow-hidden">
+          <div className="relative h-[400px] md:h-[480px] rounded-[var(--radius-2xl)] overflow-hidden group">
             {hero.bannerUrl || hero.posterUrl ? (
-              <img
-                src={hero.bannerUrl || hero.posterUrl}
-                alt={hero.title}
-                className="h-full w-full object-cover"
-              />
+              <>
+                <img
+                  src={hero.bannerUrl || hero.posterUrl}
+                  alt={hero.title}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-black/20" />
+              </>
             ) : (
-              <div className="h-full w-full bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent" />
+              <div className="h-full w-full bg-gradient-to-r from-[var(--mopo-primary)]/30 via-[var(--mopo-accent)]/10 to-transparent" />
             )}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/60 to-transparent" />
-            <div className="absolute bottom-0 left-0 p-8 max-w-lg">
-              <Badge variant="accent" className="mb-3">Featured</Badge>
-              <h1 className="text-3xl md:text-4xl font-extrabold text-white mb-2">{hero.title}</h1>
-              {hero.tagline && (
-                <p className="text-white/70 mb-4 line-clamp-2">{hero.tagline}</p>
-              )}
-              <div className="flex gap-3">
-                <Link href={`/movies/${hero.id}`}>
-                  <Button size="lg">
-                    <Film className="h-4 w-4 mr-1" /> View Details
-                  </Button>
-                </Link>
-                {hero.trailerUrl && (
-                  <Button variant="secondary" size="lg">
-                    <Play className="h-4 w-4 mr-1" /> Watch Trailer
-                  </Button>
+            <div className="absolute inset-0 flex flex-col justify-end p-8 md:p-10">
+              <div className="max-w-2xl">
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+                  <Badge variant="accent" className="mb-4">Featured Now</Badge>
+                </motion.div>
+                <motion.h1 initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="text-4xl md:text-5xl font-extrabold text-white mb-3">
+                  {hero.title}
+                </motion.h1>
+                {hero.tagline && (
+                  <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="text-white/80 mb-5 line-clamp-2 text-lg">
+                    {hero.tagline}
+                  </motion.p>
                 )}
+                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="flex gap-3 flex-wrap">
+                  <Link href={`/b2c/movies/${hero.id}`}>
+                    <Button size="lg" className="gap-2">
+                      <Film className="h-4 w-4" /> Explore
+                    </Button>
+                  </Link>
+                  {hero.trailerUrl && (
+                    <Button variant="secondary" size="lg" className="gap-2">
+                      <Play className="h-4 w-4 fill-current" /> Trailer
+                    </Button>
+                  )}
+                </motion.div>
               </div>
             </div>
           </div>
@@ -202,26 +216,26 @@ export default function DiscoverPage() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--mopo-muted)]" />
             <Input
-              placeholder="Search movies..."
+              placeholder="Search movies, genres, actors..."
               value={search}
               onChange={handleSearch}
-              className="pl-10"
+              className="pl-10 pr-10 bg-[var(--mopo-input-bg)]/60 border-[var(--mopo-border)] focus:bg-[var(--mopo-input-bg)]"
             />
             {search && (
               <button
                 onClick={() => setSearch("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
           </div>
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-[var(--mopo-muted)]" />
+            <SlidersHorizontal className="h-4 w-4 text-[var(--mopo-primary)]" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="h-10 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-3 text-sm text-[var(--mopo-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20"
+              className="h-10 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-3 text-sm text-[var(--mopo-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20 font-medium"
             >
               {SORT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -231,20 +245,25 @@ export default function DiscoverPage() {
         </div>
 
         {/* Genre Chips */}
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          {GENRES.map((genre) => (
-            <button
-              key={genre}
-              onClick={() => setSelectedGenre(genre)}
-              className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                selectedGenre === genre
-                  ? "bg-[var(--mopo-primary)] text-white shadow-lg shadow-[var(--mopo-primary)]/20"
-                  : "bg-[var(--mopo-input-bg)] text-[var(--mopo-text-secondary)] border border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/40"
-              }`}
-            >
-              {genre}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <p className="text-xs font-semibold text-[var(--mopo-muted)] uppercase tracking-wide">Genres</p>
+          <div className="flex gap-2 overflow-x-auto pb-2 scroll-smooth">
+            {GENRES.map((genre) => (
+              <motion.button
+                key={genre}
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.98 }}
+                onClick={() => setSelectedGenre(genre)}
+                className={`flex-shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                  selectedGenre === genre
+                    ? "bg-[var(--mopo-primary)] text-white shadow-lg shadow-[var(--mopo-primary)]/30"
+                    : "bg-[var(--mopo-input-bg)] text-[var(--mopo-text-secondary)] border border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/50 hover:bg-[var(--mopo-input-bg)]/80"
+                }`}
+              >
+                {genre}
+              </motion.button>
+            ))}
+          </div>
         </div>
       </motion.div>
 

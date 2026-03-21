@@ -170,17 +170,22 @@ export default function MovieDetailPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
       {/* Hero Section */}
       <div className="relative -mx-4 -mt-6 md:-mx-0 md:-mt-0">
-        <div className="relative h-[450px] md:h-[500px] overflow-hidden md:rounded-[var(--radius-xl)]">
+        <div className="relative h-[450px] md:h-[520px] overflow-hidden md:rounded-[var(--radius-2xl)] group">
           {(movie.bannerUrl || movie.posterUrl) ? (
-            <img
-              src={movie.bannerUrl || movie.posterUrl}
-              alt={movie.title}
-              className="h-full w-full object-cover blur-sm scale-110"
-            />
+            <>
+              <img
+                src={movie.bannerUrl || movie.posterUrl}
+                alt={movie.title}
+                className="h-full w-full object-cover blur-sm scale-110 transition-transform duration-300 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/20" />
+            </>
           ) : (
-            <div className="h-full w-full bg-gradient-to-br from-[var(--mopo-primary)]/30 to-[var(--mopo-bg-start)]" />
+            <>
+              <div className="h-full w-full bg-gradient-to-br from-[var(--mopo-primary)]/30 via-[var(--mopo-accent)]/10 to-[var(--mopo-bg-start)]" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
+            </>
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[var(--mopo-bg-start)] via-black/60 to-black/30" />
 
           <div className="absolute bottom-0 left-0 right-0 p-6 md:p-10">
             <div className="flex flex-col md:flex-row gap-6 items-start">
@@ -314,67 +319,79 @@ export default function MovieDetailPage() {
       {/* Reviews */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[var(--mopo-border)]">
             <CardTitle className="flex items-center gap-2">
-              <Star className="h-5 w-5 text-[var(--mopo-accent)]" /> Reviews
+              <Star className="h-5 w-5 text-[var(--mopo-accent)] fill-current" /> Reviews & Ratings
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="space-y-6 pt-6">
             {/* Write Review */}
-            <div className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-4 bg-[var(--mopo-input-bg)]/30">
-              <h3 className="text-sm font-semibold mb-3">Write a Review</h3>
-              <StarRating rating={reviewRating} onRate={setReviewRating} interactive />
+            <div className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-5 bg-[var(--mopo-input-bg)]/40 hover:bg-[var(--mopo-input-bg)]/60 transition-colors">
+              <h3 className="text-sm font-bold mb-4">Share Your Thoughts</h3>
+              <div className="mb-4">
+                <label className="text-xs font-medium text-[var(--mopo-text-secondary)] block mb-2">Your Rating</label>
+                <StarRating rating={reviewRating} onRate={setReviewRating} interactive />
+              </div>
               <textarea
-                placeholder="Share your thoughts..."
+                placeholder="What did you think of this movie?"
                 value={reviewText}
                 onChange={(e) => setReviewText(e.target.value)}
-                className="mt-3 w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] p-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20 min-h-[80px] resize-none"
+                className="w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] p-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20 min-h-[100px] resize-none"
               />
-              <div className="mt-2 flex justify-end">
-                <Button
-                  size="sm"
-                  onClick={() => reviewMutation.mutate()}
-                  disabled={!reviewRating || !reviewText.trim()}
-                  loading={reviewMutation.isPending}
-                >
-                  <Send className="h-3 w-3" /> Submit
-                </Button>
+              <div className="mt-3 flex justify-end">
+                <motion.div whileHover={reviewRating && reviewText.trim() ? { scale: 1.05 } : {}}>
+                  <Button
+                    onClick={() => reviewMutation.mutate()}
+                    disabled={!reviewRating || !reviewText.trim()}
+                    loading={reviewMutation.isPending}
+                    className="gap-2"
+                  >
+                    <Send className="h-4 w-4" /> Post Review
+                  </Button>
+                </motion.div>
               </div>
             </div>
 
             {/* Review List */}
-            {reviewsLoading ? (
-              <div className="space-y-4">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <Skeleton key={i} className="h-24 w-full" />
-                ))}
-              </div>
-            ) : reviews.length === 0 ? (
-              <p className="text-center py-6 text-[var(--mopo-muted)]">No reviews yet. Be the first!</p>
-            ) : (
-              <div className="space-y-4">
-                {reviews.map((review) => (
-                  <motion.div
-                    key={review.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-4"
-                  >
-                    <div className="flex items-center gap-3 mb-2">
-                      <Avatar name={review.userName} size="sm" />
-                      <div className="flex-1">
-                        <p className="text-sm font-semibold">{review.userName}</p>
-                        <p className="text-xs text-[var(--mopo-muted)]">
-                          {new Date(review.createdAt).toLocaleDateString()}
-                        </p>
+            <div className="pt-4">
+              <h4 className="text-sm font-bold mb-4">Community Reviews</h4>
+              {reviewsLoading ? (
+                <div className="space-y-4">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-28 w-full rounded-lg" />
+                  ))}
+                </div>
+              ) : reviews.length === 0 ? (
+                <div className="text-center py-8">
+                  <Star className="h-10 w-10 text-[var(--mopo-muted)]/30 mx-auto mb-2" />
+                  <p className="text-[var(--mopo-muted)]">No reviews yet. Be the first to share your thoughts!</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((review, idx) => (
+                    <motion.div
+                      key={review.id}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.05 }}
+                      className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-4 hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
+                    >
+                      <div className="flex items-start gap-3 mb-3">
+                        <Avatar name={review.userName} size="sm" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-semibold">{review.userName}</p>
+                          <p className="text-xs text-[var(--mopo-muted)]">
+                            {new Date(review.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                        <StarRating rating={review.rating} />
                       </div>
-                      <StarRating rating={review.rating} />
-                    </div>
-                    <p className="text-sm text-[var(--mopo-text-secondary)]">{review.reviewText}</p>
-                  </motion.div>
-                ))}
-              </div>
-            )}
+                      <p className="text-sm text-[var(--mopo-text-secondary)] leading-relaxed">{review.reviewText}</p>
+                    </motion.div>
+                  ))}
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
       </motion.div>
@@ -382,53 +399,70 @@ export default function MovieDetailPage() {
       {/* Comments */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }}>
         <Card>
-          <CardHeader>
+          <CardHeader className="border-b border-[var(--mopo-border)]">
             <CardTitle className="flex items-center gap-2">
-              <MessageCircle className="h-5 w-5 text-[var(--mopo-primary)]" /> Comments
+              <MessageCircle className="h-5 w-5 text-[var(--mopo-primary)]" /> Discussion
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="pt-6 space-y-4">
             <div className="flex gap-3">
               <Avatar name={user?.name ?? "User"} size="sm" />
               <div className="flex-1 flex gap-2">
                 <Input
-                  placeholder="Add a comment..."
+                  placeholder="Share your thoughts..."
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && commentText.trim()) commentMutation.mutate();
                   }}
+                  className="bg-[var(--mopo-input-bg)]/60"
                 />
-                <Button
-                  size="icon"
-                  onClick={() => commentMutation.mutate()}
-                  disabled={!commentText.trim()}
-                  loading={commentMutation.isPending}
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
+                <motion.div whileHover={commentText.trim() ? { scale: 1.05 } : {}}>
+                  <Button
+                    size="icon"
+                    onClick={() => commentMutation.mutate()}
+                    disabled={!commentText.trim()}
+                    loading={commentMutation.isPending}
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </motion.div>
               </div>
             </div>
             {comments.length === 0 ? (
-              <p className="text-center py-6 text-[var(--mopo-muted)]">No comments yet</p>
+              <div className="text-center py-8">
+                <MessageCircle className="h-10 w-10 text-[var(--mopo-muted)]/30 mx-auto mb-2" />
+                <p className="text-[var(--mopo-muted)]">No comments yet. Start the conversation!</p>
+              </div>
             ) : (
-              comments.map((comment) => (
-                <div key={comment.id} className="flex gap-3">
-                  <Avatar name={comment.userName} size="sm" />
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">{comment.userName}</span>
-                      <span className="text-xs text-[var(--mopo-muted)]">
-                        {new Date(comment.createdAt).toLocaleDateString()}
-                      </span>
+              <div className="space-y-3 pt-4">
+                {comments.map((comment, idx) => (
+                  <motion.div
+                    key={comment.id}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.05 }}
+                    className="flex gap-3 p-3 rounded-[var(--radius-md)] hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
+                  >
+                    <Avatar name={comment.userName} size="sm" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold">{comment.userName}</span>
+                        <span className="text-xs text-[var(--mopo-muted)]">
+                          {new Date(comment.createdAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <p className="text-sm text-[var(--mopo-text-secondary)] mt-1 leading-relaxed">{comment.content}</p>
+                      <motion.button
+                        whileHover={{ scale: 1.05 }}
+                        className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors"
+                      >
+                        <ThumbsUp className="h-3 w-3" /> {comment.likeCount}
+                      </motion.button>
                     </div>
-                    <p className="text-sm text-[var(--mopo-text-secondary)] mt-0.5">{comment.content}</p>
-                    <button className="flex items-center gap-1 mt-1 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors">
-                      <ThumbsUp className="h-3 w-3" /> {comment.likeCount}
-                    </button>
-                  </div>
-                </div>
-              ))
+                  </motion.div>
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>

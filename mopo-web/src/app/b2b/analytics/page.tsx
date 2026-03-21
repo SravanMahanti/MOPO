@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import {
   TrendingUp, Shield, MessageSquare, Search, BarChart3,
-  ArrowRight, Film, Eye, DollarSign,
+  ArrowRight, Film, Eye, DollarSign, Sparkles,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse, Movie } from "@/lib/types";
@@ -13,10 +13,10 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { StatCard } from "@/components/ui/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.08 } } };
+const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
-const features = [
+const modules = [
   {
     title: "Box Office Analytics",
     description: "Track revenue, ticket sales, and occupancy rates across theaters and time periods.",
@@ -87,27 +87,30 @@ export default function AnalyticsPage() {
         </motion.div>
       )}
 
-      {/* Feature Cards */}
+      {/* Analytics Modules */}
       <motion.div variants={item}>
-        <h2 className="mb-4 text-lg font-bold text-[var(--mopo-text-primary)]">Analytics Modules</h2>
+        <div className="flex items-center gap-2 mb-6">
+          <Sparkles className="h-5 w-5 text-[var(--mopo-primary)]" />
+          <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">Analytics Modules</h2>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          {features.map((feature) => (
-            <Link key={feature.href} href={feature.href}>
-              <Card className="group cursor-pointer p-6 hover:border-[var(--mopo-primary)]/40">
+          {modules.map((module) => (
+            <Link key={module.href} href={module.href}>
+              <Card className="group cursor-pointer p-6 hover:border-[var(--mopo-primary)]/40 transition-all duration-200 hover:shadow-lg hover:shadow-[var(--mopo-primary)]/5">
                 <div className="flex items-start gap-4">
                   <div
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[var(--radius-md)]"
-                    style={{ backgroundColor: `color-mix(in srgb, ${feature.color} 15%, transparent)` }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${module.color} 15%, transparent)` }}
                   >
-                    <feature.icon className="h-6 w-6" style={{ color: feature.color }} />
+                    <module.icon className="h-6 w-6" style={{ color: module.color }} />
                   </div>
                   <div className="flex-1">
                     <h3 className="text-base font-bold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">
-                      {feature.title}
+                      {module.title}
                     </h3>
-                    <p className="mt-1 text-sm text-[var(--mopo-text-secondary)]">{feature.description}</p>
+                    <p className="mt-1 text-sm text-[var(--mopo-text-secondary)]">{module.description}</p>
                   </div>
-                  <ArrowRight className="h-5 w-5 text-[var(--mopo-muted)] opacity-0 group-hover:opacity-100 transition-opacity mt-1" />
+                  <ArrowRight className="h-5 w-5 text-[var(--mopo-muted)] opacity-0 group-hover:opacity-100 transition-opacity mt-1 shrink-0" />
                 </div>
               </Card>
             </Link>
@@ -119,20 +122,27 @@ export default function AnalyticsPage() {
       <motion.div variants={item}>
         <Card>
           <CardHeader>
-            <CardTitle>Recent Movies</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Film className="h-5 w-5 text-[var(--mopo-primary)]" />
+              Recent Movies
+            </CardTitle>
             <CardDescription>Quick access to your tracked films</CardDescription>
           </CardHeader>
           <CardContent>
             {(moviesData?.data ?? []).length === 0 ? (
-              <p className="text-sm text-[var(--mopo-muted)] py-8 text-center">
-                No movies imported yet. <Link href="/b2b/analytics/movies" className="text-[var(--mopo-primary)] hover:underline">Search & import movies</Link>
-              </p>
+              <div className="py-12 text-center">
+                <Film className="h-12 w-12 mx-auto mb-3 text-[var(--mopo-muted)] opacity-30" />
+                <p className="text-sm text-[var(--mopo-muted)]">No movies imported yet</p>
+                <Link href="/b2b/analytics/movies" className="text-[var(--mopo-primary)] hover:underline text-sm mt-2 inline-block">
+                  Search &amp; import movies
+                </Link>
+              </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {(moviesData?.data ?? []).slice(0, 6).map((movie: Movie) => (
                   <div
                     key={movie.id}
-                    className="flex items-center gap-3 rounded-lg border border-[var(--mopo-border)]/50 p-3 transition-colors hover:bg-white/5"
+                    className="flex items-center gap-3 rounded-lg border border-[var(--mopo-border)]/50 p-3 transition-colors hover:border-[var(--mopo-primary)]/30 hover:bg-white/5"
                   >
                     {movie.posterUrl ? (
                       <img src={movie.posterUrl} alt={movie.title} className="h-14 w-10 rounded object-cover" />

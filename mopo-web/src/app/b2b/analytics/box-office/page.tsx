@@ -88,7 +88,7 @@ export default function BoxOfficePage() {
         <div className="grid gap-4 sm:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-[var(--radius-lg)]" />)}
         </div>
-      ) : (
+      ) : movieId ? (
         <motion.div variants={item} className="grid gap-4 sm:grid-cols-3">
           <StatCard
             icon={DollarSign}
@@ -109,90 +109,114 @@ export default function BoxOfficePage() {
             iconColor="var(--mopo-accent)"
           />
         </motion.div>
+      ) : (
+        <motion.div variants={item}>
+          <Card className="border-[var(--mopo-border)]/50">
+            <CardContent className="pt-12 pb-12 text-center">
+              <Film className="h-12 w-12 mx-auto mb-4 text-[var(--mopo-muted)] opacity-30" />
+              <p className="text-sm text-[var(--mopo-muted)]">Select a movie to view box office analytics</p>
+            </CardContent>
+          </Card>
+        </motion.div>
       )}
 
       {/* Charts Row */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <motion.div variants={item}>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-[var(--mopo-primary)]" />
-                Revenue Over Time
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-64" />
-              ) : (
-                <ResponsiveContainer width="100%" height={280}>
-                  <AreaChart data={revenueData}>
-                    <defs>
-                      <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--mopo-primary)" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="var(--mopo-primary)" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--mopo-border)" />
-                    <XAxis dataKey="date" stroke="var(--mopo-muted)" fontSize={12} />
-                    <YAxis stroke="var(--mopo-muted)" fontSize={12} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
-                    <Tooltip {...chartTooltipStyle} />
-                    <Area type="monotone" dataKey="revenue" stroke="var(--mopo-primary)" fill="url(#revGrad)" strokeWidth={2} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
+      {movieId && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <motion.div variants={item}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <TrendingUp className="h-5 w-5 text-[var(--mopo-primary)]" />
+                  Revenue Over Time
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <Skeleton className="h-64" />
+                ) : revenueData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={280}>
+                    <AreaChart data={revenueData}>
+                      <defs>
+                        <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="var(--mopo-primary)" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="var(--mopo-primary)" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--mopo-border)" />
+                      <XAxis dataKey="date" stroke="var(--mopo-muted)" fontSize={12} />
+                      <YAxis stroke="var(--mopo-muted)" fontSize={12} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                      <Tooltip {...chartTooltipStyle} />
+                      <Area type="monotone" dataKey="revenue" stroke="var(--mopo-primary)" fill="url(#revGrad)" strokeWidth={2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-64 flex items-center justify-center">
+                    <p className="text-sm text-[var(--mopo-muted)]">No data available</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
 
-        <motion.div variants={item}>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-blue-400" />
-                Ticket Breakdown
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {isLoading ? (
-                <Skeleton className="h-64" />
-              ) : (
-                <ResponsiveContainer width="100%" height={280}>
-                  <BarChart data={ticketBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--mopo-border)" />
-                    <XAxis dataKey="type" stroke="var(--mopo-muted)" fontSize={12} />
-                    <YAxis stroke="var(--mopo-muted)" fontSize={12} />
-                    <Tooltip {...chartTooltipStyle} />
-                    <Legend />
-                    <Bar dataKey="count" name="Tickets" fill="var(--mopo-primary)" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </CardContent>
-          </Card>
-        </motion.div>
-      </div>
+          <motion.div variants={item}>
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5 text-[var(--mopo-accent)]" />
+                  Ticket Breakdown
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {isLoading ? (
+                  <Skeleton className="h-64" />
+                ) : ticketBreakdown.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={280}>
+                    <BarChart data={ticketBreakdown}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--mopo-border)" />
+                      <XAxis dataKey="type" stroke="var(--mopo-muted)" fontSize={12} />
+                      <YAxis stroke="var(--mopo-muted)" fontSize={12} />
+                      <Tooltip {...chartTooltipStyle} />
+                      <Legend />
+                      <Bar dataKey="count" name="Tickets" fill="var(--mopo-primary)" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-64 flex items-center justify-center">
+                    <p className="text-sm text-[var(--mopo-muted)]">No data available</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
+      )}
 
       {/* Sales Table */}
-      <motion.div variants={item}>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Film className="h-5 w-5 text-[var(--mopo-accent)]" />
-              Sales Data
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Skeleton className="h-48" />
-            ) : (bo?.salesData ?? []).length > 0 ? (
-              <DataTable columns={salesColumns} data={bo.salesData} />
-            ) : (
-              <p className="py-8 text-center text-sm text-[var(--mopo-muted)]">No sales data available yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      </motion.div>
+      {movieId && (
+        <motion.div variants={item}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Ticket className="h-5 w-5 text-[var(--mopo-primary)]" />
+                Sales Data
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Skeleton className="h-48" />
+              ) : (bo?.salesData ?? []).length > 0 ? (
+                <DataTable columns={salesColumns} data={bo.salesData} />
+              ) : (
+                <div className="py-8 text-center">
+                  <Ticket className="h-10 w-10 mx-auto mb-2 text-[var(--mopo-muted)] opacity-30" />
+                  <p className="text-sm text-[var(--mopo-muted)]">No sales data available yet.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
     </motion.div>
   );
 }

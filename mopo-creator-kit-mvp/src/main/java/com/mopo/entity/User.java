@@ -62,6 +62,12 @@ public class User {
     @Column(length = 50)
     private String subscriptionTier;
 
+    @Column(length = 20)
+    private String provider;
+
+    @Column(length = 255)
+    private String providerId;
+
     public User() {
         this.totalPoints = 0;
         this.fanLevel = "Newcomer";
@@ -193,5 +199,11 @@ public class User {
 
     public String getSubscriptionTier() { return subscriptionTier; }
     public void setSubscriptionTier(String subscriptionTier) { this.subscriptionTier = subscriptionTier; }
+
+    public String getProvider() { return provider; }
+    public void setProvider(String provider) { this.provider = provider; }
+
+    public String getProviderId() { return providerId; }
+    public void setProviderId(String providerId) { this.providerId = providerId; }
 }
 

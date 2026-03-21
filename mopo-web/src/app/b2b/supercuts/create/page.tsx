@@ -71,27 +71,37 @@ export default function CreateSupercutPage() {
   };
 
   return (
-    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 max-w-3xl">
+    <motion.div variants={container} initial="hidden" animate="show" className="space-y-8 max-w-4xl">
       {/* Header */}
       <motion.div variants={item}>
         <Link href="/b2b/supercuts" className="inline-flex items-center gap-2 text-sm text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] mb-4 transition-colors">
           <ArrowLeft className="h-4 w-4" /> Back to Supercuts
         </Link>
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          <Scissors className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
-          Create Supercut
-        </h1>
-        <p className="mt-1 text-[var(--mopo-text-secondary)]">Generate AI-powered clips from your video content.</p>
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            <Scissors className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
+            Create Supercut
+          </h1>
+          <p className="mt-2 text-[var(--mopo-text-secondary)]">Generate AI-powered clips from your video content in 3 simple steps.</p>
+        </div>
       </motion.div>
 
       {/* Form */}
       <motion.div variants={item}>
         <Card>
           <CardHeader>
-            <CardTitle>Video Details</CardTitle>
-            <CardDescription>Provide the video source and clip parameters.</CardDescription>
+            <div className="flex items-start justify-between">
+              <div>
+                <CardTitle>Video Details</CardTitle>
+                <CardDescription>Provide the video source and clip parameters.</CardDescription>
+              </div>
+              <div className="text-right">
+                <div className="text-2xl font-bold text-[var(--mopo-accent)]">Step 1</div>
+                <div className="text-xs text-[var(--mopo-muted)]">of 3</div>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className="space-y-6">
             {/* Video URL */}
             <div className="space-y-2">
               <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
@@ -117,30 +127,31 @@ export default function CreateSupercutPage() {
             </div>
 
             {/* Time Range */}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[var(--mopo-muted)]" /> Start Time (seconds)
-                </label>
-                <Input
-                  type="number"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  placeholder="0"
-                  min={0}
-                />
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-[var(--mopo-muted)]" /> End Time (seconds)
-                </label>
-                <Input
-                  type="number"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  placeholder="60"
-                  min={0}
-                />
+            <div>
+              <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2 mb-4">
+                <Clock className="h-4 w-4 text-[var(--mopo-muted)]" /> Clip Duration
+              </label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[var(--mopo-text-secondary)]">Start Time (seconds)</label>
+                  <Input
+                    type="number"
+                    value={startTime}
+                    onChange={(e) => setStartTime(e.target.value)}
+                    placeholder="0"
+                    min={0}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[var(--mopo-text-secondary)]">End Time (seconds)</label>
+                  <Input
+                    type="number"
+                    value={endTime}
+                    onChange={(e) => setEndTime(e.target.value)}
+                    placeholder="60"
+                    min={0}
+                  />
+                </div>
               </div>
             </div>
 
@@ -161,13 +172,21 @@ export default function CreateSupercutPage() {
               </select>
             </div>
 
-            {/* Actions */}
-            <div className="flex gap-3 pt-4">
+            {/* Actions & Errors */}
+            {(createMutation.isError || analyzeMutation.isError) && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+                <p className="text-sm text-red-400">
+                  {((createMutation.error ?? analyzeMutation.error) as Error)?.message}
+                </p>
+              </div>
+            )}
+            <div className="flex gap-3 pt-2">
               <Button
                 variant="secondary"
                 onClick={() => analyzeMutation.mutate()}
                 loading={analyzeMutation.isPending}
                 disabled={!videoUrl}
+                className="flex-1"
               >
                 <Sparkles className="h-4 w-4" />
                 Analyze for Clips
@@ -176,15 +195,12 @@ export default function CreateSupercutPage() {
                 onClick={() => createMutation.mutate()}
                 loading={createMutation.isPending}
                 disabled={!videoUrl || !title}
+                className="flex-1"
               >
                 <Send className="h-4 w-4" />
                 Create Supercut
               </Button>
             </div>
-
-            {createMutation.isError && (
-              <p className="text-sm text-red-400">{(createMutation.error as Error).message}</p>
-            )}
           </CardContent>
         </Card>
       </motion.div>
@@ -192,26 +208,34 @@ export default function CreateSupercutPage() {
       {/* AI Suggestions */}
       {suggestions.length > 0 && (
         <motion.div variants={item}>
-          <Card>
+          <Card className="border-[var(--mopo-accent)]/30 bg-gradient-to-br from-[var(--mopo-accent)]/5 to-transparent">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Lightbulb className="h-5 w-5 text-[var(--mopo-accent)]" />
-                AI Clip Suggestions
-              </CardTitle>
-              <CardDescription>Click a suggestion to apply its time range.</CardDescription>
+              <div className="flex items-start justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Lightbulb className="h-5 w-5 text-[var(--mopo-accent)]" />
+                    AI Clip Suggestions
+                  </CardTitle>
+                  <CardDescription>Click a suggestion to apply its time range.</CardDescription>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold text-[var(--mopo-accent)]">Step 2</div>
+                  <div className="text-xs text-[var(--mopo-muted)]">of 3</div>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-3">
               {suggestions.map((s, i) => (
                 <button
                   key={i}
                   onClick={() => applySuggestion(s)}
-                  className="w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-4 text-left transition-colors hover:border-[var(--mopo-primary)]/40 hover:bg-white/5"
+                  className="w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-4 text-left transition-all hover:border-[var(--mopo-accent)]/40 hover:bg-[var(--mopo-accent)]/10"
                 >
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-semibold text-[var(--mopo-text-primary)]">
                       {formatTime(s.startTime)} &ndash; {formatTime(s.endTime)}
                     </span>
-                    <Badge variant="accent">{s.confidence}% confidence</Badge>
+                    <Badge variant="accent" className="text-xs">{s.confidence}% confidence</Badge>
                   </div>
                   <p className="text-sm text-[var(--mopo-text-secondary)]">{s.description}</p>
                 </button>

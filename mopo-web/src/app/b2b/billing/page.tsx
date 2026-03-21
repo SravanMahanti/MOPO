@@ -166,8 +166,11 @@ export default function BillingPage() {
 
       {/* Plan Cards */}
       <motion.div variants={item}>
-        <h2 className="mb-6 text-lg font-bold text-[var(--mopo-text-primary)]">Choose Your Plan</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-[var(--mopo-text-primary)]">Choose Your Plan</h2>
+          <p className="mt-2 text-sm text-[var(--mopo-text-secondary)]">Flexible pricing that scales with your needs. All plans include core features.</p>
+        </div>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {plans.map((plan) => {
             const isCurrent = currentPlan === plan.id;
             const PlanIcon = plan.icon;
@@ -175,43 +178,53 @@ export default function BillingPage() {
               <motion.div key={plan.id} variants={item}>
                 <Card
                   className={cn(
-                    "relative flex flex-col overflow-hidden",
-                    plan.popular && "border-[var(--mopo-accent)]/40 shadow-lg shadow-[var(--mopo-accent)]/10",
-                    isCurrent && "border-[var(--mopo-primary)]/40"
+                    "relative flex flex-col overflow-hidden transition-all duration-300",
+                    plan.popular && "border-[var(--mopo-accent)]/50 shadow-xl shadow-[var(--mopo-accent)]/20 scale-105",
+                    isCurrent && "border-[var(--mopo-primary)]/50"
                   )}
                 >
                   {plan.popular && (
-                    <div className="absolute top-0 right-0 rounded-bl-lg bg-[var(--mopo-accent)] px-3 py-1 text-xs font-bold text-black">
-                      POPULAR
+                    <div className="absolute top-0 right-0 rounded-bl-lg bg-gradient-to-r from-[var(--mopo-accent)] to-[var(--mopo-accent)]/80 px-4 py-1.5 text-xs font-bold text-white shadow-lg">
+                      MOST POPULAR
                     </div>
                   )}
-                  <CardHeader className="text-center">
+                  {isCurrent && (
+                    <div className="absolute top-0 left-0 rounded-br-lg bg-[var(--mopo-primary)] px-3 py-1 text-xs font-bold text-white">
+                      CURRENT
+                    </div>
+                  )}
+                  <CardHeader className="text-center pb-4">
                     <div
-                      className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-[var(--radius-md)]"
+                      className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-[var(--radius-md)]"
                       style={{ backgroundColor: `color-mix(in srgb, ${plan.color} 15%, transparent)` }}
                     >
-                      <PlanIcon className="h-7 w-7" style={{ color: plan.color }} />
+                      <PlanIcon className="h-8 w-8" style={{ color: plan.color }} />
                     </div>
-                    <CardTitle className="text-xl">{plan.name}</CardTitle>
-                    <div className="mt-2">
+                    <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                    <div className="mt-4">
                       {plan.price === -1 ? (
-                        <span className="text-2xl font-extrabold text-[var(--mopo-text-primary)]">Custom</span>
+                        <div>
+                          <span className="text-3xl font-extrabold text-[var(--mopo-text-primary)]">Custom</span>
+                          <p className="text-xs text-[var(--mopo-muted)] mt-1">Contact sales for pricing</p>
+                        </div>
                       ) : plan.price === 0 ? (
-                        <span className="text-2xl font-extrabold text-[var(--mopo-text-primary)]">Free</span>
+                        <span className="text-3xl font-extrabold text-[var(--mopo-text-primary)]">Free</span>
                       ) : (
-                        <>
-                          <span className="text-3xl font-extrabold text-[var(--mopo-text-primary)]">${plan.price}</span>
-                          <span className="text-sm text-[var(--mopo-muted)]">/{plan.interval}</span>
-                        </>
+                        <div>
+                          <div className="flex items-baseline justify-center gap-1">
+                            <span className="text-4xl font-extrabold text-[var(--mopo-text-primary)]">${plan.price}</span>
+                            <span className="text-sm font-medium text-[var(--mopo-muted)]">/{plan.interval}</span>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent className="flex flex-1 flex-col">
-                    <ul className="flex-1 space-y-3 mb-6">
+                  <CardContent className="flex flex-1 flex-col pt-0">
+                    <ul className="flex-1 space-y-3 mb-8 pt-6 border-t border-[var(--mopo-border)]/50">
                       {plan.features.map((feature, i) => (
-                        <li key={i} className="flex items-start gap-2 text-sm text-[var(--mopo-text-secondary)]">
-                          <Check className="h-4 w-4 shrink-0 mt-0.5" style={{ color: plan.color }} />
-                          {feature}
+                        <li key={i} className="flex items-start gap-3 text-sm text-[var(--mopo-text-secondary)]">
+                          <Check className="h-5 w-5 shrink-0 mt-0" style={{ color: plan.color }} />
+                          <span>{feature}</span>
                         </li>
                       ))}
                     </ul>
@@ -220,8 +233,8 @@ export default function BillingPage() {
                         Current Plan
                       </Button>
                     ) : plan.price === -1 ? (
-                      <Button variant="outline" className="w-full">
-                        Contact Sales <ArrowRight className="ml-1 h-4 w-4" />
+                      <Button variant="outline" className="w-full justify-center">
+                        Contact Sales <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     ) : (
                       <Button
@@ -231,8 +244,8 @@ export default function BillingPage() {
                         loading={upgradeMutation.isPending && upgradeMutation.variables === plan.id}
                       >
                         {plans.findIndex((p) => p.id === currentPlan) < plans.findIndex((p) => p.id === plan.id)
-                          ? "Upgrade"
-                          : "Switch"}
+                          ? "Upgrade Now"
+                          : "Switch Plan"}
                       </Button>
                     )}
                   </CardContent>

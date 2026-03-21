@@ -41,68 +41,75 @@ export default function LeaderboardPage() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold flex items-center gap-3">
-          <Trophy className="h-7 w-7 text-[var(--mopo-accent)]" />
+        <h1 className="text-3xl md:text-4xl font-extrabold flex items-center gap-3 tracking-tight">
+          <Trophy className="h-8 w-8 text-[var(--mopo-accent)]" />
           Leaderboard
         </h1>
-        <p className="text-[var(--mopo-text-secondary)] mt-1">
+        <p className="text-[var(--mopo-text-secondary)] mt-2 text-lg">
           Top fans ranked by points and engagement
         </p>
       </div>
 
       {isLoading ? (
         <div className="space-y-4">
-          <Skeleton className="h-[280px] w-full rounded-[var(--radius-xl)]" />
+          <Skeleton className="h-[320px] w-full rounded-[var(--radius-xl)]" />
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full" />
+            <Skeleton key={i} className="h-16 w-full rounded-[var(--radius-lg)]" />
           ))}
         </div>
       ) : (
         <>
           {/* Top 3 Podium */}
           {topThree.length >= 3 && (
-            <Card className="overflow-hidden">
-              <CardContent className="pt-8 pb-6">
-                <div className="flex items-end justify-center gap-4">
+            <Card className="overflow-hidden border border-[var(--mopo-border)]">
+              <CardContent className="pt-10 pb-8">
+                <div className="flex items-end justify-center gap-4 md:gap-6">
                   {podiumOrder.map((idx) => {
                     const entry = topThree[idx];
                     if (!entry) return null;
                     const PodiumIcon = podiumIcons[idx];
+                    const isGold = idx === 0;
                     return (
                       <motion.div
                         key={entry.userId}
-                        initial={{ opacity: 0, y: 30 }}
+                        initial={{ opacity: 0, y: 40 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: idx * 0.15 + 0.1, duration: 0.5 }}
+                        transition={{ delay: idx * 0.15 + 0.1, duration: 0.6, type: "spring", bounce: 0.4 }}
                         className="flex flex-col items-center"
                       >
-                        <div className="relative mb-2">
-                          <Avatar name={entry.userName} src={entry.avatarUrl} size="lg" className={idx === 0 ? "h-20 w-20 text-xl" : "h-14 w-14"} />
-                          <div
-                            className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full text-xs font-extrabold text-black"
-                            style={{ backgroundColor: podiumColors[idx] }}
-                          >
-                            {entry.rank}
-                          </div>
+                        <div className="relative mb-4">
+                          <motion.div whileHover={{ scale: 1.08 }} className="relative">
+                            <Avatar name={entry.userName} src={entry.avatarUrl} size="lg" className={isGold ? "h-24 w-24 text-2xl" : "h-16 w-16"} />
+                            <motion.div
+                              initial={{ scale: 0 }}
+                              animate={{ scale: 1 }}
+                              transition={{ delay: idx * 0.15 + 0.4, type: "spring" }}
+                              className="absolute -top-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold text-black shadow-lg"
+                              style={{ backgroundColor: podiumColors[idx] }}
+                            >
+                              {entry.rank}
+                            </motion.div>
+                          </motion.div>
                         </div>
-                        <p className={`font-bold text-center ${idx === 0 ? "text-base" : "text-sm"} truncate max-w-[100px]`}>
+                        <p className={`font-bold text-center ${isGold ? "text-lg" : "text-base"} truncate max-w-[110px] leading-tight`}>
                           {entry.userName}
                         </p>
-                        <div className="flex items-center gap-1 mt-1">
-                          <Zap className="h-3 w-3" style={{ color: podiumColors[idx] }} />
-                          <span className="text-xs font-bold" style={{ color: podiumColors[idx] }}>
+                        <div className="flex items-center gap-1.5 mt-2 mb-2">
+                          <Zap className="h-4 w-4" style={{ color: podiumColors[idx] }} />
+                          <span className="text-sm font-bold" style={{ color: podiumColors[idx] }}>
                             {entry.totalPoints.toLocaleString()}
                           </span>
                         </div>
-                        <Badge variant="secondary" className="text-[10px] mt-1">{entry.fanLevel}</Badge>
+                        <Badge variant="secondary" className="text-[10px] py-1 mb-3">{entry.fanLevel}</Badge>
                         <div
-                          className={`mt-3 w-24 ${podiumHeights[idx]} rounded-t-[var(--radius-md)] flex items-center justify-center`}
+                          className={`w-28 ${podiumHeights[idx]} rounded-t-[var(--radius-lg)] flex items-center justify-center shadow-lg`}
                           style={{
-                            background: `linear-gradient(180deg, ${podiumColors[idx]}30 0%, ${podiumColors[idx]}10 100%)`,
-                            borderTop: `3px solid ${podiumColors[idx]}`,
+                            background: `linear-gradient(180deg, ${podiumColors[idx]}40 0%, ${podiumColors[idx]}15 100%)`,
+                            border: `2px solid ${podiumColors[idx]}`,
+                            borderBottom: 'none',
                           }}
                         >
-                          <PodiumIcon className="h-6 w-6" style={{ color: podiumColors[idx] }} />
+                          <PodiumIcon className="h-8 w-8" style={{ color: podiumColors[idx] }} />
                         </div>
                       </motion.div>
                     );
@@ -148,13 +155,13 @@ export default function LeaderboardPage() {
           {/* Full Leaderboard */}
           {rest.length > 0 && (
             <Card>
-              <CardHeader>
+              <CardHeader className="border-b border-[var(--mopo-border)]">
                 <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5 text-[var(--mopo-primary)]" /> Rankings
+                  <TrendingUp className="h-5 w-5 text-[var(--mopo-primary)]" /> Top Rankings
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                <div className="space-y-1">
+              <CardContent className="pt-6">
+                <div className="space-y-2">
                   {rest.map((entry, idx) => {
                     const isCurrentUser = entry.userId === user?.id;
                     return (
@@ -162,30 +169,31 @@ export default function LeaderboardPage() {
                         key={entry.userId}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: idx * 0.03 }}
-                        className={`flex items-center gap-4 rounded-[var(--radius-md)] px-4 py-3 transition-colors ${
+                        transition={{ delay: idx * 0.04 }}
+                        whileHover={{ x: 4 }}
+                        className={`flex items-center gap-4 rounded-[var(--radius-md)] px-4 py-3 transition-all ${
                           isCurrentUser
-                            ? "bg-[var(--mopo-primary)]/10 border border-[var(--mopo-primary)]/20"
-                            : "hover:bg-[var(--mopo-input-bg)]"
+                            ? "bg-[var(--mopo-primary)]/15 border border-[var(--mopo-primary)]/40 shadow-sm"
+                            : "hover:bg-[var(--mopo-input-bg)]/40 border border-transparent"
                         }`}
                       >
-                        <span className="w-8 text-center text-sm font-bold text-[var(--mopo-muted)]">
-                          {entry.rank}
-                        </span>
+                        <div className="w-10 h-10 flex items-center justify-center rounded-lg bg-[var(--mopo-input-bg)] font-bold text-[var(--mopo-muted)]">
+                          #{entry.rank}
+                        </div>
                         <Avatar name={entry.userName} src={entry.avatarUrl} size="sm" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold truncate">
                             {entry.userName}
                             {isCurrentUser && (
-                              <span className="ml-1 text-xs text-[var(--mopo-primary)]">(You)</span>
+                              <span className="ml-1 text-xs text-[var(--mopo-primary)] font-medium">(You)</span>
                             )}
                           </p>
-                          <Badge variant="secondary" className="text-[10px]">{entry.fanLevel}</Badge>
+                          <Badge variant="secondary" className="text-[10px] py-0.5 mt-1">{entry.fanLevel}</Badge>
                         </div>
-                        <div className="flex items-center gap-1 text-[var(--mopo-accent)]">
-                          <Zap className="h-3.5 w-3.5" />
+                        <motion.div whileHover={{ scale: 1.1 }} className="flex items-center gap-1.5 text-[var(--mopo-accent)] flex-shrink-0">
+                          <Zap className="h-4 w-4" />
                           <span className="text-sm font-bold">{entry.totalPoints.toLocaleString()}</span>
-                        </div>
+                        </motion.div>
                       </motion.div>
                     );
                   })}

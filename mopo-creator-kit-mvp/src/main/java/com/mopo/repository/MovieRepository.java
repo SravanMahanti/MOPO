@@ -13,6 +13,12 @@ import java.util.Optional;
 public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecificationExecutor<Movie> {
     
     Optional<Movie> findByTitle(String title);
+
+    /** At least one row with this exact title (safe when duplicates exist in legacy data). */
+    boolean existsByTitle(String title);
+
+    /** First match when duplicates exist. */
+    Optional<Movie> findFirstByTitleOrderByIdAsc(String title);
     
     List<Movie> findByTitleContainingIgnoreCase(String title);
     
@@ -27,6 +33,10 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     List<Movie> findReleasedMovies();
 
     Optional<Movie> findByTmdbId(Integer tmdbId);
+
+    boolean existsByTmdbId(Integer tmdbId);
+
+    Optional<Movie> findFirstByTmdbIdOrderByIdAsc(Integer tmdbId);
 
     Optional<Movie> findByImdbId(String imdbId);
 

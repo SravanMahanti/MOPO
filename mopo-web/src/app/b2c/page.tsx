@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   Flame, Star, Zap, TrendingUp, Heart, MessageCircle,
-  Film, ChevronRight, BarChart3, Clock,
+  Film, ChevronRight, BarChart3, Clock, Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -86,7 +86,7 @@ export default function FeedPage() {
     queryKey: ["recommended-movies"],
     queryFn: () =>
       api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
-        params: { page: 0, size: 20, sort: "popularity" },
+        params: { page: 0, size: 20, sort: "popular" },
       }),
   });
 
@@ -112,16 +112,21 @@ export default function FeedPage() {
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
       {/* Welcome Banner */}
       <motion.div variants={item}>
-        <Card className="overflow-hidden border-[var(--mopo-primary)]/20">
+        <div className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--mopo-border)]">
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--mopo-primary)]/15 via-[var(--mopo-accent)]/5 to-transparent" />
+          <div className="absolute top-0 right-0 w-96 h-96 bg-[var(--mopo-primary)]/5 rounded-full blur-3xl -mr-32 -mt-32" />
           <div className="relative p-6 md:p-8">
-            <div className="absolute inset-0 bg-gradient-to-r from-[var(--mopo-primary)]/10 to-transparent" />
-            <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
               <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
-                  Welcome back, {user?.name?.split(" ")[0] ?? "Cinephile"}
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className="h-5 w-5 text-[var(--mopo-accent)]" />
+                  <span className="text-sm font-semibold text-[var(--mopo-accent)]">Welcome back</span>
+                </div>
+                <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+                  {user?.name?.split(" ")[0] ?? "Cinephile"}
                 </h1>
-                <p className="mt-1 text-[var(--mopo-text-secondary)]">
-                  Here&apos;s what&apos;s happening in the MOPO universe
+                <p className="mt-2 text-[var(--mopo-text-secondary)]">
+                  Discover trending movies and connect with fellow film enthusiasts
                 </p>
               </div>
               {statsLoading ? (
@@ -131,33 +136,33 @@ export default function FeedPage() {
                   ))}
                 </div>
               ) : (
-                <div className="flex gap-6">
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-[var(--mopo-accent)]">
-                      <Zap className="h-4 w-4" />
+                <div className="flex gap-4 md:gap-6">
+                  <motion.div whileHover={{ scale: 1.05 }} className="text-center p-4 rounded-[var(--radius-lg)] bg-[var(--mopo-accent)]/10 border border-[var(--mopo-accent)]/20">
+                    <div className="flex items-center justify-center gap-1 text-[var(--mopo-accent)] mb-1">
+                      <Zap className="h-5 w-5" />
                       <span className="text-2xl font-extrabold">{gamification?.totalPoints ?? 0}</span>
                     </div>
-                    <p className="text-xs text-[var(--mopo-muted)]">Points</p>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-[var(--mopo-primary)]">
-                      <Star className="h-4 w-4" />
+                    <p className="text-xs font-medium text-[var(--mopo-text-secondary)]">Points</p>
+                  </motion.div>
+                  <motion.div whileHover={{ scale: 1.05 }} className="text-center p-4 rounded-[var(--radius-lg)] bg-[var(--mopo-primary)]/10 border border-[var(--mopo-primary)]/20">
+                    <div className="flex items-center justify-center gap-1 text-[var(--mopo-primary)] mb-1">
+                      <Star className="h-5 w-5 fill-current" />
                       <span className="text-2xl font-extrabold">{gamification?.fanLevel ?? "Newcomer"}</span>
                     </div>
-                    <p className="text-xs text-[var(--mopo-muted)]">Level</p>
-                  </div>
-                  <div className="text-center">
-                    <div className="flex items-center justify-center gap-1 text-emerald-400">
-                      <Flame className="h-4 w-4" />
+                    <p className="text-xs font-medium text-[var(--mopo-text-secondary)]">Level</p>
+                  </motion.div>
+                  <motion.div whileHover={{ scale: 1.05 }} className="text-center p-4 rounded-[var(--radius-lg)] bg-emerald-500/10 border border-emerald-500/20">
+                    <div className="flex items-center justify-center gap-1 text-emerald-400 mb-1">
+                      <Flame className="h-5 w-5" />
                       <span className="text-2xl font-extrabold">{gamification?.loginStreak ?? 0}</span>
                     </div>
-                    <p className="text-xs text-[var(--mopo-muted)]">Streak</p>
-                  </div>
+                    <p className="text-xs font-medium text-[var(--mopo-text-secondary)]">Streak</p>
+                  </motion.div>
                 </div>
               )}
             </div>
           </div>
-        </Card>
+        </div>
       </motion.div>
 
       {/* Recommended Movies Rail */}
@@ -216,46 +221,52 @@ export default function FeedPage() {
         {/* Activity Feed */}
         <motion.div variants={item} className="lg:col-span-2">
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-[var(--mopo-border)]">
               <CardTitle className="flex items-center gap-2">
-                <Clock className="h-5 w-5 text-[var(--mopo-primary)]" />
-                Activity Feed
+                <TrendingUp className="h-5 w-5 text-[var(--mopo-primary)]" />
+                Community Buzz
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               {activityLoading ? (
                 <FeedSkeleton />
               ) : activities.length === 0 ? (
-                <p className="text-center py-8 text-[var(--mopo-muted)]">
-                  Follow other fans to see their activity here!
-                </p>
+                <div className="text-center py-12">
+                  <MessageCircle className="h-12 w-12 text-[var(--mopo-muted)]/40 mx-auto mb-3" />
+                  <p className="text-[var(--mopo-muted)]">No activity yet</p>
+                  <p className="text-xs text-[var(--mopo-muted)] mt-1">Follow other fans to see their activity</p>
+                </div>
               ) : (
                 <div className="space-y-4">
-                  {activities.slice(0, 10).map((activity) => {
+                  {activities.slice(0, 10).map((activity, idx) => {
                     const Icon = activityIcons[activity.type] ?? Zap;
                     return (
                       <motion.div
                         key={activity.id}
                         initial={{ opacity: 0, x: -10 }}
                         animate={{ opacity: 1, x: 0 }}
-                        className="flex gap-3 items-start group"
+                        transition={{ delay: idx * 0.03 }}
+                        className="flex gap-3 items-start p-3 rounded-[var(--radius-md)] hover:bg-[var(--mopo-input-bg)]/50 transition-colors group"
                       >
                         <Avatar name={activity.userName} size="sm" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm">
-                            <span className="font-semibold">{activity.userName}</span>{" "}
+                            <Link href="#" className="font-semibold hover:text-[var(--mopo-primary)] transition-colors">
+                              {activity.userName}
+                            </Link>
+                            {" "}
                             <span className="text-[var(--mopo-text-secondary)]">{activity.message}</span>
                             {activity.movieTitle && (
-                              <span className="font-semibold text-[var(--mopo-accent)]">
+                              <Link href="#" className="font-semibold text-[var(--mopo-accent)] hover:underline">
                                 {" "}{activity.movieTitle}
-                              </span>
+                              </Link>
                             )}
                           </p>
                           <p className="text-xs text-[var(--mopo-muted)] mt-0.5">
                             {new Date(activity.createdAt).toLocaleDateString()}
                           </p>
                         </div>
-                        <Icon className="h-4 w-4 mt-1 text-[var(--mopo-muted)] group-hover:text-[var(--mopo-primary)] transition-colors" />
+                        <Icon className="h-4 w-4 mt-1 text-[var(--mopo-muted)] group-hover:text-[var(--mopo-primary)] transition-colors flex-shrink-0" />
                       </motion.div>
                     );
                   })}
@@ -268,44 +279,52 @@ export default function FeedPage() {
         {/* Trending Polls */}
         <motion.div variants={item}>
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b border-[var(--mopo-border)]">
               <CardTitle className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-[var(--mopo-accent)]" />
-                Trending Polls
+                Trending
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               {pollsLoading ? (
                 <div className="space-y-4">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <Skeleton key={i} className="h-16 w-full" />
+                    <Skeleton key={i} className="h-20 w-full" />
                   ))}
                 </div>
               ) : polls.length === 0 ? (
-                <p className="text-center py-8 text-[var(--mopo-muted)]">No polls yet</p>
+                <div className="text-center py-8">
+                  <BarChart3 className="h-10 w-10 text-[var(--mopo-muted)]/40 mx-auto mb-2" />
+                  <p className="text-sm text-[var(--mopo-muted)]">No polls yet</p>
+                </div>
               ) : (
-                <div className="space-y-4">
-                  {polls.map((poll) => (
-                    <Link key={poll.id} href="/community" className="block">
-                      <div className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-3 hover:border-[var(--mopo-primary)]/40 transition-colors">
-                        <p className="text-sm font-semibold line-clamp-2">{poll.question}</p>
-                        <div className="flex items-center gap-2 mt-2 text-xs text-[var(--mopo-muted)]">
-                          <BarChart3 className="h-3 w-3" />
-                          <span>{poll.totalVotes} votes</span>
+                <div className="space-y-3">
+                  {polls.map((poll, idx) => (
+                    <Link key={poll.id} href="/community">
+                      <motion.div
+                        initial={{ opacity: 0, y: 5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.05 }}
+                        className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-4 hover:border-[var(--mopo-primary)]/40 hover:bg-[var(--mopo-input-bg)]/40 transition-all group cursor-pointer"
+                      >
+                        <p className="text-sm font-semibold line-clamp-2 group-hover:text-[var(--mopo-primary)] transition-colors">{poll.question}</p>
+                        <div className="flex items-center gap-2 mt-3 text-xs text-[var(--mopo-muted)]">
+                          <BarChart3 className="h-3.5 w-3.5" />
+                          <span className="font-medium">{poll.totalVotes} votes</span>
                           {poll.movieTitle && (
-                            <Badge variant="secondary" className="text-[10px] py-0 px-1.5">
+                            <Badge variant="secondary" className="text-[10px] py-0.5 px-2 ml-auto">
                               {poll.movieTitle}
                             </Badge>
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     </Link>
                   ))}
                 </div>
               )}
-              <Link href="/community">
-                <Button variant="ghost" size="sm" className="mt-4 w-full gap-1">
-                  View All Polls <ChevronRight className="h-4 w-4" />
+              <Link href="/community" className="block mt-4">
+                <Button variant="outline" size="sm" className="w-full gap-1">
+                  All Polls <ChevronRight className="h-4 w-4" />
                 </Button>
               </Link>
             </CardContent>

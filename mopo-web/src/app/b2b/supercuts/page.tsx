@@ -71,12 +71,14 @@ export default function SupercutsPage() {
           ))}
         </div>
       ) : supercuts.length === 0 ? (
-        <EmptyState
-          icon={Scissors}
-          title="No supercuts yet"
-          description="Create your first AI-powered supercut to generate highlights from your content."
-          action={{ label: "Create Supercut", onClick: () => window.location.href = "/b2b/supercuts/create" }}
-        />
+        <motion.div variants={item}>
+          <EmptyState
+            icon={Scissors}
+            title="No supercuts yet"
+            description="Create your first AI-powered supercut to generate highlights from your content."
+            action={{ label: "Create Supercut", onClick: () => window.location.href = "/b2b/supercuts/create" }}
+          />
+        </motion.div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence>
@@ -114,24 +116,25 @@ export default function SupercutsPage() {
                     </div>
 
                     {/* Info */}
-                    <div className="p-4 space-y-2">
+                    <div className="p-4 space-y-3">
                       <h3 className="text-sm font-bold text-[var(--mopo-text-primary)] truncate">{sc.title}</h3>
-                      <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)]">
-                        {sc.promotionTitle && <Badge variant="secondary">{sc.promotionTitle}</Badge>}
-                        {sc.createdAt && <span>{new Date(sc.createdAt).toLocaleDateString()}</span>}
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mopo-muted)]">
+                        {sc.promotionTitle && <Badge variant="secondary" className="text-xs">{sc.promotionTitle}</Badge>}
+                        {sc.createdAt && <span className="text-[11px]">{new Date(sc.createdAt).toLocaleDateString()}</span>}
                       </div>
                       {sc.errorMessage && (
-                        <p className="text-xs text-red-400 truncate">{sc.errorMessage}</p>
+                        <p className="text-xs text-red-400 truncate" title={sc.errorMessage}>{sc.errorMessage}</p>
                       )}
 
                       {/* Actions */}
-                      <div className="flex gap-2 pt-2">
+                      <div className="flex gap-2 pt-3 border-t border-[var(--mopo-border)]/50">
                         {(sc.status === "FAILED" || sc.status === "READY") && (
                           <Button
                             size="sm"
                             variant="secondary"
                             onClick={() => reprocessMutation.mutate(sc.id)}
                             loading={reprocessMutation.isPending && reprocessMutation.variables === sc.id}
+                            className="flex-1"
                           >
                             <RotateCcw className="h-3 w-3" />
                             Reprocess
@@ -144,6 +147,7 @@ export default function SupercutsPage() {
                             if (confirm("Delete this supercut?")) deleteMutation.mutate(sc.id);
                           }}
                           loading={deleteMutation.isPending && deleteMutation.variables === sc.id}
+                          className={sc.status === "FAILED" || sc.status === "READY" ? "" : "flex-1"}
                         >
                           <Trash2 className="h-3 w-3" />
                         </Button>

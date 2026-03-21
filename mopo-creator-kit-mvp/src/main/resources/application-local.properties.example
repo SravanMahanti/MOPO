@@ -1,6 +1,17 @@
-# Copy to application-local.properties (gitignored) and fill in.
+# Copy to application-local.properties (gitignored) — never commit secrets.
 
+# TMDB v3 "API Key" from https://www.themoviedb.org/settings/api
+# (Used as ?api_key= on https://api.themoviedb.org/3 — NOT the JWT read token in app code today.)
 tmdb.api-key=YOUR_TMDB_V3_API_KEY
 
-# Optional: run TMDB bulk import once on app startup (same as nightly scheduled job)
+# Optional env alternative: export TMDB_API_KEY=...
+
+# Heavier TMDB bulk import (pages per list × 3 lists × 7 regions)
+# mopo.movie-pipeline.import-max-pages=15
+
+# Run TMDB bulk import on every backend startup (dev only)
 # mopo.movie-pipeline.run-bulk-import-on-startup=true
+
+# Google Sign-In — same Web client ID as mopo-web .env.local NEXT_PUBLIC_GOOGLE_CLIENT_ID
+# google.web-client-id=123456789-xxxx.apps.googleusercontent.com
+# Or: export GOOGLE_WEB_CLIENT_ID=... when starting the JVM

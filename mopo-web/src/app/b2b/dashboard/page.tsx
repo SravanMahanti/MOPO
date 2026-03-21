@@ -4,8 +4,10 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import {
-  Eye, DollarSign, Megaphone, ShieldAlert, Scissors, Search,
+  Eye, DollarSign, Megaphone, ShieldAlert, Sparkles,
   TrendingUp, ArrowRight, AlertTriangle, Film, Clock,
+  Scissors, Brain, Calendar, Dna, FileText, ShieldCheck,
+  MessageSquare, BarChart3,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse } from "@/lib/types";
@@ -19,11 +21,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
-const quickActions = [
-  { label: "Create Supercut", href: "/b2b/supercuts/create", icon: Scissors, color: "var(--mopo-primary)" },
-  { label: "Run Piracy Scan", href: "/b2b/analytics/piracy", icon: ShieldAlert, color: "#ef4444" },
-  { label: "Box Office Analytics", href: "/b2b/analytics/box-office", icon: TrendingUp, color: "#10b981" },
-  { label: "Search Movies", href: "/b2b/analytics/movies", icon: Search, color: "var(--mopo-accent)" },
+const aiTools = [
+  { label: "Supercuts", href: "/b2b/supercuts", icon: Scissors, color: "var(--mopo-primary)", desc: "AI video creation" },
+  { label: "Piracy Detection", href: "/b2b/analytics/piracy", icon: ShieldAlert, color: "#ef4444", desc: "Threat scanning" },
+  { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, color: "#10b981", desc: "Deal analysis" },
+  { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, color: "#8b5cf6", desc: "Sentiment AI" },
+  { label: "Release Timing", href: "/b2b/ai/release-timing", icon: Calendar, color: "#f59e0b", desc: "Optimal windows" },
+  { label: "Audience DNA", href: "/b2b/ai/audience-dna", icon: Dna, color: "#06b6d4", desc: "Psychographics" },
+  { label: "Marketing Brief", href: "/b2b/ai/marketing-brief", icon: FileText, color: "#ec4899", desc: "AI strategy" },
+  { label: "Piracy Shield", href: "/b2b/ai/piracy-shield", icon: ShieldCheck, color: "#f97316", desc: "Pre-release risk" },
+  { label: "Rights Clearance", href: "/b2b/ai/rights-clearance", icon: Brain, color: "#14b8a6", desc: "IP verification" },
 ];
 
 export default function DashboardPage() {
@@ -39,13 +46,20 @@ export default function DashboardPage() {
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
       {/* Header */}
-      <motion.div variants={item}>
-        <h1 className="text-3xl font-extrabold tracking-tight">
-          Welcome back, <span className="text-[var(--mopo-primary)]">{user?.name ?? "Studio"}</span>
-        </h1>
-        <p className="mt-1 text-[var(--mopo-text-secondary)]">
-          {user?.companyName ?? "Your studio"} command center &mdash; here&apos;s your overview.
-        </p>
+      <motion.div variants={item} className="flex items-start justify-between">
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">
+            Welcome back, <span className="text-[var(--mopo-primary)]">{user?.name ?? "Studio"}</span>
+          </h1>
+          <p className="mt-1 text-[var(--mopo-text-secondary)]">
+            {user?.companyName ?? "Your studio"} command center &mdash; here&apos;s your overview.
+          </p>
+        </div>
+        <Link href="/b2b/analytics">
+          <Button variant="ghost" size="sm" className="gap-1.5">
+            <BarChart3 className="h-4 w-4" /> Analytics <ArrowRight className="h-3 w-3" />
+          </Button>
+        </Link>
       </motion.div>
 
       {/* KPI Cards */}
@@ -88,23 +102,32 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      {/* Quick Actions */}
+      {/* AI Studio — replaces old Quick Actions that duplicated sidebar */}
       <motion.div variants={item}>
-        <h2 className="mb-4 text-lg font-bold text-[var(--mopo-text-primary)]">Quick Actions</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {quickActions.map((action) => (
-            <Link key={action.href} href={action.href}>
-              <Card className="group flex cursor-pointer items-center gap-4 p-4 hover:border-[var(--mopo-primary)]/40">
+        <div className="flex items-center gap-2 mb-4">
+          <Sparkles className="h-5 w-5 text-[var(--mopo-primary)]" />
+          <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">AI Studio</h2>
+          <span className="rounded-full bg-[var(--mopo-primary)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--mopo-primary)]">
+            9 TOOLS
+          </span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {aiTools.map((tool) => (
+            <Link key={tool.href} href={tool.href}>
+              <Card className="group flex cursor-pointer items-center gap-4 p-4 hover:border-[var(--mopo-primary)]/40 transition-all duration-200 hover:shadow-lg hover:shadow-[var(--mopo-primary)]/5">
                 <div
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-md)]"
-                  style={{ backgroundColor: `color-mix(in srgb, ${action.color} 15%, transparent)` }}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: `color-mix(in srgb, ${tool.color} 15%, transparent)` }}
                 >
-                  <action.icon className="h-5 w-5" style={{ color: action.color }} />
+                  <tool.icon className="h-5 w-5" style={{ color: tool.color }} />
                 </div>
-                <span className="text-sm font-semibold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">
-                  {action.label}
-                </span>
-                <ArrowRight className="ml-auto h-4 w-4 text-[var(--mopo-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-semibold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">
+                    {tool.label}
+                  </span>
+                  <p className="text-xs text-[var(--mopo-muted)] truncate">{tool.desc}</p>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[var(--mopo-muted)] opacity-0 group-hover:opacity-100 transition-opacity" />
               </Card>
             </Link>
           ))}

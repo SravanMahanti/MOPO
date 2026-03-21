@@ -1,0 +1,365 @@
+"use client";
+
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useParams, useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  Heart, Share2, Edit2, Trash2, Plus, Film, User, Eye,
+  GripVertical, X, Check
+} from "lucide-react";
+import { api } from "@/lib/api";
+import type { ApiResponse } from "@/lib/types";
+import { useAuthStore } from "@/stores/auth-store";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+interface ListMovie {
+  id: number;
+  movieId: number;
+  movieTitle: string;
+  posterUrl?: string;
+  year?: number;
+  userNote?: string;
+  position: number;
+}
+
+interface ListDetail {
+  id: number;
+  title: string;
+  description?: string;
+  coverImageUrl?: string;
+  authorName: string;
+  authorId: number;
+  movieCount: number;
+  likeCount: number;
+  viewCount: number;
+  isPublic: boolean;
+  likedByCurrentUser?: boolean;
+  createdAt?: string;
+  movies: ListMovie[];
+}
+
+const container = {
+  hidden: { opacity: 0 },
+  show: {
+    opacity: 1,
+    transition: { staggerChildren: 0.05 },
+  },
+};
+
+const item = {
+  hidden: { opacity: 0, y: 10 },
+  show: { opacity: 1, y: 0 },
+};
+
+export default function ListDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [draggingId, setDraggingId] = useState<number | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["list-detail", id],
+    queryFn: () => api.get<ApiResponse<ListDetail>>(`/api/v1/lists/${id}`),
+  });
+
+  const list = data?.data;
+  const isOwner = user && list && user.id === list.authorId;
+
+  // Like mutation
+  const likeMutation = useMutation({
+    mutationFn: () => api.post(`/api/v1/lists/${id}/like`, {}),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list-detail", id] }),
+  });
+
+  // Delete list
+  const deleteMutation = useMutation({
+    mutationFn: () => api.delete(`/api/v1/lists/${id}`),
+    onSuccess: () => router.push("/b2c/lists"),
+  });
+
+  // Update list
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      api.put(`/api/v1/lists/${id}`, {
+        title: editTitle || list?.title,
+        description: editDesc || list?.description,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["list-detail", id] });
+      setIsEditingTitle(false);
+    },
+  });
+
+  // Remove movie
+  const removeMutation = useMutation({
+    mutationFn: (movieId: number) =>
+      api.delete(`/api/v1/lists/${id}/movies/${movieId}`),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list-detail", id] }),
+  });
+
+  // Reorder movies
+  const reorderMutation = useMutation({
+    mutationFn: (positions: Record<number, number>) =>
+      api.put(`/api/v1/lists/${id}/reorder`, { positions }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list-detail", id] }),
+  });
+
+  if (isLoading || !list) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-40 w-full rounded-lg" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="aspect-[2/3] rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="space-y-8 pb-12"
+    >
+      {/* Header with Cover */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+      >
+        <div className="relative h-48 md:h-64 rounded-xl overflow-hidden bg-gradient-to-br from-[var(--mopo-primary)]/20 to-[var(--mopo-accent)]/20 flex items-center justify-center border border-[var(--mopo-border)]">
+          {list.coverImageUrl ? (
+            <img
+              src={list.coverImageUrl}
+              alt={list.title}
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <Film className="h-16 w-16 text-[var(--mopo-muted)]/50" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
+        </div>
+
+        {/* Title & Meta */}
+        <div className="mt-6 space-y-4">
+          {isEditingTitle && isOwner ? (
+            <div className="space-y-3">
+              <Input
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder={list.title}
+                className="text-2xl font-bold h-auto py-2"
+                autoFocus
+              />
+              <textarea
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+                placeholder={list.description || "Add a description"}
+                className="w-full rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] p-3 text-sm text-[var(--mopo-text-secondary)] placeholder:text-[var(--mopo-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)] resize-none h-24"
+              />
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => updateMutation.mutate()}
+                  loading={updateMutation.isPending}
+                  size="sm"
+                  className="gap-2"
+                >
+                  <Check className="h-4 w-4" />
+                  Save
+                </Button>
+                <Button
+                  onClick={() => setIsEditingTitle(false)}
+                  variant="ghost"
+                  size="sm"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h1 className="text-3xl md:text-4xl font-bold text-white">
+                    {list.title}
+                  </h1>
+                  {list.description && (
+                    <p className="mt-2 text-[var(--mopo-text-secondary)]">
+                      {list.description}
+                    </p>
+                  )}
+                </div>
+                {isOwner && (
+                  <button
+                    onClick={() => {
+                      setEditTitle(list.title);
+                      setEditDesc(list.description || "");
+                      setIsEditingTitle(true);
+                    }}
+                    className="text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-primary)] transition-colors p-2"
+                  >
+                    <Edit2 className="h-5 w-5" />
+                  </button>
+                )}
+              </div>
+
+              {/* Author & Stats */}
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                <div className="flex items-center gap-2 text-[var(--mopo-text-secondary)]">
+                  <User className="h-4 w-4" />
+                  <span>{list.authorName}</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--mopo-text-secondary)]">
+                  <Film className="h-4 w-4" />
+                  <span>{list.movieCount} movies</span>
+                </div>
+                <div className="flex items-center gap-2 text-[var(--mopo-text-secondary)]">
+                  <Eye className="h-4 w-4" />
+                  <span>{list.viewCount} views</span>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  onClick={() => likeMutation.mutate()}
+                  variant={list.likedByCurrentUser ? "default" : "secondary"}
+                  loading={likeMutation.isPending}
+                  className="gap-2"
+                >
+                  <Heart
+                    className={cn(
+                      "h-4 w-4",
+                      list.likedByCurrentUser && "fill-current"
+                    )}
+                  />
+                  {list.likeCount}
+                </Button>
+                <Button variant="secondary" className="gap-2">
+                  <Share2 className="h-4 w-4" />
+                  Share
+                </Button>
+                {isOwner && (
+                  <Button
+                    onClick={() => deleteMutation.mutate()}
+                    variant="ghost"
+                    className="text-red-400 hover:text-red-500 hover:bg-red-500/10 gap-2"
+                    loading={deleteMutation.isPending}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </motion.div>
+
+      {/* Movies */}
+      {list.movies && list.movies.length > 0 ? (
+        <motion.div
+          variants={container}
+          initial="hidden"
+          animate="show"
+          className="space-y-3"
+        >
+          {list.movies.map((movie, idx) => (
+            <motion.div
+              key={movie.id}
+              variants={item}
+              draggable={Boolean(isOwner)}
+              onDragStart={() => isOwner && setDraggingId(movie.id)}
+              onDragEnd={() => isOwner && setDraggingId(null)}
+              className={cn(
+                "group relative flex gap-4 p-4 rounded-lg border border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/50 transition-all",
+                draggingId === movie.id && "opacity-50"
+              )}
+            >
+              {/* Drag Handle */}
+              {isOwner && (
+                <div className="flex-shrink-0 flex items-center text-[var(--mopo-muted)] group-hover:text-[var(--mopo-primary)] transition-colors cursor-grab active:cursor-grabbing">
+                  <GripVertical className="h-5 w-5" />
+                </div>
+              )}
+
+              {/* Poster */}
+              <div className="flex-shrink-0">
+                <div className="w-16 h-24 rounded-lg overflow-hidden bg-[var(--mopo-input-bg)] flex items-center justify-center border border-[var(--mopo-border)]">
+                  {movie.posterUrl ? (
+                    <img
+                      src={movie.posterUrl}
+                      alt={movie.movieTitle}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <Film className="h-6 w-6 text-[var(--mopo-muted)]" />
+                  )}
+                </div>
+              </div>
+
+              {/* Info */}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-white truncate">
+                      {movie.movieTitle}
+                    </h3>
+                    {movie.year && (
+                      <p className="text-xs text-[var(--mopo-text-secondary)] mt-1">
+                        {movie.year}
+                      </p>
+                    )}
+                  </div>
+                  <span className="text-xs font-medium text-[var(--mopo-text-secondary)] flex-shrink-0">
+                    #{idx + 1}
+                  </span>
+                </div>
+                {movie.userNote && (
+                  <p className="text-xs text-[var(--mopo-text-secondary)] mt-2 line-clamp-2">
+                    {movie.userNote}
+                  </p>
+                )}
+              </div>
+
+              {/* Remove Button */}
+              {isOwner && (
+                <button
+                  onClick={() => removeMutation.mutate(movie.movieId)}
+                  className="flex-shrink-0 text-[var(--mopo-muted)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </motion.div>
+          ))}
+        </motion.div>
+      ) : (
+        <Card className="border-[var(--mopo-border)]">
+          <CardContent className="flex flex-col items-center justify-center py-12">
+            <Film className="h-12 w-12 text-[var(--mopo-muted)]/30 mb-3" />
+            <p className="text-[var(--mopo-text-secondary)]">
+              {isOwner ? "Add movies to your list" : "This list is empty"}
+            </p>
+            {isOwner && (
+              <Button className="mt-4 gap-2">
+                <Plus className="h-4 w-4" />
+                Add Movies
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
+    </motion.div>
+  );
+}

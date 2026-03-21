@@ -7,7 +7,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   LayoutDashboard, BarChart3, Film, Scissors, DollarSign,
   Trophy, Megaphone, CreditCard, ChevronLeft, ChevronRight,
-  Menu, X, TrendingUp, Shield, MessageSquare, LogOut, Search
+  Menu, X, TrendingUp, Shield, MessageSquare, LogOut, Search,
+  Sparkles, Brain, Calendar, Dna, FileText, ShieldCheck,
+  Settings, Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "./theme-switcher";
@@ -17,22 +19,32 @@ import { useAuthStore } from "@/stores/auth-store";
 const navItems = [
   { label: "Dashboard", href: "/b2b/dashboard", icon: LayoutDashboard },
   {
+    label: "AI Studio", icon: Sparkles, children: [
+      { label: "Supercuts", href: "/b2b/supercuts", icon: Scissors, description: "AI video creation" },
+      { label: "Piracy Detection", href: "/b2b/analytics/piracy", icon: Shield, description: "AI threat scanning" },
+      { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, description: "AI deal analysis" },
+      { label: "Box Office Prediction", href: "/b2b/ai/box-office", icon: Zap, description: "Revenue forecasting" },
+      { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, description: "Sentiment AI" },
+      { label: "Release Timing", href: "/b2b/ai/release-timing", icon: Calendar, description: "Optimal windows" },
+      { label: "Audience DNA", href: "/b2b/ai/audience-dna", icon: Dna, description: "Psychographics" },
+      { label: "Marketing Brief", href: "/b2b/ai/marketing-brief", icon: FileText, description: "AI strategy" },
+      { label: "Piracy Shield", href: "/b2b/ai/piracy-shield", icon: ShieldCheck, description: "Pre-release risk" },
+      { label: "Rights Clearance", href: "/b2b/ai/rights-clearance", icon: Brain, description: "IP verification" },
+    ],
+  },
+  {
     label: "Analytics", icon: BarChart3, children: [
       { label: "Overview", href: "/b2b/analytics", icon: BarChart3 },
       { label: "Box Office", href: "/b2b/analytics/box-office", icon: TrendingUp },
-      { label: "Piracy", href: "/b2b/analytics/piracy", icon: Shield },
-      { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare },
       { label: "Movie Search", href: "/b2b/analytics/movies", icon: Search },
     ],
   },
-  { label: "Supercuts", href: "/b2b/supercuts", icon: Scissors },
-  { label: "Valuation", href: "/b2b/valuation", icon: DollarSign },
   { label: "Campaigns", href: "/b2b/campaigns", icon: Trophy },
   { label: "Promotions", href: "/b2b/promotions", icon: Megaphone },
   { label: "Billing", href: "/b2b/billing", icon: CreditCard },
 ];
 
-type NavChild = { label: string; href: string; icon: React.ComponentType<{ className?: string }> };
+type NavChild = { label: string; href: string; icon: React.ComponentType<{ className?: string }>; description?: string };
 type NavItem = { label: string; icon: React.ComponentType<{ className?: string }> } & (
   | { href: string; children?: never }
   | { href?: never; children: NavChild[] }
@@ -41,35 +53,72 @@ type NavItem = { label: string; icon: React.ComponentType<{ className?: string }
 export function B2BSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["AI Studio"]));
   const pathname = usePathname();
   const { user, clearAuth } = useAuthStore();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
+  const toggleGroup = (label: string) => {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  };
+
   const renderNavItem = (item: NavItem, depth = 0) => {
     const Icon = item.icon;
     if (item.children) {
-      const isExpanded = expandedGroup === item.label;
+      const isExpanded = expandedGroups.has(item.label);
       const isChildActive = item.children.some((c) => isActive(c.href));
+      const isAIStudio = item.label === "AI Studio";
+
       return (
         <div key={item.label}>
           <button
-            onClick={() => setExpandedGroup(isExpanded ? null : item.label)}
+            onClick={() => toggleGroup(item.label)}
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-              isChildActive ? "text-white bg-[var(--mopo-primary)]/20" : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
+              isChildActive
+                ? isAIStudio
+                  ? "text-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
+                  : "text-white bg-[var(--mopo-primary)]/20"
+                : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
             )}
           >
-            <Icon className="h-5 w-5 shrink-0" />
-            {!collapsed && <span className="flex-1 text-left">{item.label}</span>}
-            {!collapsed && <ChevronRight className={cn("h-4 w-4 transition-transform", isExpanded && "rotate-90")} />}
+            <Icon className={cn("h-5 w-5 shrink-0", isAIStudio && isChildActive && "text-[var(--mopo-primary)]")} />
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">{item.label}</span>
+                {isAIStudio && (
+                  <span className="mr-1 rounded-full bg-[var(--mopo-primary)]/20 px-1.5 py-0.5 text-[10px] font-bold text-[var(--mopo-primary)]">
+                    AI
+                  </span>
+                )}
+                <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", isExpanded && "rotate-90")} />
+              </>
+            )}
           </button>
-          {!collapsed && isExpanded && (
-            <div className="ml-4 mt-1 space-y-1 border-l border-[var(--mopo-border)] pl-3">
-              {item.children.map((child) => renderNavItem(child as NavItem, depth + 1))}
-            </div>
-          )}
+          <AnimatePresence initial={false}>
+            {!collapsed && isExpanded && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden"
+              >
+                <div className={cn(
+                  "ml-4 mt-1 space-y-0.5 border-l pl-3",
+                  isAIStudio ? "border-[var(--mopo-primary)]/30" : "border-[var(--mopo-border)]"
+                )}>
+                  {item.children.map((child) => renderNavItem(child as NavItem, depth + 1))}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       );
     }
@@ -81,14 +130,14 @@ export function B2BSidebar() {
         href={href}
         onClick={() => setMobileOpen(false)}
         className={cn(
-          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all",
+          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all",
           isActive(href)
-            ? "bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent text-white border-l-[3px] border-[var(--mopo-primary)]"
+            ? "bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent text-white border-l-[3px] border-[var(--mopo-primary)] -ml-[3px] pl-[calc(0.75rem+3px)]"
             : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
         )}
         title={collapsed ? item.label : undefined}
       >
-        <Icon className="h-5 w-5 shrink-0" />
+        <Icon className="h-4.5 w-4.5 shrink-0" />
         {!collapsed && <span>{item.label}</span>}
       </Link>
     );
@@ -96,17 +145,25 @@ export function B2BSidebar() {
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
+      {/* Brand */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-[var(--mopo-border)]">
-        <Film className="h-8 w-8 text-[var(--mopo-primary)] shrink-0" />
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--mopo-primary)]/20">
+          <Film className="h-5 w-5 text-[var(--mopo-primary)] shrink-0" />
+        </div>
         {!collapsed && (
           <span className="text-xl font-extrabold tracking-tight text-[var(--mopo-text-primary)]">
             MO<span className="text-[var(--mopo-primary)]">PO</span>
+            <span className="ml-1.5 text-[10px] font-medium text-[var(--mopo-muted)] align-super">Studio</span>
           </span>
         )}
       </div>
+
+      {/* Navigation */}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
         {(navItems as NavItem[]).map((item) => renderNavItem(item))}
       </nav>
+
+      {/* Footer */}
       <div className="border-t border-[var(--mopo-border)] p-3 space-y-3">
         <ThemeSwitcher />
         {user && (
@@ -171,7 +228,7 @@ export function B2BSidebar() {
       <aside
         className={cn(
           "hidden md:flex h-screen flex-col border-r border-[var(--mopo-border)] bg-gradient-to-b from-[var(--mopo-navbar-start)]/80 to-[var(--mopo-bg-end)] backdrop-blur-xl transition-all duration-300 sticky top-0",
-          collapsed ? "w-[72px]" : "w-[260px]"
+          collapsed ? "w-[72px]" : "w-[280px]"
         )}
       >
         {sidebarContent}

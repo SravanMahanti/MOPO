@@ -190,91 +190,109 @@ export default function CommunityPage() {
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold">Community Hub</h1>
-          <p className="text-[var(--mopo-text-secondary)] mt-1">
-            Share opinions, discuss movies, and explore fan theories
+          <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">Community</h1>
+          <p className="text-[var(--mopo-text-secondary)] mt-2">
+            Share opinions, discuss films, and explore fan theories
           </p>
         </div>
         <Button
+          size="lg"
           onClick={() => {
             if (activeTab === "polls") setShowCreatePoll(true);
             else if (activeTab === "discussions") setShowCreateDiscussion(true);
             else setShowCreateTheory(true);
           }}
+          className="gap-2"
         >
           <Plus className="h-4 w-4" />
-          Create {activeTab === "polls" ? "Poll" : activeTab === "discussions" ? "Discussion" : "Theory"}
+          <span className="hidden sm:inline">
+            Create {activeTab === "polls" ? "Poll" : activeTab === "discussions" ? "Discussion" : "Theory"}
+          </span>
+          <span className="sm:hidden">Create</span>
         </Button>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/30 p-1">
+      <div className="flex gap-2 border-b border-[var(--mopo-border)]">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           return (
-            <button
+            <motion.button
               key={tab.id}
+              whileHover={{ y: -2 }}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-2 rounded-[var(--radius-md)] py-2.5 px-4 text-sm font-semibold transition-all ${
+              className={`flex items-center justify-center gap-2 pb-4 px-1 text-sm font-semibold transition-all relative ${
                 activeTab === tab.id
-                  ? "bg-[var(--mopo-primary)] text-white shadow-lg"
+                  ? "text-[var(--mopo-primary)]"
                   : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)]"
               }`}
             >
               <Icon className="h-4 w-4" />
               <span className="hidden sm:inline">{tab.label}</span>
-            </button>
+              {activeTab === tab.id && (
+                <motion.div
+                  layoutId="activeTab"
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-[var(--mopo-primary)]"
+                  initial={false}
+                  transition={{ duration: 0.3 }}
+                />
+              )}
+            </motion.button>
           );
         })}
       </div>
 
       {/* Polls Tab */}
       {activeTab === "polls" && (
-        <motion.div key="polls" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        <motion.div key="polls" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
           {pollsLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 w-full" />)
+            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-56 w-full rounded-[var(--radius-lg)]" />)
           ) : polls.length === 0 ? (
             <EmptyState icon={BarChart3} title="No polls yet" description="Start a poll to gather community opinions!" />
           ) : (
-            polls.map((poll) => (
-              <Card key={poll.id}>
-                <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <CardTitle className="text-base">{poll.question}</CardTitle>
-                      <div className="flex items-center gap-2 mt-1 text-xs text-[var(--mopo-muted)]">
-                        <span>{poll.creatorName}</span>
-                        <span>·</span>
-                        <span>{poll.totalVotes} votes</span>
-                        {poll.movieTitle && <Badge variant="secondary" className="text-[10px] py-0">{poll.movieTitle}</Badge>}
+            polls.map((poll, idx) => (
+              <motion.div key={poll.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
+                <Card className="border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/30 transition-colors">
+                  <CardHeader className="border-b border-[var(--mopo-border)]">
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex-1 min-w-0">
+                        <CardTitle className="text-base leading-tight">{poll.question}</CardTitle>
+                        <div className="flex items-center gap-2 mt-2 text-xs text-[var(--mopo-muted)]">
+                          <span className="font-medium">{poll.creatorName}</span>
+                          <span>·</span>
+                          <span>{poll.totalVotes} {poll.totalVotes === 1 ? 'vote' : 'votes'}</span>
+                          {poll.movieTitle && <Badge variant="secondary" className="text-[10px] py-0.5">{poll.movieTitle}</Badge>}
+                        </div>
                       </div>
+                      {poll.isActive && <Badge variant="success" className="flex-shrink-0">Active</Badge>}
                     </div>
-                    {poll.isActive && <Badge variant="success">Active</Badge>}
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  {poll.options.map((option) =>
-                    poll.userVotedOptionId ? (
-                      <PollVoteBar
-                        key={option.id}
-                        option={option}
-                        totalVotes={poll.totalVotes}
-                        voted={option.id === poll.userVotedOptionId}
-                      />
-                    ) : (
-                      <button
-                        key={option.id}
-                        onClick={() => voteMutation.mutate({ pollId: poll.id, optionId: option.id })}
-                        className="w-full text-left rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-3 text-sm font-medium hover:border-[var(--mopo-primary)] hover:bg-[var(--mopo-primary)]/5 transition-colors"
-                      >
-                        {option.optionText}
-                      </button>
-                    )
-                  )}
-                </CardContent>
-              </Card>
+                  </CardHeader>
+                  <CardContent className="pt-6 space-y-2">
+                    {poll.options.map((option) =>
+                      poll.userVotedOptionId ? (
+                        <PollVoteBar
+                          key={option.id}
+                          option={option}
+                          totalVotes={poll.totalVotes}
+                          voted={option.id === poll.userVotedOptionId}
+                        />
+                      ) : (
+                        <motion.button
+                          key={option.id}
+                          whileHover={{ scale: 1.02 }}
+                          whileTap={{ scale: 0.98 }}
+                          onClick={() => voteMutation.mutate({ pollId: poll.id, optionId: option.id })}
+                          className="w-full text-left rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-3 text-sm font-medium hover:border-[var(--mopo-primary)]/50 hover:bg-[var(--mopo-primary)]/8 transition-all"
+                        >
+                          {option.optionText}
+                        </motion.button>
+                      )
+                    )}
+                  </CardContent>
+                </Card>
+              </motion.div>
             ))
           )}
         </motion.div>
@@ -282,38 +300,50 @@ export default function CommunityPage() {
 
       {/* Discussions Tab */}
       {activeTab === "discussions" && (
-        <motion.div key="discussions" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        <motion.div key="discussions" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
           {discussionsLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 w-full" />)
+            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-32 w-full rounded-[var(--radius-lg)]" />)
           ) : discussions.length === 0 ? (
             <EmptyState icon={MessageSquare} title="No discussions yet" description="Start a conversation about your favorite films!" />
           ) : (
-            discussions.map((disc) => (
-              <Card key={disc.id} className="cursor-pointer">
-                <CardContent className="pt-6">
-                  <div className="flex items-start gap-3">
-                    <Avatar name={disc.creatorName} size="sm" />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-bold truncate">{disc.title}</h3>
-                        {disc.isPinned && <Pin className="h-3 w-3 text-[var(--mopo-accent)] flex-shrink-0" />}
-                        {disc.isLocked && <Lock className="h-3 w-3 text-[var(--mopo-muted)] flex-shrink-0" />}
+            discussions.map((disc, idx) => (
+              <motion.div key={disc.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
+                <Card className="cursor-pointer hover:border-[var(--mopo-primary)]/30 transition-colors">
+                  <CardContent className="pt-6">
+                    <div className="flex items-start gap-3">
+                      <Avatar name={disc.creatorName} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h3 className="text-sm font-bold">{disc.title}</h3>
+                          <div className="flex gap-1">
+                            {disc.isPinned && (
+                              <span title="Pinned" className="inline-flex">
+                                <Pin className="h-3 w-3 text-[var(--mopo-accent)] flex-shrink-0" aria-hidden />
+                              </span>
+                            )}
+                            {disc.isLocked && (
+                              <span title="Locked" className="inline-flex">
+                                <Lock className="h-3 w-3 text-[var(--mopo-muted)] flex-shrink-0" aria-hidden />
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <p className="text-sm text-[var(--mopo-text-secondary)] line-clamp-2 mt-2">{disc.body}</p>
+                        <div className="flex items-center gap-3 mt-3 text-xs text-[var(--mopo-muted)] flex-wrap">
+                          <span className="font-medium">{disc.creatorName}</span>
+                          <Badge variant="secondary" className="text-[10px] py-0.5">{disc.category}</Badge>
+                          <span className="flex items-center gap-1">
+                            <MessageSquare className="h-3 w-3" /> {disc.replyCount}
+                          </span>
+                          {disc.movieTitle && <span className="text-[var(--mopo-accent)] font-medium">{disc.movieTitle}</span>}
+                          <span className="ml-auto">{new Date(disc.createdAt).toLocaleDateString()}</span>
+                        </div>
                       </div>
-                      <p className="text-xs text-[var(--mopo-text-secondary)] line-clamp-2 mt-1">{disc.body}</p>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-[var(--mopo-muted)]">
-                        <span>{disc.creatorName}</span>
-                        <Badge variant="secondary" className="text-[10px] py-0">{disc.category}</Badge>
-                        <span className="flex items-center gap-1">
-                          <MessageSquare className="h-3 w-3" /> {disc.replyCount}
-                        </span>
-                        {disc.movieTitle && <span className="text-[var(--mopo-accent)]">{disc.movieTitle}</span>}
-                        <span>{new Date(disc.createdAt).toLocaleDateString()}</span>
-                      </div>
+                      <ChevronRight className="h-4 w-4 text-[var(--mopo-muted)] flex-shrink-0 mt-1" />
                     </div>
-                    <ChevronRight className="h-4 w-4 text-[var(--mopo-muted)] flex-shrink-0" />
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </motion.div>
             ))
           )}
         </motion.div>
@@ -321,18 +351,19 @@ export default function CommunityPage() {
 
       {/* Theories Tab */}
       {activeTab === "theories" && (
-        <motion.div key="theories" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} className="space-y-4">
+        <motion.div key="theories" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
           {theoriesLoading ? (
-            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-32 w-full" />)
+            Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-40 w-full rounded-[var(--radius-lg)]" />)
           ) : theories.length === 0 ? (
             <EmptyState icon={Lightbulb} title="No theories yet" description="Share your wildest movie theories with the community!" />
           ) : (
-            theories.map((theory) => (
-              <TheoryCard
-                key={theory.id}
-                theory={theory}
-                onLike={() => likeTheoryMutation.mutate(theory.id)}
-              />
+            theories.map((theory, idx) => (
+              <motion.div key={theory.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }}>
+                <TheoryCard
+                  theory={theory}
+                  onLike={() => likeTheoryMutation.mutate(theory.id)}
+                />
+              </motion.div>
             ))
           )}
         </motion.div>
@@ -458,58 +489,60 @@ function TheoryCard({ theory, onLike }: { theory: Theory; onLike: () => void }) 
   const [revealed, setRevealed] = useState(!theory.spoilerWarning);
 
   return (
-    <Card>
+    <Card className="hover:border-[var(--mopo-primary)]/30 transition-colors">
       <CardContent className="pt-6">
-        <div className="flex items-start justify-between">
+        <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
               <h3 className="text-sm font-bold">{theory.title}</h3>
               {theory.spoilerWarning && (
-                <Badge variant="warning" className="text-[10px] py-0">Spoiler</Badge>
+                <Badge variant="warning" className="text-[10px] py-0.5">Spoiler</Badge>
               )}
             </div>
-            <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)] mb-3">
-              <span>{theory.userName}</span>
+            <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)] mb-3 flex-wrap">
+              <span className="font-medium">{theory.userName}</span>
               <span>·</span>
               <span className="text-[var(--mopo-accent)]">{theory.movieTitle}</span>
               <span>·</span>
               <span>{new Date(theory.createdAt).toLocaleDateString()}</span>
             </div>
             {theory.spoilerWarning && !revealed ? (
-              <button
+              <motion.button
+                whileHover={{ x: 4 }}
                 onClick={() => setRevealed(true)}
-                className="flex items-center gap-2 text-sm text-[var(--mopo-primary)] hover:underline"
+                className="flex items-center gap-2 text-sm text-[var(--mopo-primary)] hover:gap-3 transition-all"
               >
                 <Eye className="h-4 w-4" /> Click to reveal spoiler
-              </button>
+              </motion.button>
             ) : (
               <div>
-                <p className="text-sm text-[var(--mopo-text-secondary)]">{theory.body}</p>
+                <p className="text-sm text-[var(--mopo-text-secondary)] leading-relaxed">{theory.body}</p>
                 {theory.spoilerWarning && revealed && (
-                  <button
+                  <motion.button
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
                     onClick={() => setRevealed(false)}
-                    className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)]"
+                    className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors"
                   >
                     <EyeOff className="h-3 w-3" /> Hide spoiler
-                  </button>
+                  </motion.button>
                 )}
               </div>
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--mopo-border)]">
-          <button
-            onClick={onLike}
-            className={`flex items-center gap-1 text-xs font-semibold transition-colors ${
-              theory.likedByCurrentUser
-                ? "text-[var(--mopo-primary)]"
-                : "text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)]"
-            }`}
-          >
-            <ThumbsUp className={`h-3.5 w-3.5 ${theory.likedByCurrentUser ? "fill-current" : ""}`} />
-            {theory.likeCount}
-          </button>
-        </div>
+        <motion.button
+          whileHover={{ scale: 1.05 }}
+          onClick={onLike}
+          className={`flex items-center gap-1 mt-4 pt-3 border-t border-[var(--mopo-border)] text-xs font-semibold transition-colors ${
+            theory.likedByCurrentUser
+              ? "text-[var(--mopo-primary)]"
+              : "text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)]"
+          }`}
+        >
+          <ThumbsUp className={`h-3.5 w-3.5 ${theory.likedByCurrentUser ? "fill-current" : ""}`} />
+          {theory.likeCount}
+        </motion.button>
       </CardContent>
     </Card>
   );
