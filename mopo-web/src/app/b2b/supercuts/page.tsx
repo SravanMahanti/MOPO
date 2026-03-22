@@ -52,14 +52,14 @@ export default function SupercutsPage() {
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">
             <Scissors className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
-            Supercuts
+            Smart Clips
           </h1>
           <p className="mt-1 text-[var(--mopo-text-secondary)]">AI-powered video clips and highlights from your content.</p>
         </div>
         <Link href="/b2b/supercuts/create">
           <Button>
             <Plus className="h-4 w-4" />
-            Create Supercut
+            Create Smart Clip
           </Button>
         </Link>
       </motion.div>
@@ -74,9 +74,9 @@ export default function SupercutsPage() {
         <motion.div variants={item}>
           <EmptyState
             icon={Scissors}
-            title="No supercuts yet"
-            description="Create your first AI-powered supercut to generate highlights from your content."
-            action={{ label: "Create Supercut", onClick: () => window.location.href = "/b2b/supercuts/create" }}
+            title="No smart clips yet"
+            description="Create your first AI-powered smart clip to generate highlights from your content."
+            action={{ label: "Create Smart Clip", onClick: () => window.location.href = "/b2b/supercuts/create" }}
           />
         </motion.div>
       ) : (
@@ -144,7 +144,7 @@ export default function SupercutsPage() {
                           size="sm"
                           variant="destructive"
                           onClick={() => {
-                            if (confirm("Delete this supercut?")) deleteMutation.mutate(sc.id);
+                            if (confirm("Delete this smart clip?")) deleteMutation.mutate(sc.id);
                           }}
                           loading={deleteMutation.isPending && deleteMutation.variables === sc.id}
                           className={sc.status === "FAILED" || sc.status === "READY" ? "" : "flex-1"}

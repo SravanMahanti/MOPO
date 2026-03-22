@@ -9,21 +9,30 @@ import {
   Trophy, Megaphone, CreditCard, ChevronLeft, ChevronRight,
   Menu, X, TrendingUp, Shield, MessageSquare, LogOut, Search,
   Sparkles, Brain, Calendar, Dna, FileText, ShieldCheck,
-  Settings, Zap
+  Settings, Zap, Eye, Lock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ThemeSwitcher } from "./theme-switcher";
+import { B2BThemeToggle } from "./b2b-theme-toggle";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
 
 const navItems = [
   { label: "Dashboard", href: "/b2b/dashboard", icon: LayoutDashboard },
   {
+    label: "Piracy Protection", icon: ShieldCheck, children: [
+      { label: "Protection Center", href: "/b2b/piracy-protection", icon: Shield, description: "Dashboard & overview" },
+      { label: "Scan & Takedown", href: "/b2b/piracy-protection/scan", icon: Zap, description: "Detect & submit notices" },
+      { label: "Takedown History", href: "/b2b/piracy-protection/takedowns", icon: FileText, description: "Track all notices" },
+      { label: "Monitoring", href: "/b2b/piracy-protection/monitoring", icon: Eye, description: "Configure monitoring" },
+      { label: "Authorization", href: "/b2b/piracy-protection/authorize", icon: Lock, description: "DMCA setup" },
+    ],
+  },
+  {
     label: "AI Studio", icon: Sparkles, children: [
-      { label: "Supercuts", href: "/b2b/supercuts", icon: Scissors, description: "AI video creation" },
+      { label: "Smart Clips", href: "/b2b/supercuts", icon: Scissors, description: "AI video creation" },
       { label: "Piracy Detection", href: "/b2b/analytics/piracy", icon: Shield, description: "AI threat scanning" },
       { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, description: "AI deal analysis" },
-      { label: "Box Office Prediction", href: "/b2b/ai/box-office", icon: Zap, description: "Revenue forecasting" },
+      { label: "Box Office Prediction", href: "/b2b/ai/box-office", icon: Brain, description: "Revenue forecasting" },
       { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, description: "Sentiment AI" },
       { label: "Release Timing", href: "/b2b/ai/release-timing", icon: Calendar, description: "Optimal windows" },
       { label: "Audience DNA", href: "/b2b/ai/audience-dna", icon: Dna, description: "Psychographics" },
@@ -35,7 +44,7 @@ const navItems = [
   {
     label: "Analytics", icon: BarChart3, children: [
       { label: "Overview", href: "/b2b/analytics", icon: BarChart3 },
-      { label: "Box Office", href: "/b2b/analytics/box-office", icon: TrendingUp },
+      { label: "Box Office Data", href: "/b2b/analytics/box-office", icon: TrendingUp },
       { label: "Movie Search", href: "/b2b/analytics/movies", icon: Search },
     ],
   },
@@ -74,6 +83,7 @@ export function B2BSidebar() {
       const isExpanded = expandedGroups.has(item.label);
       const isChildActive = item.children.some((c) => isActive(c.href));
       const isAIStudio = item.label === "AI Studio";
+      const isPiracyProtection = item.label === "Piracy Protection";
 
       return (
         <div key={item.label}>
@@ -82,19 +92,26 @@ export function B2BSidebar() {
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
               isChildActive
-                ? isAIStudio
-                  ? "text-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
-                  : "text-white bg-[var(--mopo-primary)]/20"
-                : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
+                ? isPiracyProtection
+                  ? "text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-500/10"
+                  : isAIStudio
+                    ? "text-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
+                    : "text-[var(--mopo-text-primary)] bg-[var(--mopo-primary)]/20"
+                : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-[var(--mopo-primary)]/5"
             )}
           >
-            <Icon className={cn("h-5 w-5 shrink-0", isAIStudio && isChildActive && "text-[var(--mopo-primary)]")} />
+            <Icon className={cn("h-5 w-5 shrink-0", (isAIStudio || isPiracyProtection) && isChildActive && (isPiracyProtection ? "text-red-400" : "text-[var(--mopo-primary)]"))} />
             {!collapsed && (
               <>
                 <span className="flex-1 text-left">{item.label}</span>
-                {isAIStudio && (
-                  <span className="mr-1 rounded-full bg-[var(--mopo-primary)]/20 px-1.5 py-0.5 text-[10px] font-bold text-[var(--mopo-primary)]">
-                    AI
+                {(isAIStudio || isPiracyProtection) && (
+                  <span className={cn(
+                    "mr-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+                    isPiracyProtection
+                      ? "bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400"
+                      : "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
+                  )}>
+                    {isPiracyProtection ? "PRO" : "AI"}
                   </span>
                 )}
                 <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", isExpanded && "rotate-90")} />
@@ -112,7 +129,7 @@ export function B2BSidebar() {
               >
                 <div className={cn(
                   "ml-4 mt-1 space-y-0.5 border-l pl-3",
-                  isAIStudio ? "border-[var(--mopo-primary)]/30" : "border-[var(--mopo-border)]"
+                  isPiracyProtection ? "border-red-500/30" : isAIStudio ? "border-[var(--mopo-primary)]/30" : "border-[var(--mopo-border)]"
                 )}>
                   {item.children.map((child) => renderNavItem(child as NavItem, depth + 1))}
                 </div>
@@ -132,8 +149,8 @@ export function B2BSidebar() {
         className={cn(
           "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all",
           isActive(href)
-            ? "bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent text-white border-l-[3px] border-[var(--mopo-primary)] -ml-[3px] pl-[calc(0.75rem+3px)]"
-            : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
+            ? "bg-gradient-to-r from-[var(--mopo-primary)]/20 to-transparent text-[var(--mopo-text-primary)] border-l-[3px] border-[var(--mopo-primary)] -ml-[3px] pl-[calc(0.75rem+3px)]"
+            : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-[var(--mopo-primary)]/5"
         )}
         title={collapsed ? item.label : undefined}
       >
@@ -165,7 +182,7 @@ export function B2BSidebar() {
 
       {/* Footer */}
       <div className="border-t border-[var(--mopo-border)] p-3 space-y-3">
-        <ThemeSwitcher />
+        <B2BThemeToggle />
         {user && (
           <div className="flex items-center gap-3 rounded-lg px-2 py-2">
             <Avatar name={user.name} size="sm" />
@@ -214,7 +231,7 @@ export function B2BSidebar() {
             >
               <button
                 onClick={() => setMobileOpen(false)}
-                className="absolute top-4 right-4 text-[var(--mopo-muted)] hover:text-white"
+                className="absolute top-4 right-4 text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] transition-colors"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -234,7 +251,7 @@ export function B2BSidebar() {
         {sidebarContent}
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="absolute -right-3 top-20 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--mopo-border)] bg-[var(--mopo-navbar-start)] text-[var(--mopo-muted)] hover:text-white transition-colors"
+          className="absolute -right-3 top-20 flex h-6 w-6 items-center justify-center rounded-full border border-[var(--mopo-border)] bg-[var(--mopo-navbar-start)] text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] transition-colors"
         >
           {collapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
         </button>

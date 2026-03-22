@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DataTable } from "@/components/ui/data-table";
+import { FeatureGuide } from "@/components/feature-guide";
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
@@ -86,6 +87,13 @@ export default function ValuationPage() {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
+      {/* Feature Guide */}
+      <FeatureGuide
+        featureId="film-valuation"
+        title="Film Valuation"
+        description="Estimate your film's market value across platforms and grade distribution deals. Enter film details like genre, runtime, and IMDB ID to get valuation estimates and deal scoring across different platforms."
+      />
+
       <motion.div variants={item}>
         <h1 className="text-3xl font-extrabold tracking-tight">
           <DollarSign className="mr-2 inline h-8 w-8 text-emerald-400" />
@@ -134,7 +142,9 @@ export default function ValuationPage() {
                 <Sparkles className="h-4 w-4" /> Calculate Valuation
               </Button>
               {valuationMutation.isError && (
-                <p className="text-sm text-red-400">{(valuationMutation.error as Error).message}</p>
+                <div className="rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs text-red-400">
+                  {(valuationMutation.error as Error)?.message || 'Something went wrong. Please check the backend is running on port 8081'}
+                </div>
               )}
             </CardContent>
           </Card>

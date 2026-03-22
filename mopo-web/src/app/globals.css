@@ -48,6 +48,9 @@
   --mopo-modal-bg: #1a1a2e;
   --mopo-input-bg: rgba(255, 255, 255, 0.1);
   --mopo-dropdown-bg: #1a1a2e;
+  --mopo-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --mopo-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
+  --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
 /* Theme 2: Dark Blue */
@@ -68,6 +71,9 @@
   --mopo-modal-bg: #1b263b;
   --mopo-input-bg: rgba(100, 181, 246, 0.1);
   --mopo-dropdown-bg: #1b263b;
+  --mopo-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --mopo-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
+  --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
 /* Theme 3: Dark Purple */
@@ -88,26 +94,32 @@
   --mopo-modal-bg: #16213e;
   --mopo-input-bg: rgba(124, 77, 255, 0.15);
   --mopo-dropdown-bg: #1a1a2e;
+  --mopo-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --mopo-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
+  --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
-/* Theme 4: Light */
+/* Theme 4: Light (Professional B2B - YouTube Studio / Stripe inspired) */
 [data-theme="light"] {
-  --mopo-primary: #d32f2f;
-  --mopo-accent: #ff9800;
-  --mopo-muted: #607d8b;
-  --mopo-bg-start: #f5f7fa;
-  --mopo-bg-end: #ffffff;
+  --mopo-primary: #1f2937;
+  --mopo-accent: #0ea5e9;
+  --mopo-muted: #6b7280;
+  --mopo-bg-start: #ffffff;
+  --mopo-bg-end: #f9fafb;
   --mopo-navbar-start: #ffffff;
-  --mopo-navbar-end: #f8f9fa;
-  --mopo-card-bg-start: rgba(0, 0, 0, 0.02);
-  --mopo-card-bg-end: rgba(0, 0, 0, 0.01);
-  --mopo-text-primary: #1a1a2e;
-  --mopo-text-secondary: #546e7a;
-  --mopo-border: rgba(0, 0, 0, 0.1);
-  --mopo-btn-hover: #ef5350;
+  --mopo-navbar-end: #f3f4f6;
+  --mopo-card-bg-start: #ffffff;
+  --mopo-card-bg-end: #ffffff;
+  --mopo-text-primary: #0f172a;
+  --mopo-text-secondary: #64748b;
+  --mopo-border: #e2e8f0;
+  --mopo-btn-hover: #111827;
   --mopo-modal-bg: #ffffff;
-  --mopo-input-bg: rgba(0, 0, 0, 0.05);
+  --mopo-input-bg: #f8fafc;
   --mopo-dropdown-bg: #ffffff;
+  --mopo-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --mopo-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+  --mopo-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
 /* Theme 5: Ocean */
@@ -128,6 +140,9 @@
   --mopo-modal-bg: #112240;
   --mopo-input-bg: rgba(100, 255, 218, 0.1);
   --mopo-dropdown-bg: #112240;
+  --mopo-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --mopo-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
+  --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
 body {

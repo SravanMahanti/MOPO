@@ -50,7 +50,11 @@ public class SecurityConfig {
                 // Public movie discovery (B2C web/mobile without login)
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/autocomplete").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/search").permitAll()
                 .requestMatchers(new RegexRequestMatcher("^/api/v1/movies/[0-9]+$", HttpMethod.GET.name())).permitAll()
+                // Public analytics endpoints (B2B dashboard & AI page movie dropdowns)
+                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/dashboard").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/movies/search").permitAll()
                 .requestMatchers("/api/**").authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

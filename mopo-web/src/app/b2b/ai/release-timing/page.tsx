@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
+import { FeatureGuide } from '@/components/feature-guide';
 import { api } from '@/lib/api';
 import { Sparkles, Calendar, TrendingUp, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -56,7 +57,7 @@ export default function ReleaseTimingPage() {
   });
 
   // Fetch available movies
-  const { data: moviesData, isLoading: moviesLoading } = useQuery({
+  const { data: moviesData, isLoading: moviesLoading, error: moviesError } = useQuery({
     queryKey: ['movies-search'],
     queryFn: async () => {
       const response = await api.get<{ data: Movie[] }>('/api/v1/analytics/movies/search', {
@@ -96,6 +97,13 @@ export default function ReleaseTimingPage() {
         initial="hidden"
         animate="show"
       >
+        {/* Feature Guide */}
+        <FeatureGuide
+          featureId="release-timing"
+          title="Release Timing Optimizer"
+          description="Find the optimal release window for your film based on competition and market analysis. Select target markets and budget range to get AI recommendations for seasonal release strategies and competitive positioning."
+        />
+
         {/* Header */}
         <motion.div variants={item} className="mb-8">
           <div className="flex items-center gap-2 mb-2">
@@ -126,14 +134,22 @@ export default function ReleaseTimingPage() {
                     </label>
                     {moviesLoading ? (
                       <Skeleton className="h-10 w-full" />
+                    ) : moviesError ? (
+                      <div className="rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs text-red-400">
+                        Failed to load movies. Please check the backend is running on port 8081.
+                      </div>
+                    ) : !moviesData || moviesData.length === 0 ? (
+                      <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 px-3 py-2 text-xs text-yellow-400">
+                        No movies available. Import movies from TMDB first.
+                      </div>
                     ) : (
                       <select
                         value={selectedMovieId}
                         onChange={(e) => setSelectedMovieId(e.target.value)}
                         className="w-full px-3 py-2 border border-[var(--mopo-border)] rounded-lg bg-[var(--mopo-input-bg)] text-[var(--mopo-text-primary)] placeholder-[var(--mopo-text-secondary)]"
                       >
-                        <option value="">Choose a movie...</option>
-                        {moviesData?.map((movie) => (
+                        <option value="">Select any film to analyze...</option>
+                        {moviesData.map((movie) => (
                           <option key={movie.id} value={movie.id}>
                             {movie.title}
                           </option>
@@ -228,7 +244,7 @@ export default function ReleaseTimingPage() {
                   <div>
                     <p className="font-medium text-red-700">Analysis Error</p>
                     <p className="text-sm text-red-600">
-                      {error instanceof Error ? error.message : 'Failed to analyze release timing'}
+                      {error instanceof Error ? error.message : 'Something went wrong. Please check the backend is running on port 8081'}
                     </p>
                   </div>
                 </CardContent>

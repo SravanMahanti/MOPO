@@ -70,6 +70,12 @@ public class WatchStatsApiController {
         }
     }
 
+    @GetMapping("/summary")
+    @Operation(summary = "Get current user's watch statistics summary (alias for /me)")
+    public ResponseEntity<ApiResponse<WatchStatsDto>> getSummary(Authentication authentication) {
+        return getMyStats(authentication);
+    }
+
     @GetMapping("/user/{userId}")
     @Operation(summary = "Get public watch statistics for a user")
     public ResponseEntity<ApiResponse<WatchStatsDto>> getUserStats(@PathVariable Long userId) {

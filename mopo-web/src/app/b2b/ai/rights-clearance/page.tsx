@@ -16,6 +16,7 @@ import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FeatureGuide } from "@/components/feature-guide";
 
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
@@ -90,7 +91,7 @@ export default function RightsClearancePage() {
   const [selectedTerritories, setSelectedTerritories] = useState<string[]>([]);
   const [selectedRights, setSelectedRights] = useState<string[]>([]);
 
-  const { data: movies } = useQuery({
+  const { data: movies, error: moviesError } = useQuery({
     queryKey: ["movie-search", movieSearch],
     queryFn: () =>
       api.get<ApiResponse<any[]>>("/api/v1/analytics/movies/search", { params: { query: movieSearch } }),
@@ -136,6 +137,13 @@ export default function RightsClearancePage() {
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
+      {/* Feature Guide */}
+      <FeatureGuide
+        featureId="rights-clearance"
+        title="AI Rights Clearance Engine"
+        description="Select a film and territories to analyze chain of title, music licensing, and talent contracts. AI will score clearance readiness and provide a comprehensive rights analysis with recommendations."
+      />
+
       {/* Header */}
       <motion.div variants={item} className="flex items-start justify-between">
         <div>
@@ -187,6 +195,11 @@ export default function RightsClearancePage() {
                   className="w-full h-11 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] pl-10 pr-4 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-teal-400 focus:outline-none focus:ring-1 focus:ring-teal-400"
                 />
               </div>
+              {moviesError && movieSearch.length >= 2 && (
+                <div className="mt-2 rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs text-red-400">
+                  Failed to search movies. Please check the backend is running on port 8081.
+                </div>
+              )}
               {movies?.data && movies.data.length > 0 && (
                 <div className="mt-2 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] max-h-40 overflow-y-auto">
                   {movies.data.slice(0, 8).map((m: any) => (
@@ -277,7 +290,7 @@ export default function RightsClearancePage() {
             {analyzeMutation.isError && (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">
                 <AlertTriangle className="inline h-4 w-4 mr-2" />
-                Analysis failed. Please try again.
+                {analyzeMutation.error instanceof Error ? analyzeMutation.error.message : 'Something went wrong. Please check the backend is running on port 8081'}
               </div>
             )}
           </CardContent>

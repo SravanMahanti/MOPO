@@ -101,6 +101,35 @@ public class ValuationApiController {
         }
     }
 
+    @GetMapping("/history")
+    @Operation(summary = "Get current user's valuation history")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getValuationHistory(
+            Authentication authentication) {
+        try {
+            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+            if (user == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
+            }
+
+            List<DealOffer> deals = dealOfferRepository.findByUserOrderByCreatedAtDesc(user);
+            List<Map<String, Object>> history = deals.stream().map(deal -> {
+                Map<String, Object> item = new HashMap<>();
+                item.put("dealId", deal.getId());
+                item.put("dealGrade", deal.getDealGrade());
+                item.put("platform", deal.getPlatform());
+                item.put("offerAmount", deal.getOfferAmount());
+                item.put("territory", deal.getTerritory());
+                item.put("createdAt", deal.getCreatedAt());
+                return item;
+            }).collect(Collectors.toList());
+
+            return ResponseEntity.ok(ApiResponse.ok(history));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to retrieve history: " + e.getMessage()));
+        }
+    }
+
     @PostMapping("/grade-deal")
     @Operation(summary = "Grade a deal offer with AI analysis")
     public ResponseEntity<ApiResponse<DealGradeResponseData>> gradeDeal(

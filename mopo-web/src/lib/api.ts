@@ -48,6 +48,17 @@ class ApiClient {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ error: response.statusText }));
+
+      // Handle authentication errors
+      if (response.status === 401 || response.status === 403) {
+        // Clear auth state and redirect to login
+        if (typeof window !== "undefined") {
+          useAuthStore.getState().clearAuth();
+          window.location.href = "/auth/login";
+        }
+        throw new Error("Session expired. Please log in again.");
+      }
+
       throw new Error(error.error || `API Error: ${response.status}`);
     }
 

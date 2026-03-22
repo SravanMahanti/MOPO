@@ -75,12 +75,12 @@ export default function CreateSupercutPage() {
       {/* Header */}
       <motion.div variants={item}>
         <Link href="/b2b/supercuts" className="inline-flex items-center gap-2 text-sm text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)] mb-4 transition-colors">
-          <ArrowLeft className="h-4 w-4" /> Back to Supercuts
+          <ArrowLeft className="h-4 w-4" /> Back to Smart Clips
         </Link>
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">
             <Scissors className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
-            Create Supercut
+            Create Smart Clip
           </h1>
           <p className="mt-2 text-[var(--mopo-text-secondary)]">Generate AI-powered clips from your video content in 3 simple steps.</p>
         </div>
@@ -122,7 +122,7 @@ export default function CreateSupercutPage() {
               <Input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="My supercut title"
+                placeholder="My smart clip title"
               />
             </div>
 
@@ -198,7 +198,7 @@ export default function CreateSupercutPage() {
                 className="flex-1"
               >
                 <Send className="h-4 w-4" />
-                Create Supercut
+                Create Smart Clip
               </Button>
             </div>
           </CardContent>

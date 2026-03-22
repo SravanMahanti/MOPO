@@ -1,6 +1,18 @@
+"use client";
+
+import { useEffect } from "react";
 import { B2BSidebar } from "@/components/b2b-sidebar";
+import { useB2BThemeStore } from "@/stores/b2b-theme-store";
 
 export default function B2BLayout({ children }: { children: React.ReactNode }) {
+  const theme = useB2BThemeStore((s) => s.theme);
+
+  useEffect(() => {
+    // Apply B2B theme to document root
+    const themeToApply = theme === "light" ? "light" : "dark-red";
+    document.documentElement.setAttribute("data-theme", themeToApply);
+  }, [theme]);
+
   return (
     <div className="flex min-h-screen">
       <B2BSidebar />

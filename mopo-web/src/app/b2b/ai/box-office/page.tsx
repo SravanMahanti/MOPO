@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { FeatureGuide } from "@/components/feature-guide";
 
 interface Movie {
   id: number;
@@ -115,7 +116,7 @@ export default function BoxOfficeePage() {
   const queryClient = useQueryClient();
 
   // Search movies
-  const { data: searchData, isLoading: searchLoading } = useQuery({
+  const { data: searchData, isLoading: searchLoading, error: searchError } = useQuery({
     queryKey: ["movies-search", searchQuery],
     queryFn: () =>
       api.get<ApiResponse<PagedResponse<Movie>>>(
@@ -157,6 +158,13 @@ export default function BoxOfficeePage() {
       animate={{ opacity: 1 }}
       className="space-y-8 pb-12"
     >
+      {/* Feature Guide */}
+      <FeatureGuide
+        featureId="box-office-prediction"
+        title="Box Office Prediction"
+        description="Predict opening weekend and total box office revenue across global markets. Select your film, target markets, and marketing budget to get AI-powered forecasts with confidence scores and comparable film analysis."
+      />
+
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-2">
@@ -202,6 +210,10 @@ export default function BoxOfficeePage() {
                   {searchLoading ? (
                     <div className="p-4 text-center text-sm text-[var(--mopo-text-secondary)]">
                       Searching...
+                    </div>
+                  ) : searchError ? (
+                    <div className="p-4 text-center text-sm text-red-400">
+                      Failed to search movies. Please check the backend is running on port 8081.
                     </div>
                   ) : searchResults.length === 0 ? (
                     <div className="p-4 text-center text-sm text-[var(--mopo-text-secondary)]">
@@ -362,6 +374,23 @@ export default function BoxOfficeePage() {
           </CardContent>
         </Card>
       </motion.div>
+
+      {/* Error Display */}
+      {predictMutation.isError && (
+        <motion.div variants={item}>
+          <Card className="border-red-500/50 bg-red-500/10">
+            <CardContent className="pt-6 flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-red-700">Prediction Error</p>
+                <p className="text-sm text-red-600">
+                  {predictMutation.error instanceof Error ? predictMutation.error.message : 'Something went wrong. Please check the backend is running on port 8081'}
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
 
       {/* Prediction Results */}
       {prediction && (

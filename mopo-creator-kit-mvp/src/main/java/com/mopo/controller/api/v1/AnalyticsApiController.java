@@ -8,6 +8,7 @@ import com.mopo.entity.User;
 import com.mopo.repository.PromotionRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.repository.FanActivityRepository;
+import com.mopo.repository.MovieRepository;
 import com.mopo.service.BoxOfficeService;
 import com.mopo.service.MovieTalkService;
 import com.mopo.service.PiracyDetectionService;
@@ -35,6 +36,7 @@ public class AnalyticsApiController {
     private final UserRepository userRepository;
     private final PromotionRepository promotionRepository;
     private final FanActivityRepository fanActivityRepository;
+    private final MovieRepository movieRepository;
 
     public AnalyticsApiController(BoxOfficeService boxOfficeService,
                                   PiracyDetectionService piracyDetectionService,
@@ -42,7 +44,8 @@ public class AnalyticsApiController {
                                   TmdbService tmdbService,
                                   UserRepository userRepository,
                                   PromotionRepository promotionRepository,
-                                  FanActivityRepository fanActivityRepository) {
+                                  FanActivityRepository fanActivityRepository,
+                                  MovieRepository movieRepository) {
         this.boxOfficeService = boxOfficeService;
         this.piracyDetectionService = piracyDetectionService;
         this.movieTalkService = movieTalkService;
@@ -50,6 +53,7 @@ public class AnalyticsApiController {
         this.userRepository = userRepository;
         this.promotionRepository = promotionRepository;
         this.fanActivityRepository = fanActivityRepository;
+        this.movieRepository = movieRepository;
     }
 
     @GetMapping("/dashboard")
@@ -180,11 +184,34 @@ public class AnalyticsApiController {
     }
 
     @GetMapping("/movies/search")
-    @Operation(summary = "Search TMDB for movies")
-    public ResponseEntity<ApiResponse<List<TmdbService.TmdbSearchResult>>> searchMovies(
-            @RequestParam String query) {
+    @Operation(summary = "Search movies by title or return all movies if no query provided")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> searchMovies(
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false, defaultValue = "50") Integer limit) {
         try {
-            List<TmdbService.TmdbSearchResult> results = tmdbService.searchMovies(query);
+            List<Movie> movies;
+
+            if (query != null && !query.trim().isEmpty()) {
+                movies = movieRepository.findByTitleContainingIgnoreCase(query.trim());
+            } else {
+                movies = movieRepository.findAll();
+            }
+
+            int maxResults = Math.min(movies.size(), limit != null ? limit : 50);
+            List<Map<String, Object>> results = movies.stream()
+                    .limit(maxResults)
+                    .map(movie -> {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("id", movie.getId());
+                        map.put("title", movie.getTitle());
+                        map.put("posterUrl", movie.getPosterUrl());
+                        map.put("genre", movie.getGenre());
+                        map.put("releaseDate", movie.getReleaseDate());
+                        map.put("tmdbRating", movie.getTmdbRating());
+                        return map;
+                    })
+                    .toList();
+
             return ResponseEntity.ok(ApiResponse.ok(results));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()

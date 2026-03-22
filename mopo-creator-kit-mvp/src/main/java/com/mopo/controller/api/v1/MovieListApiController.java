@@ -155,16 +155,39 @@ public class MovieListApiController {
         }
     }
 
+    @GetMapping("/my")
+    @Operation(summary = "Get current user's movie lists")
+    public ResponseEntity<ApiResponse<List<MovieListDto>>> getMyLists(Authentication authentication) {
+        try {
+            Long userId = extractUserId(authentication);
+            List<MovieList> lists = movieListService.getUserLists(userId);
+            List<MovieListDto> dtos = lists.stream()
+                    .map(list -> convertToDto(list, userId))
+                    .collect(Collectors.toList());
+
+            return ResponseEntity.ok(ApiResponse.ok(dtos));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(
+                    ApiResponse.error("MY_LISTS_ERROR", e.getMessage())
+            );
+        }
+    }
+
     @GetMapping("/trending")
     @Operation(summary = "Get trending public lists")
     public ResponseEntity<ApiResponse<List<MovieListDto>>> getTrendingLists(
-            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) Integer limit,
             Authentication authentication) {
 
         try {
-            List<MovieList> lists = movieListService.getTrendingLists(limit);
+            int listLimit = limit != null ? limit : (page * size + size);
+            List<MovieList> lists = movieListService.getTrendingLists(listLimit);
             Long userId = authentication != null && authentication.isAuthenticated() ? extractUserId(authentication) : null;
             List<MovieListDto> dtos = lists.stream()
+                    .skip(page * size)
+                    .limit(size)
                     .map(list -> convertToDto(list, userId))
                     .collect(Collectors.toList());
 
@@ -201,12 +224,16 @@ public class MovieListApiController {
     @Operation(summary = "Search for public lists by title")
     public ResponseEntity<ApiResponse<List<MovieListDto>>> searchLists(
             @RequestParam String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
             Authentication authentication) {
 
         try {
             List<MovieList> lists = movieListService.searchLists(q);
             Long userId = authentication != null && authentication.isAuthenticated() ? extractUserId(authentication) : null;
             List<MovieListDto> dtos = lists.stream()
+                    .skip(page * size)
+                    .limit(size)
                     .map(list -> convertToDto(list, userId))
                     .collect(Collectors.toList());
 

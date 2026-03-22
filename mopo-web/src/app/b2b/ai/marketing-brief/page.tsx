@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FeatureGuide } from '@/components/feature-guide';
 import { api } from '@/lib/api';
 import { Sparkles, Megaphone, AlertCircle, Loader2, Download, Calendar, Target, TrendingUp } from 'lucide-react';
 
@@ -69,7 +70,7 @@ export default function MarketingBriefPage() {
   const [targetAudienceDesc, setTargetAudienceDesc] = useState<string>('');
 
   // Fetch available movies
-  const { data: moviesData, isLoading: moviesLoading } = useQuery({
+  const { data: moviesData, isLoading: moviesLoading, error: moviesError } = useQuery({
     queryKey: ['movies-search'],
     queryFn: async () => {
       const response = await api.get<{ data: Movie[] }>('/api/v1/analytics/movies/search', {
@@ -159,6 +160,13 @@ ${briefData.successCriteria.map((sc) => `- ${sc}`).join('\n')}
         initial="hidden"
         animate="show"
       >
+        {/* Feature Guide */}
+        <FeatureGuide
+          featureId="marketing-brief"
+          title="Marketing Brief Generator"
+          description="Select a movie, set your budget, and generate a comprehensive AI marketing strategy. Get a 12-week timeline, channel recommendations, KPIs, and budget allocation across digital, traditional, influencer, and event channels."
+        />
+
         {/* Header */}
         <motion.div variants={item} className="mb-8">
           <div className="flex items-center gap-2 mb-2">
@@ -189,14 +197,22 @@ ${briefData.successCriteria.map((sc) => `- ${sc}`).join('\n')}
                     </label>
                     {moviesLoading ? (
                       <Skeleton className="h-10 w-full" />
+                    ) : moviesError ? (
+                      <div className="rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2 text-xs text-red-400">
+                        Failed to load movies. Please check the backend is running on port 8081.
+                      </div>
+                    ) : !moviesData || moviesData.length === 0 ? (
+                      <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 px-3 py-2 text-xs text-yellow-400">
+                        No movies available. Import movies from TMDB first.
+                      </div>
                     ) : (
                       <select
                         value={selectedMovieId}
                         onChange={(e) => setSelectedMovieId(e.target.value)}
                         className="w-full px-3 py-2 border border-[var(--mopo-border)] rounded-lg bg-[var(--mopo-input-bg)] text-[var(--mopo-text-primary)]"
                       >
-                        <option value="">Choose a movie...</option>
-                        {moviesData?.map((movie) => (
+                        <option value="">Select any film to analyze...</option>
+                        {moviesData.map((movie) => (
                           <option key={movie.id} value={movie.id}>
                             {movie.title}
                           </option>
@@ -265,7 +281,7 @@ ${briefData.successCriteria.map((sc) => `- ${sc}`).join('\n')}
                   <div>
                     <p className="font-medium text-red-700">Generation Error</p>
                     <p className="text-sm text-red-600">
-                      {error instanceof Error ? error.message : 'Failed to generate marketing brief'}
+                      {error instanceof Error ? error.message : 'Something went wrong. Please check the backend is running on port 8081'}
                     </p>
                   </div>
                 </CardContent>

@@ -22,7 +22,7 @@ const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { st
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
 const aiTools = [
-  { label: "Supercuts", href: "/b2b/supercuts", icon: Scissors, color: "var(--mopo-primary)", desc: "AI video creation" },
+  { label: "Smart Clips", href: "/b2b/supercuts", icon: Scissors, color: "var(--mopo-primary)", desc: "AI video creation" },
   { label: "Piracy Detection", href: "/b2b/analytics/piracy", icon: ShieldAlert, color: "#ef4444", desc: "Threat scanning" },
   { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, color: "#10b981", desc: "Deal analysis" },
   { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, color: "#8b5cf6", desc: "Sentiment AI" },

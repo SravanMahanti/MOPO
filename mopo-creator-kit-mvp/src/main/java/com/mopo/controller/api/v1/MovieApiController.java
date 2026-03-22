@@ -154,6 +154,15 @@ public class MovieApiController {
         }
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "Search movies by title and get paginated results")
+    public ResponseEntity<ApiResponse<PagedResponse<MovieDto>>> search(
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+        return searchMovies(q, null, null, "popular", page, size, null);
+    }
+
     @GetMapping("/autocomplete")
     @Operation(summary = "Search autocomplete for movies")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> autocomplete(
