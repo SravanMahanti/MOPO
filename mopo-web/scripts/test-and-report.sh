@@ -96,10 +96,12 @@ echo ""
 # Run tests
 mkdir -p "$REPORT_DIR"
 
+# Do not pass --reporter=list alone: it replaces playwright.config.ts reporters and
+# skips the HTML report (breaks: npm run test:report → e2e/reports/html).
 if [ -n "$TEST_FILTER" ]; then
-  "$PW_BIN" test "$TEST_FILTER" --reporter=list 2>&1 || true
+  "$PW_BIN" test "$TEST_FILTER" 2>&1 || true
 else
-  "$PW_BIN" test --reporter=list 2>&1 || true
+  "$PW_BIN" test 2>&1 || true
 fi
 
 echo ""

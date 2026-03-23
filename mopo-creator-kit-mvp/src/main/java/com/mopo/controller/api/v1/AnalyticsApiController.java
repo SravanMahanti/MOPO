@@ -60,6 +60,10 @@ public class AnalyticsApiController {
     @Operation(summary = "Get B2B dashboard stats")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(Authentication authentication) {
         try {
+            if (authentication == null || !authentication.isAuthenticated()) {
+                return ResponseEntity.status(401)
+                        .body(ApiResponse.error("Authentication required"));
+            }
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
 
             Map<String, Object> dashboard = new HashMap<>();

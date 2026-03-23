@@ -62,19 +62,19 @@ test.describe("Authentication Flows", () => {
         body: JSON.stringify({ email: "studio@mopo.com", password: "studio123" }),
       });
 
+      const raw = await res.text().catch(() => "");
       if (res.status !== 200) {
-        const body = await res.text().catch(() => "");
         reportBug({
           severity: "CRITICAL",
           category: "AUTH",
           page: "/api/v1/auth/login",
           title: `B2B login returns ${res.status}`,
-          description: `Login with studio@mopo.com failed. Response: ${body.slice(0, 200)}`,
+          description: `Login with studio@mopo.com failed. Response: ${raw.slice(0, 200)}`,
         });
-        return;
       }
+      expect(res.status, "B2B login must return 200 — seed demo users (studio@mopo.com / studio123)").toBe(200);
 
-      const data = await res.json();
+      const data = JSON.parse(raw || "{}");
       const token = data.data?.token || data.token;
       if (!token) {
         reportBug({
@@ -106,19 +106,19 @@ test.describe("Authentication Flows", () => {
         body: JSON.stringify({ email: "fan@mopo.com", password: "fan123" }),
       });
 
+      const raw = await res.text().catch(() => "");
       if (res.status !== 200) {
-        const body = await res.text().catch(() => "");
         reportBug({
           severity: "CRITICAL",
           category: "AUTH",
           page: "/api/v1/auth/login",
           title: `B2C login returns ${res.status}`,
-          description: `Login with fan@mopo.com failed. Response: ${body.slice(0, 200)}`,
+          description: `Login with fan@mopo.com failed. Response: ${raw.slice(0, 200)}`,
         });
-        return;
       }
+      expect(res.status, "B2C login must return 200 — seed demo users (fan@mopo.com / fan123)").toBe(200);
 
-      const data = await res.json();
+      const data = JSON.parse(raw || "{}");
       const token = data.data?.token || data.token;
       expect(token).toBeTruthy();
     } catch (err: unknown) {

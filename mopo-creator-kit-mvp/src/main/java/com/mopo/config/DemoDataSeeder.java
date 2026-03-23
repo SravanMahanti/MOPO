@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 
 /**
@@ -101,32 +102,52 @@ public class DemoDataSeeder implements CommandLineRunner {
         seedCommunityContent();
     }
 
+    /**
+     * Creates demo users if missing, and always re-applies known demo passwords.
+     * Fixes local DBs where e.g. fan@mopo.com existed from an old seed or manual row with a wrong hash.
+     */
     private User seedDemoUsers() {
-        User studio = null;
-        if (!userRepository.existsByEmail("studio@mopo.com")) {
-            studio = userRepository.save(new User(
-                    "Demo Studio", "studio@mopo.com",
-                    passwordEncoder.encode("studio123"),
-                    UserRole.B2B_USER, "Mythri Movie Makers"));
-        } else {
-            studio = userRepository.findByEmail("studio@mopo.com").orElse(null);
-        }
-
-        if (!userRepository.existsByEmail("fan@mopo.com")) {
-            userRepository.save(new User(
-                    "Demo Fan", "fan@mopo.com",
-                    passwordEncoder.encode("fan123"),
-                    UserRole.B2C_USER, null));
-        }
-
-        if (!userRepository.existsByEmail("admin@mopo.com")) {
-            userRepository.save(new User(
-                    "MOPO Admin", "admin@mopo.com",
-                    passwordEncoder.encode("admin123"),
-                    UserRole.ADMIN, null));
+        User studio = upsertDemoUser(
+                "studio@mopo.com",
+                "Demo Studio",
+                "studio123",
+                UserRole.B2B_USER,
+                "Mythri Movie Makers");
+        upsertDemoUser("fan@mopo.com", "Demo Fan", "fan123", UserRole.B2C_USER, null);
+        boolean adminExisted = userRepository.existsByEmail("admin@mopo.com");
+        upsertDemoUser("admin@mopo.com", "MOPO Admin", "admin123", UserRole.ADMIN, null);
+        if (!adminExisted) {
             log.info("Demo admin created: admin@mopo.com (use for POST /api/v1/admin/import-movies)");
         }
         return studio;
+    }
+
+    private User upsertDemoUser(
+            String email,
+            String name,
+            String rawPassword,
+            UserRole role,
+            String companyName) {
+        String encoded = passwordEncoder.encode(rawPassword);
+        Optional<User> opt = userRepository.findByEmail(email);
+        if (opt.isPresent()) {
+            User u = opt.get();
+            if (!passwordEncoder.matches(rawPassword, u.getPassword())) {
+                u.setPassword(encoded);
+                log.info("Reset demo password for {} (stored hash did not match seeded credentials)", email);
+            }
+            u.setName(name);
+            u.setRole(role);
+            if (companyName != null) {
+                u.setCompanyName(companyName);
+            }
+            return userRepository.save(u);
+        }
+        User created = companyName != null
+                ? new User(name, email, encoded, role, companyName)
+                : new User(name, email, encoded, role);
+        log.info("Created demo user: {}", email);
+        return userRepository.save(created);
     }
 
     private void seedPromotions(User studio) {

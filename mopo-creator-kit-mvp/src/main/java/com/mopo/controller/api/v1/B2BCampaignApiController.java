@@ -45,6 +45,10 @@ public class B2BCampaignApiController {
     @Operation(summary = "List campaigns created by the current user")
     public ResponseEntity<ApiResponse<Map<String, Object>>> listCampaigns(Authentication authentication) {
         try {
+            if (authentication == null || !authentication.isAuthenticated()) {
+                return ResponseEntity.status(401)
+                        .body(ApiResponse.error("Authentication required"));
+            }
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
             List<CampaignDto> campaigns = campaignService.getStudioCampaigns(user.getId()).stream()
                     .map(CampaignDto::from)

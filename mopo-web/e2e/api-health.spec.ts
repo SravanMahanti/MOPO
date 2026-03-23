@@ -22,13 +22,13 @@ interface Endpoint {
 const PUBLIC_ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/movies?page=0&size=5", label: "Movie List", requiresAuth: false },
   { method: "GET", path: "/api/v1/movies/autocomplete?q=a", label: "Movie Autocomplete", requiresAuth: false },
-  { method: "GET", path: "/api/v1/analytics/dashboard", label: "Analytics Dashboard", requiresAuth: false },
   { method: "GET", path: "/api/v1/analytics/movies/search?q=", label: "Movie Search", requiresAuth: false },
 ];
 
 // B2B endpoints (need auth)
 const B2B_ENDPOINTS: Endpoint[] = [
-  { method: "GET", path: "/api/v1/b2b-campaigns", label: "B2B Campaigns List", requiresAuth: true },
+  { method: "GET", path: "/api/v1/analytics/dashboard", label: "Analytics Dashboard", requiresAuth: true },
+  { method: "GET", path: "/api/v1/b2b/campaigns", label: "B2B Campaigns List", requiresAuth: true },
   { method: "GET", path: "/api/v1/promotions", label: "Promotions List", requiresAuth: true },
   { method: "GET", path: "/api/v1/studio-bridge/posts/my", label: "Studio Bridge Posts", requiresAuth: true },
   { method: "GET", path: "/api/v1/piracy-protection/authorizations", label: "DMCA Authorizations", requiresAuth: true },
