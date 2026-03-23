@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import {
   Flame, Star, Zap, TrendingUp, Heart, MessageCircle,
   Film, ChevronRight, BarChart3, Clock, Sparkles,
+  Brain, Shield as ShieldIcon, HeartPulse,
 } from "lucide-react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -172,6 +173,54 @@ export default function FeedPage() {
         </div>
       </motion.div>
 
+      {/* AI Studio Features */}
+      <motion.div variants={item}>
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl font-bold flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-[var(--mopo-accent)]" />
+            AI Studio
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <Link href="/b2c/ai/mood-journey">
+            <motion.div whileHover={{ scale: 1.03 }} className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--mopo-border)] p-5 hover:border-[var(--mopo-primary)]/50 transition-all group cursor-pointer">
+              <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-pink-500/5" />
+              <div className="relative">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-500/15 mb-3">
+                  <Brain className="h-5 w-5 text-purple-400" />
+                </div>
+                <h3 className="font-bold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">Mood Journey</h3>
+                <p className="text-xs text-[var(--mopo-text-secondary)] mt-1">Tell us your mood, get a curated film sequence for your emotional journey</p>
+              </div>
+            </motion.div>
+          </Link>
+          <Link href="/b2c/ai/spoiler-shield">
+            <motion.div whileHover={{ scale: 1.03 }} className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--mopo-border)] p-5 hover:border-[var(--mopo-primary)]/50 transition-all group cursor-pointer">
+              <div className="absolute inset-0 bg-gradient-to-br from-red-500/10 to-orange-500/5" />
+              <div className="relative">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-500/15 mb-3">
+                  <ShieldIcon className="h-5 w-5 text-red-400" />
+                </div>
+                <h3 className="font-bold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">Spoiler Shield</h3>
+                <p className="text-xs text-[var(--mopo-text-secondary)] mt-1">Check text for spoilers and get personalized AI reviews</p>
+              </div>
+            </motion.div>
+          </Link>
+          <Link href="/b2c/ai/scene-vibes">
+            <motion.div whileHover={{ scale: 1.03 }} className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--mopo-border)] p-5 hover:border-[var(--mopo-primary)]/50 transition-all group cursor-pointer">
+              <div className="absolute inset-0 bg-gradient-to-br from-pink-500/10 to-red-500/5" />
+              <div className="relative">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-pink-500/15 mb-3">
+                  <HeartPulse className="h-5 w-5 text-pink-400" />
+                </div>
+                <h3 className="font-bold text-[var(--mopo-text-primary)] group-hover:text-[var(--mopo-primary)] transition-colors">Scene Vibes</h3>
+                <p className="text-xs text-[var(--mopo-text-secondary)] mt-1">Record emotions during a film and see how they align with the director</p>
+              </div>
+            </motion.div>
+          </Link>
+        </div>
+      </motion.div>
+
       {/* Recommended Movies Rail */}
       <motion.div variants={item}>
         <div className="flex items-center justify-between mb-4">
@@ -179,7 +228,7 @@ export default function FeedPage() {
             <TrendingUp className="h-5 w-5 text-[var(--mopo-primary)]" />
             Recommended For You
           </h2>
-          <Link href="/discover">
+          <Link href="/b2c/discover">
             <Button variant="ghost" size="sm" className="gap-1">
               See All <ChevronRight className="h-4 w-4" />
             </Button>
@@ -190,7 +239,7 @@ export default function FeedPage() {
         ) : (
           <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-thin">
             {movies.map((movie) => (
-              <Link key={movie.id} href={`/movies/${movie.id}`} className="flex-shrink-0 w-[160px] group">
+              <Link key={movie.id} href={`/b2c/movies/${movie.id}`} className="flex-shrink-0 w-[160px] group">
                 <motion.div whileHover={{ scale: 1.05 }} transition={{ duration: 0.2 }}>
                   <div className="relative aspect-[2/3] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--mopo-input-bg)]">
                     {movie.posterUrl ? (
@@ -307,7 +356,7 @@ export default function FeedPage() {
               ) : (
                 <div className="space-y-3">
                   {polls.map((poll, idx) => (
-                    <Link key={poll.id} href="/community">
+                    <Link key={poll.id} href="/b2c/community">
                       <motion.div
                         initial={{ opacity: 0, y: 5 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -329,7 +378,7 @@ export default function FeedPage() {
                   ))}
                 </div>
               )}
-              <Link href="/community" className="block mt-4">
+              <Link href="/b2c/community" className="block mt-4">
                 <Button variant="outline" size="sm" className="w-full gap-1">
                   All Polls <ChevronRight className="h-4 w-4" />
                 </Button>

@@ -97,14 +97,23 @@ export default function PiracyShieldPage() {
     error,
   } = useMutation({
     mutationFn: async () => {
-      const response = await api.post<PiracyShieldResponse>(
+      const response = await api.post<{
+        success: boolean;
+        data?: PiracyShieldResponse;
+        error?: string;
+      }>(
         `/api/v1/piracy-shield/assess/${selectedMovieId}`,
         {
           releaseDate,
           distributionChannels,
         }
       );
-      return response;
+      const payload = (response as { success?: boolean; data?: PiracyShieldResponse }).data
+        ?? (response as unknown as PiracyShieldResponse);
+      if (!payload || !payload.overallRiskScore) {
+        throw new Error("Invalid assessment response from server");
+      }
+      return payload;
     },
   });
 

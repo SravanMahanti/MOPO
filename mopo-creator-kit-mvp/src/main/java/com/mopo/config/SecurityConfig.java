@@ -9,6 +9,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,15 +45,24 @@ public class SecurityConfig {
         http
             .securityMatcher("/api/**")
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(csrf -> csrf.disable())
+            .csrf(AbstractHttpConfigurer::disable)
+            .formLogin(AbstractHttpConfigurer::disable)
+            .httpBasic(AbstractHttpConfigurer::disable)
+            .logout(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(authz -> authz
+                // CORS preflight must always pass
+                .requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 // Public movie discovery (B2C web/mobile without login)
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/autocomplete").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/search").permitAll()
                 .requestMatchers(new RegexRequestMatcher("^/api/v1/movies/[0-9]+$", HttpMethod.GET.name())).permitAll()
+                // Public movie sub-resources (reviews, comments, similar)
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/reviews").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/comments").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/movies/*/similar").permitAll()
                 // Public analytics endpoints (B2B dashboard & AI page movie dropdowns)
                 .requestMatchers(HttpMethod.GET, "/api/v1/analytics/dashboard").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/analytics/movies/search").permitAll()
@@ -67,8 +77,17 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/community/theories").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/leaderboard").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/rewards").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/gamification/stats").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
+                // B2C social — feed/watchlist/favorites readable without auth (controllers handle null principal)
+                .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/social/watchlist").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/social/favorites").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/social/my-activity").permitAll()
+                // Notifications — readable without auth (returns empty for anonymous)
+                .requestMatchers(HttpMethod.GET, "/api/v1/notifications").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/notifications/count").permitAll()
                 .requestMatchers("/api/**").authenticated()
             )
             .exceptionHandling(ex -> ex

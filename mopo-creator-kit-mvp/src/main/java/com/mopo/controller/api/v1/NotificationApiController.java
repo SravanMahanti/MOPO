@@ -31,9 +31,12 @@ public class NotificationApiController {
     }
 
     @GetMapping
-    @Operation(summary = "Get recent notifications with unread count")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getNotifications(Authentication authentication) {
+    @Operation(summary = "Get recent notifications")
+    public ResponseEntity<ApiResponse<List<NotificationDto>>> getNotifications(Authentication authentication) {
         try {
+            if (authentication == null) {
+                return ResponseEntity.ok(ApiResponse.ok(List.of()));
+            }
             User user = getRequiredUser(authentication);
 
             List<NotificationDto> notifications = notificationService.getRecentNotifications(user.getId())
@@ -41,13 +44,7 @@ public class NotificationApiController {
                     .map(NotificationDto::from)
                     .toList();
 
-            long unreadCount = notificationService.getUnreadCount(user.getId());
-
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("notifications", notifications);
-            data.put("unreadCount", unreadCount);
-
-            return ResponseEntity.ok(ApiResponse.ok(data));
+            return ResponseEntity.ok(ApiResponse.ok(notifications));
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Failed to get notifications: " + e.getMessage()));
@@ -58,6 +55,9 @@ public class NotificationApiController {
     @Operation(summary = "Get unread notification count")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getUnreadCount(Authentication authentication) {
         try {
+            if (authentication == null) {
+                return ResponseEntity.ok(ApiResponse.ok(Map.of("unreadCount", 0L)));
+            }
             User user = getRequiredUser(authentication);
             long unreadCount = notificationService.getUnreadCount(user.getId());
             return ResponseEntity.ok(ApiResponse.ok(Map.of("unreadCount", unreadCount)));

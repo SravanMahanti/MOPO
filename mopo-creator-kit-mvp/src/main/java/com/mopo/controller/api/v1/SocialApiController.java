@@ -188,6 +188,9 @@ public class SocialApiController {
     @Operation(summary = "Get activity feed for the current user")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getFeed(Authentication authentication) {
         try {
+            if (authentication == null) {
+                return ResponseEntity.ok(ApiResponse.ok(List.of()));
+            }
             User user = getRequiredUser(authentication);
             List<FanActivity> activities = fanSocialService.getActivityFeed(user);
 
@@ -209,6 +212,34 @@ public class SocialApiController {
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Failed to get feed: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/my-activity")
+    @Operation(summary = "Get current user's own activity history")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getMyActivity(Authentication authentication) {
+        try {
+            if (authentication == null) {
+                return ResponseEntity.ok(ApiResponse.ok(List.of()));
+            }
+            User user = getRequiredUser(authentication);
+            List<FanActivity> activities = fanActivityRepository.findByUserIdOrderByActivityAtDesc(user.getId());
+            List<Map<String, Object>> result = activities.stream().limit(50).map(a -> {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", a.getId());
+                item.put("type", a.getActivityType());
+                item.put("message", a.getActivityType());
+                item.put("userName", user.getName());
+                if (a.getMovie() != null) {
+                    item.put("movieTitle", a.getMovie().getTitle());
+                }
+                item.put("createdAt", a.getActivityAt() != null ? a.getActivityAt().toString() : null);
+                return item;
+            }).toList();
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to get activity: " + e.getMessage()));
         }
     }
 

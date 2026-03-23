@@ -60,17 +60,19 @@ export default function ProfilePage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () =>
-      api.put<ApiResponse<{ id: number; name: string; email: string; bio?: string; favoriteGenres?: string }>>(
-        "/api/v1/users/profile",
-        { name, bio, favoriteGenres: favoriteGenres.join(", ") }
-      ),
-    onSuccess: (res) => {
+    mutationFn: async () => {
+      const response = await api.post<ApiResponse<{ updated: boolean }>>(
+        "/api/v1/social/profile/update",
+        { bio, favoriteGenres: favoriteGenres.join(", ") }
+      );
+      return response;
+    },
+    onSuccess: () => {
       if (user) {
-        setAuth({ ...user, name: res.data.name, bio: res.data.bio, favoriteGenres: res.data.favoriteGenres }, useAuthStore.getState().token!);
+        setAuth({ ...user, name, bio, favoriteGenres: favoriteGenres.join(", ") }, useAuthStore.getState().token!);
       }
       setEditing(false);
-      queryClient.invalidateQueries({ queryKey: ["user-profile"] });
+      queryClient.invalidateQueries({ queryKey: ["gamification-stats"] });
     },
   });
 

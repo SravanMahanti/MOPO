@@ -13,12 +13,18 @@ import { ThemeSwitcher } from "./theme-switcher";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
 
-// Simplified to 4 core tabs
 const navLinks = [
-  { label: "Discover", href: "/b2c/discover", icon: Compass, description: "Find movies, AI Mood Journey & recommendations" },
+  { label: "Discover", href: "/b2c/discover", icon: Compass, description: "Find movies & recommendations" },
+  { label: "AI Studio", href: "/b2c/ai/mood-journey", icon: Brain, description: "Mood Journey, Spoiler Shield & Scene Vibes" },
   { label: "Community", href: "/b2c/community", icon: Users, description: "Discussions, polls, fan theories & feed" },
   { label: "My Movies", href: "/b2c/favorites", icon: Heart, description: "Watchlist, favorites, lists & stats" },
   { label: "Arena", href: "/b2c/campaigns", icon: Swords, description: "Campaigns, leaderboard & rewards" },
+];
+
+const aiSubmenu = [
+  { label: "Mood Journey", href: "/b2c/ai/mood-journey", icon: Brain },
+  { label: "Spoiler Shield", href: "/b2c/ai/spoiler-shield", icon: Shield },
+  { label: "Scene Vibes", href: "/b2c/ai/scene-vibes", icon: TrendingUp },
 ];
 
 const myMoviesSubmenu = [
@@ -37,9 +43,9 @@ const arenaSubmenu = [
 const mobileTabLinks = [
   { label: "Home", href: "/b2c", icon: Home },
   { label: "Discover", href: "/b2c/discover", icon: Compass },
+  { label: "AI", href: "/b2c/ai/mood-journey", icon: Brain },
   { label: "Community", href: "/b2c/community", icon: Users },
   { label: "My Movies", href: "/b2c/favorites", icon: Heart },
-  { label: "Arena", href: "/b2c/campaigns", icon: Swords },
 ];
 
 export function B2CNavbar() {
@@ -51,16 +57,19 @@ export function B2CNavbar() {
 
   const isActive = (href: string) => pathname === href || (href !== "/b2c" && pathname.startsWith(href));
 
+  const isAiActive = ["/b2c/ai/mood-journey", "/b2c/ai/spoiler-shield", "/b2c/ai/scene-vibes"].some(h => isActive(h));
   const isMyMoviesActive = ["/b2c/favorites", "/b2c/watchlist", "/b2c/lists", "/b2c/stats"].some(h => isActive(h));
   const isArenaActive = ["/b2c/campaigns", "/b2c/leaderboard", "/b2c/rewards"].some(h => isActive(h));
 
   const getSubmenu = (label: string) => {
+    if (label === "AI Studio") return aiSubmenu;
     if (label === "My Movies") return myMoviesSubmenu;
     if (label === "Arena") return arenaSubmenu;
     return null;
   };
 
   const isGroupActive = (label: string) => {
+    if (label === "AI Studio") return isAiActive;
     if (label === "My Movies") return isMyMoviesActive;
     if (label === "Arena") return isArenaActive;
     return false;

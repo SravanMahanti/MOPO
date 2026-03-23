@@ -144,7 +144,7 @@ export default function MoodJourneyPage() {
           </div>
           <h1 className="text-3xl font-bold text-white">Mood Journey 🎬</h1>
         </div>
-        <p className="text-[var(--mopo-text-secondary)] ml-13">Tell us how you're feeling, and we'll craft the perfect film sequence for your emotional journey.</p>
+        <p className="text-[var(--mopo-text-secondary)] ml-[52px]">Tell us how you're feeling, and we'll craft the perfect film sequence for your emotional journey.</p>
       </div>
 
       {/* Mood Input Section */}

@@ -176,7 +176,7 @@ export default function SpoilerShieldPage() {
           </div>
           <h1 className="text-3xl font-bold text-white">Spoiler Shield 🛡️</h1>
         </div>
-        <p className="text-[var(--mopo-text-secondary)] ml-13">Check for spoilers and get personalized reviews based on your taste.</p>
+        <p className="text-[var(--mopo-text-secondary)] ml-[52px]">Check for spoilers and get personalized reviews based on your taste.</p>
       </div>
 
       {/* Tabs */}

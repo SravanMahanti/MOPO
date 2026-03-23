@@ -39,6 +39,7 @@ class ApiClient {
     const response = await fetch(url, {
       ...fetchOptions,
       credentials: "include",
+      redirect: "follow",
       headers: {
         "Content-Type": "application/json",
         ...authHeaders,
@@ -46,12 +47,19 @@ class ApiClient {
       },
     });
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ error: response.statusText }));
+    const contentType = response.headers.get("content-type") ?? "";
+    const isJson = contentType.includes("application/json");
 
-      // Handle authentication errors
+    if (response.redirected || (!isJson && response.ok)) {
+      throw new Error("Session expired. Please log in again.");
+    }
+
+    if (!response.ok) {
+      const error = isJson
+        ? await response.json().catch(() => ({ error: response.statusText }))
+        : { error: response.statusText };
+
       if (response.status === 401 || response.status === 403) {
-        // Clear auth state and redirect to login
         if (typeof window !== "undefined") {
           useAuthStore.getState().clearAuth();
           window.location.href = "/auth/login";

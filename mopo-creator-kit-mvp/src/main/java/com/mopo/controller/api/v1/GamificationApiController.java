@@ -35,6 +35,14 @@ public class GamificationApiController {
     @Operation(summary = "Get current user's gamification stats")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getStats(Authentication authentication) {
         try {
+            if (authentication == null) {
+                Map<String, Object> defaults = new LinkedHashMap<>();
+                defaults.put("totalPoints", 0);
+                defaults.put("fanLevel", "Newcomer");
+                defaults.put("loginStreak", 0);
+                defaults.put("badges", List.of());
+                return ResponseEntity.ok(ApiResponse.ok(defaults));
+            }
             User user = getRequiredUser(authentication);
             Map<String, Object> stats = gamificationService.getUserGamificationStats(user);
 

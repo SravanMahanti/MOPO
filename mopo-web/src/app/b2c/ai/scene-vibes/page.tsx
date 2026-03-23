@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Heart, Search, Sparkles } from "lucide-react";
+import { Heart, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { fetchAllMoviesForSelect } from "@/lib/movies-list";
 import { cn } from "@/lib/utils";
@@ -188,7 +188,7 @@ export default function SceneVibesPage() {
           </div>
           <h1 className="text-3xl font-bold text-white">Scene Vibes 💓</h1>
         </div>
-        <p className="text-[var(--mopo-text-secondary)] ml-13">Record your emotions during a film and see how they align with the director's vision.</p>
+        <p className="text-[var(--mopo-text-secondary)] ml-[52px]">Record your emotions during a film and see how they align with the director's vision.</p>
       </div>
 
       {/* Movie Selector */}

@@ -60,20 +60,32 @@ export default function NotificationsPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["notifications"],
-    queryFn: () => api.get<ApiResponse<Notification[]>>("/api/v1/notifications"),
+    queryFn: async (): Promise<Notification[]> => {
+      try {
+        const response = await api.get<ApiResponse<Notification[] | { notifications: Notification[] }>>("/api/v1/notifications");
+        const payload = response?.data;
+        if (Array.isArray(payload)) return payload;
+        if (payload && typeof payload === "object" && "notifications" in payload) {
+          return Array.isArray(payload.notifications) ? payload.notifications : [];
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    },
   });
 
   const markReadMutation = useMutation({
-    mutationFn: (id: number) => api.put(`/api/v1/notifications/${id}/read`),
+    mutationFn: (id: number) => api.post(`/api/v1/notifications/${id}/read`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
   const markAllReadMutation = useMutation({
-    mutationFn: () => api.put("/api/v1/notifications/read-all"),
+    mutationFn: () => api.post("/api/v1/notifications/read-all"),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
   });
 
-  const notifications = data?.data ?? [];
+  const notifications = data ?? [];
   const unreadCount = notifications.filter((n) => !n.read).length;
   const grouped = groupByDate(notifications);
 
