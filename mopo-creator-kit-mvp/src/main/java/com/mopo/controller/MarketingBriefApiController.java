@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
@@ -199,6 +201,7 @@ public class MarketingBriefApiController {
     // Request/Response DTOs
 
     public static class GenerateBriefRequest {
+        @JsonAlias({ "campaignBudget" })
         public BigDecimal budget;
         public List<String> targetRegions;
         public String releaseDate;

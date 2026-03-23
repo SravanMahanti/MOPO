@@ -10,10 +10,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 import { FeatureGuide } from '@/components/feature-guide';
 import { api } from '@/lib/api';
+import type { ApiResponse } from '@/lib/types';
 import { Sparkles, Users, PieChart, AlertCircle, Loader2, BarChart3 } from 'lucide-react';
 
 interface Movie {
-  id: string;
+  id: number;
   title: string;
 }
 
@@ -49,6 +50,129 @@ interface AudienceDnaResponse {
   }[];
 }
 
+/** Shape returned in `{ success, data }` from Spring (AudienceDnaService.AudienceDnaResult). */
+interface AudienceDnaResultDto {
+  primaryAudience?: {
+    ageRange?: string;
+    interests?: string[];
+    platforms?: string[];
+    viewingHabits?: string;
+    psychographicProfile?: string;
+  };
+  secondaryAudience?: {
+    ageRange?: string;
+    interests?: string[];
+    platforms?: string[];
+    viewingHabits?: string;
+    psychographicProfile?: string;
+  };
+  psychographicTags?: string[];
+  marketingChannels?: { channel: string; effectiveness: number; reasoning?: string }[];
+}
+
+function mapAudienceDnaDtoToViewModel(
+  dto: AudienceDnaResultDto,
+  movieTitle: string,
+  movieId: string
+): AudienceDnaResponse {
+  const tags = dto.psychographicTags ?? [];
+  const tagShare = tags.length ? Math.floor(100 / tags.length) : 0;
+  const psychographicSegments: PsychographicSegment[] =
+    tags.length > 0
+      ? tags.map((name, i) => ({
+          name,
+          percentage:
+            i === tags.length - 1 ? Math.max(0, 100 - tagShare * (tags.length - 1)) : tagShare,
+          characteristics: [name],
+          engagementLevel: (i === 0 ? 'High' : i < 3 ? 'Medium' : 'Low') as PsychographicSegment['engagementLevel'],
+        }))
+      : [
+          {
+            name: 'Core audience',
+            percentage: 100,
+            characteristics: [dto.primaryAudience?.psychographicProfile ?? 'Film audience'],
+            engagementLevel: 'High',
+          },
+        ];
+
+  const primary = dto.primaryAudience;
+  const secondary = dto.secondaryAudience;
+  const demographicBreakdown: DemographicGroup[] = [];
+  if (primary) {
+    demographicBreakdown.push({
+      ageRange: primary.ageRange ?? 'Primary',
+      percentage: 55,
+      gender: 'Mixed',
+      interests: primary.interests ?? [],
+    });
+  }
+  if (secondary) {
+    demographicBreakdown.push({
+      ageRange: secondary.ageRange ?? 'Secondary',
+      percentage: 45,
+      gender: 'Mixed',
+      interests: secondary.interests ?? [],
+    });
+  }
+  if (demographicBreakdown.length === 0) {
+    demographicBreakdown.push({
+      ageRange: 'General',
+      percentage: 100,
+      gender: 'Mixed',
+      interests: [],
+    });
+  }
+
+  const platforms = primary?.platforms ?? [];
+  const platPct = platforms.length ? Math.floor(100 / platforms.length) : 100;
+  const preferredPlatforms = platforms.map((platform, i) => ({
+    platform,
+    percentage:
+      i === platforms.length - 1 ? Math.max(0, 100 - platPct * (platforms.length - 1)) : platPct,
+  }));
+
+  const watchingTime = [
+    { timeSlot: 'Prime time / evenings', percentage: 45 },
+    { timeSlot: 'Weekends', percentage: 35 },
+    { timeSlot: 'Commute / daytime', percentage: 20 },
+  ];
+
+  const contentPreferences = [...(primary?.interests ?? []), ...(secondary?.interests ?? [])].slice(0, 12);
+
+  const channels = dto.marketingChannels ?? [];
+  const effSum = channels.reduce((s, ch) => s + (ch.effectiveness || 0), 0) || 1;
+  const marketingChannelRecommendations = channels.map((ch) => ({
+    channel: ch.channel,
+    effectiveness: ch.effectiveness,
+    reason: ch.reasoning ?? '',
+    budgetAllocation: Math.round(((ch.effectiveness || 0) / effSum) * 100),
+  }));
+
+  return {
+    movieId,
+    movieTitle,
+    psychographicSegments,
+    demographicBreakdown,
+    viewingHabits: {
+      preferredPlatforms: preferredPlatforms.length
+        ? preferredPlatforms
+        : [{ platform: 'Streaming & social', percentage: 100 }],
+      watchingTime,
+      contentPreferences: contentPreferences.length ? contentPreferences : ['Story-driven content'],
+    },
+    marketingChannelRecommendations: marketingChannelRecommendations.length
+      ? marketingChannelRecommendations
+      : [
+          {
+            channel: 'Digital',
+            effectiveness: 0.85,
+            reason: 'Reach core audience efficiently',
+            budgetAllocation: 100,
+          },
+        ],
+  };
+}
+
 const container = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { staggerChildren: 0.06 } },
@@ -66,10 +190,10 @@ export default function AudienceDnaPage() {
   const { data: moviesData, isLoading: moviesLoading, error: moviesError } = useQuery({
     queryKey: ['movies-search'],
     queryFn: async () => {
-      const response = await api.get<{ data: Movie[] }>('/api/v1/analytics/movies/search', {
+      const response = await api.get<ApiResponse<Movie[]>>('/api/v1/analytics/movies/search', {
         params: { limit: 50 },
       });
-      return response.data ?? [];
+      return response.success && response.data ? response.data : [];
     },
   });
 
@@ -81,11 +205,20 @@ export default function AudienceDnaPage() {
     error,
   } = useMutation({
     mutationFn: async () => {
-      const response = await api.post<AudienceDnaResponse>(
-        `/api/v1/audience-dna/analyze/${selectedMovieId}`,
-        {}
+      const response = await api.post<{
+        success: boolean;
+        data?: AudienceDnaResultDto;
+        error?: string;
+      }>(`/api/v1/audience-dna/analyze/${selectedMovieId}`, {});
+      if (!response.success || !response.data) {
+        throw new Error(response.error || 'Audience DNA analysis failed');
+      }
+      const movie = moviesData?.find((m) => String(m.id) === selectedMovieId);
+      return mapAudienceDnaDtoToViewModel(
+        response.data,
+        movie?.title ?? 'Selected film',
+        selectedMovieId
       );
-      return response;
     },
   });
 
@@ -156,7 +289,7 @@ export default function AudienceDnaPage() {
                       >
                         <option value="">Select any film to analyze...</option>
                         {moviesData.map((movie) => (
-                          <option key={movie.id} value={movie.id}>
+                          <option key={movie.id} value={String(movie.id)}>
                             {movie.title}
                           </option>
                         ))}

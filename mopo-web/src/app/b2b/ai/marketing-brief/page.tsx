@@ -9,11 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FeatureGuide } from '@/components/feature-guide';
 import { api } from '@/lib/api';
+import type { ApiResponse } from '@/lib/types';
 import { Sparkles, Megaphone, AlertCircle, Loader2, Download, Calendar, Target, TrendingUp } from 'lucide-react';
 
 interface Movie {
-  id: string;
+  id: number;
   title: string;
+  releaseDate?: string;
 }
 
 interface TimelineWeek {
@@ -54,6 +56,168 @@ interface MarketingBriefResponse {
   successCriteria: string[];
 }
 
+type MarketingBriefApiBody = {
+  success?: boolean;
+  error?: string;
+  message?: string;
+  data?: {
+    id?: number;
+    movie?: { id?: number; title?: string };
+    briefJson?: string;
+  };
+};
+
+function parseMarketingBriefResponse(
+  apiBody: MarketingBriefApiBody,
+  fallbackTitle: string,
+  fallbackMovieId: string,
+  campaignBudget: number
+): MarketingBriefResponse {
+  if (!apiBody.success || !apiBody.data) {
+    throw new Error(apiBody.error || 'Brief generation failed');
+  }
+  const { data } = apiBody;
+  let parsed: Record<string, unknown> = {};
+  if (data.briefJson) {
+    try {
+      parsed = JSON.parse(data.briefJson) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+  }
+
+  const movieTitle = data.movie?.title ?? fallbackTitle;
+  const movieId = String(data.movie?.id ?? fallbackMovieId);
+  const exec = typeof parsed.executiveSummary === 'string' ? parsed.executiveSummary : '';
+
+  const ta = parsed.targetAudience as Record<string, unknown> | undefined;
+  const primaryObj = ta?.primary as Record<string, unknown> | undefined;
+  const secondaryObj = ta?.secondary as Record<string, unknown> | undefined;
+  const primaryStr =
+    typeof primaryObj?.description === 'string'
+      ? primaryObj.description
+      : typeof ta?.primary === 'string'
+        ? ta.primary
+        : 'Primary audience';
+  const secondaryList = Array.isArray(secondaryObj?.interests)
+    ? (secondaryObj!.interests as string[])
+    : Array.isArray(ta?.secondary)
+      ? (ta!.secondary as string[])
+      : [];
+  const demographics = typeof primaryObj?.ageRange === 'string' ? primaryObj.ageRange : 'Varied';
+  const psychographics = Array.isArray(primaryObj?.interests)
+    ? (primaryObj!.interests as string[])
+    : [];
+
+  const channelStrategy = Array.isArray(parsed.channelStrategy) ? parsed.channelStrategy : [];
+  const channels = channelStrategy.map((raw: unknown) => {
+    const c = raw as Record<string, unknown>;
+    const pct = typeof c.budget_pct === 'number' ? c.budget_pct : Number(c.budget_pct) || 0;
+    const tactics = Array.isArray(c.tactics) ? (c.tactics as string[]).join(', ') : '';
+    return {
+      channel: String(c.channel ?? 'Channel'),
+      strategy: tactics,
+      budget: Math.round((campaignBudget * pct) / 100),
+      expectedReach: String(c.timing ?? ''),
+    };
+  });
+
+  const ba = parsed.budgetAllocation as Record<string, unknown> | undefined;
+  const breakdown = Array.isArray(ba?.breakdown) ? (ba!.breakdown as Record<string, unknown>[]) : [];
+  const totalFromApi = typeof ba?.total === 'number' ? ba.total : campaignBudget;
+
+  const sumAmountFor = (re: RegExp) =>
+    breakdown
+      .filter((b) => re.test(String(b.category ?? '')))
+      .reduce((s, b) => s + (Number(b.amount) || 0), 0);
+
+  const roundPct = (amt: number) =>
+    totalFromApi > 0 ? Math.max(0, Math.round((amt / totalFromApi) * 100)) : 0;
+
+  let digital = roundPct(sumAmountFor(/digital|social|paid social|platform/i));
+  let traditional = roundPct(sumAmountFor(/traditional|tv|radio|theatrical campaign/i));
+  let influencer = roundPct(sumAmountFor(/influencer|creator/i));
+  let events = roundPct(sumAmountFor(/events|premieres|activations/i));
+  let other = roundPct(sumAmountFor(/pr|press|analytics|content production|monitoring/i));
+
+  if (digital + traditional + influencer + events + other === 0) {
+    digital = 30;
+    traditional = 25;
+    influencer = 15;
+    events = 10;
+    other = 20;
+  } else {
+    const s = digital + traditional + influencer + events + other;
+    if (s > 0 && s !== 100) {
+      const f = 100 / s;
+      digital = Math.round(digital * f);
+      traditional = Math.round(traditional * f);
+      influencer = Math.round(influencer * f);
+      events = Math.round(events * f);
+      other = Math.max(0, 100 - digital - traditional - influencer - events);
+    }
+  }
+
+  const kpisRaw = Array.isArray(parsed.kpis) ? parsed.kpis : [];
+  const keyPerformanceIndicators = kpisRaw.map((raw: unknown) => {
+    const k = raw as Record<string, unknown>;
+    return {
+      metric: String(k.metric ?? ''),
+      target: String(k.target ?? ''),
+      baseline: String(k.measurement ?? ''),
+    };
+  });
+
+  const timelineRaw = Array.isArray(parsed.timeline) ? parsed.timeline : [];
+  const twelveWeekTimeline: TimelineWeek[] = timelineRaw.map((raw: unknown, idx: number) => {
+    const t = raw as Record<string, unknown>;
+    const activities = Array.isArray(t.activities) ? (t.activities as string[]) : [];
+    return {
+      week: idx + 1,
+      focus: String(t.phase ?? `Phase ${idx + 1}`),
+      activities: activities.length ? activities : [String(t.weeks ?? 'TBD')],
+    };
+  });
+
+  const successCriteria: string[] = [];
+  if (typeof parsed.competitivePositioning === 'string') {
+    successCriteria.push(parsed.competitivePositioning);
+  }
+  if (successCriteria.length === 0) {
+    successCriteria.push('Execute a coordinated campaign across primary channels.');
+  }
+
+  return {
+    movieId,
+    movieTitle,
+    executiveSummary: exec || 'Marketing brief generated.',
+    targetAudience: {
+      primary: primaryStr,
+      secondary: secondaryList.length ? secondaryList : ['Broad film audience'],
+      demographics,
+      psychographics: psychographics.length ? psychographics : secondaryList.slice(0, 4),
+    },
+    channels: channels.length
+      ? channels
+      : [
+          {
+            channel: 'Multi-channel',
+            strategy: 'See executive summary and detailed plan in brief JSON.',
+            budget: campaignBudget,
+            expectedReach: 'Pre-release through opening',
+          },
+        ],
+    budgetAllocation: { digital, traditional, influencer, events, other },
+    keyPerformanceIndicators: keyPerformanceIndicators.length
+      ? keyPerformanceIndicators
+      : [{ metric: 'Awareness', target: 'TBD', baseline: 'Set after media plan' }],
+    twelveWeekTimeline: twelveWeekTimeline.length
+      ? twelveWeekTimeline
+      : [{ week: 1, focus: 'Campaign kickoff', activities: ['Finalize creative', 'Book media'] }],
+    successCriteria,
+  };
+}
+
 const container = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { staggerChildren: 0.06 } },
@@ -73,10 +237,10 @@ export default function MarketingBriefPage() {
   const { data: moviesData, isLoading: moviesLoading, error: moviesError } = useQuery({
     queryKey: ['movies-search'],
     queryFn: async () => {
-      const response = await api.get<{ data: Movie[] }>('/api/v1/analytics/movies/search', {
+      const response = await api.get<ApiResponse<Movie[]>>('/api/v1/analytics/movies/search', {
         params: { limit: 50 },
       });
-      return response.data ?? [];
+      return response.success && response.data ? response.data : [];
     },
   });
 
@@ -88,14 +252,31 @@ export default function MarketingBriefPage() {
     error,
   } = useMutation({
     mutationFn: async () => {
-      const response = await api.post<MarketingBriefResponse>(
+      const movie = moviesData?.find((m) => String(m.id) === selectedMovieId);
+      const releaseRaw = movie?.releaseDate?.trim();
+      const releaseDate =
+        releaseRaw && releaseRaw.length >= 8
+          ? releaseRaw.slice(0, 10)
+          : '2025-12-01';
+
+      const body = {
+        budget: campaignBudget,
+        targetRegions: ['United States', 'India'],
+        releaseDate,
+        distributionType: 'THEATRICAL' as const,
+      };
+
+      const response = await api.post<MarketingBriefApiBody>(
         `/api/v1/marketing-brief/generate/${selectedMovieId}`,
-        {
-          campaignBudget,
-          targetAudienceDescription: targetAudienceDesc,
-        }
+        body
       );
-      return response;
+
+      return parseMarketingBriefResponse(
+        response,
+        movie?.title ?? 'Film',
+        selectedMovieId,
+        campaignBudget
+      );
     },
   });
 
@@ -213,7 +394,7 @@ ${briefData.successCriteria.map((sc) => `- ${sc}`).join('\n')}
                       >
                         <option value="">Select any film to analyze...</option>
                         {moviesData.map((movie) => (
-                          <option key={movie.id} value={movie.id}>
+                          <option key={movie.id} value={String(movie.id)}>
                             {movie.title}
                           </option>
                         ))}
@@ -251,7 +432,7 @@ ${briefData.successCriteria.map((sc) => `- ${sc}`).join('\n')}
                   </div>
 
                   <Button
-                    onClick={() => generateMarketingBrief()}
+                    type="submit"
                     disabled={!selectedMovieId || isPending}
                     className="w-full bg-[var(--mopo-primary)] hover:bg-[var(--mopo-primary)]/90 text-white"
                   >

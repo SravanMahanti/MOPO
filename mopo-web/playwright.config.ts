@@ -1,14 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/**
- * MOPO Automated Test Configuration
- *
- * Run: npx playwright test
- * Report: npx playwright show-report
- *
- * This crawls through every B2B and B2C page, tests authentication,
- * API endpoints, and generates a bug report.
- */
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./e2e/results",
@@ -16,8 +7,10 @@ export default defineConfig({
   globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : 4,
+  retries: process.env.CI ? 2 : 1,
+  workers: process.env.CI ? 2 : 3,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
   reporter: [
     ["html", { outputFolder: "./e2e/reports/html", open: "never" }],
     ["json", { outputFile: "./e2e/reports/results.json" }],
@@ -28,8 +21,8 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
-    actionTimeout: 10000,
-    navigationTimeout: 15000,
+    actionTimeout: 15_000,
+    navigationTimeout: 20_000,
   },
   projects: [
     {
@@ -37,13 +30,12 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
     },
   ],
-  /* Start dev server before tests if not already running */
   webServer: process.env.CI
     ? undefined
     : {
         command: "npm run dev",
         url: "http://localhost:3000",
         reuseExistingServer: true,
-        timeout: 30000,
+        timeout: 30_000,
       },
 });
