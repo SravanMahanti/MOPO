@@ -22,8 +22,8 @@ public class PiracyMonitoringScheduler {
     }
 
     /**
-     * Run scheduled piracy monitoring every 6 hours.
-     * Cron expression: 0 0 */6 * * * = every 6 hours at minute 0
+     * Run scheduled piracy monitoring every 6 hours (at minute 0).
+     * Cron uses a step on the hour field (see {@code @Scheduled} value).
      */
     @Scheduled(cron = "0 0 */6 * * *")
     public void scheduledPiracyMonitoring() {

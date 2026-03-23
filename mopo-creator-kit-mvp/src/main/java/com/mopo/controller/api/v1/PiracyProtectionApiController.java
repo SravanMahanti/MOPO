@@ -158,8 +158,10 @@ public class PiracyProtectionApiController {
             String noticeType = (String) request.getOrDefault("noticeType", "DMCA_USA");
 
             // Get authorization (simplified - in production, verify actual authorization)
+            long authorizationId = Long.parseLong(
+                    String.valueOf(request.getOrDefault("authorizationId", "1")));
             Optional<DmcaAuthorization> authOpt = authorizationService
-                .getAuthorizationById(Long.valueOf(request.get("authorizationId", "1").toString()));
+                .getAuthorizationById(authorizationId);
 
             DmcaAuthorization auth_obj = authOpt.orElse(new DmcaAuthorization(userId, "Default Owner", "owner@example.com"));
 

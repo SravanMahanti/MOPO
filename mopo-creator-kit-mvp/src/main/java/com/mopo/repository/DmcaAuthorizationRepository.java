@@ -14,6 +14,8 @@ public interface DmcaAuthorizationRepository extends JpaRepository<DmcaAuthoriza
 
     List<DmcaAuthorization> findByUserId(Long userId);
 
+    List<DmcaAuthorization> findByMovieId(Long movieId);
+
     List<DmcaAuthorization> findByUserIdAndMovieId(Long userId, Long movieId);
 
     List<DmcaAuthorization> findByUserIdAndIsActiveTrue(Long userId);

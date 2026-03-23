@@ -5,50 +5,66 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
-  Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List
+  Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
+  Swords, BarChart3, Star, Link2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "./theme-switcher";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
 
+// Simplified to 4 core tabs
 const navLinks = [
-  { label: "Discover", href: "/b2c/discover", icon: Compass },
-  { label: "Campaigns", href: "/b2c/campaigns", icon: Trophy },
-  { label: "Community", href: "/b2c/community", icon: Users },
+  { label: "Discover", href: "/b2c/discover", icon: Compass, description: "Find movies, AI Mood Journey & recommendations" },
+  { label: "Community", href: "/b2c/community", icon: Users, description: "Discussions, polls, fan theories & feed" },
+  { label: "My Movies", href: "/b2c/favorites", icon: Heart, description: "Watchlist, favorites, lists & stats" },
+  { label: "Arena", href: "/b2c/campaigns", icon: Swords, description: "Campaigns, leaderboard & rewards" },
+];
+
+const myMoviesSubmenu = [
   { label: "Favorites", href: "/b2c/favorites", icon: Heart },
   { label: "Watchlist", href: "/b2c/watchlist", icon: Bookmark },
-  { label: "Lists", href: "/b2c/lists", icon: List },
-  { label: "Stats", href: "/b2c/stats", icon: TrendingUp },
+  { label: "My Lists", href: "/b2c/lists", icon: List },
+  { label: "Watch Stats", href: "/b2c/stats", icon: BarChart3 },
+];
+
+const arenaSubmenu = [
+  { label: "Campaigns", href: "/b2c/campaigns", icon: Trophy },
   { label: "Leaderboard", href: "/b2c/leaderboard", icon: Award },
-  {
-    label: "AI Features",
-    href: "/b2c/ai",
-    icon: Sparkles,
-    submenu: [
-      { label: "Mood Journey", href: "/b2c/ai/mood-journey", icon: Brain },
-      { label: "Spoiler Shield", href: "/b2c/ai/spoiler-shield", icon: Shield },
-      { label: "Scene Vibes", href: "/b2c/ai/scene-vibes", icon: Heart },
-    ]
-  },
+  { label: "Rewards", href: "/b2c/rewards", icon: Star },
 ];
 
 const mobileTabLinks = [
   { label: "Home", href: "/b2c", icon: Home },
   { label: "Discover", href: "/b2c/discover", icon: Compass },
-  { label: "AI", href: "/b2c/ai/mood-journey", icon: Sparkles },
   { label: "Community", href: "/b2c/community", icon: Users },
-  { label: "My MOPO", href: "/b2c/favorites", icon: Heart },
+  { label: "My Movies", href: "/b2c/favorites", icon: Heart },
+  { label: "Arena", href: "/b2c/campaigns", icon: Swords },
 ];
 
 export function B2CNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [aiSubmenuOpen, setAiSubmenuOpen] = useState(false);
+  const [hoveredMenu, setHoveredMenu] = useState<string | null>(null);
   const pathname = usePathname();
   const { user, clearAuth } = useAuthStore();
 
   const isActive = (href: string) => pathname === href || (href !== "/b2c" && pathname.startsWith(href));
+
+  const isMyMoviesActive = ["/b2c/favorites", "/b2c/watchlist", "/b2c/lists", "/b2c/stats"].some(h => isActive(h));
+  const isArenaActive = ["/b2c/campaigns", "/b2c/leaderboard", "/b2c/rewards"].some(h => isActive(h));
+
+  const getSubmenu = (label: string) => {
+    if (label === "My Movies") return myMoviesSubmenu;
+    if (label === "Arena") return arenaSubmenu;
+    return null;
+  };
+
+  const isGroupActive = (label: string) => {
+    if (label === "My Movies") return isMyMoviesActive;
+    if (label === "Arena") return isArenaActive;
+    return false;
+  };
 
   return (
     <>
@@ -58,39 +74,44 @@ export function B2CNavbar() {
           {/* Brand */}
           <Link href="/b2c" className="flex items-center gap-2 shrink-0">
             <Film className="h-7 w-7 text-[var(--mopo-primary)]" />
-            <span className="text-xl font-extrabold tracking-tight hidden sm:inline">
-              MO<span className="text-[var(--mopo-primary)]">PO</span>
-            </span>
+            <div className="hidden sm:flex flex-col">
+              <span className="text-xl font-extrabold tracking-tight leading-none">
+                MO<span className="text-[var(--mopo-primary)]">PO</span>
+              </span>
+              <span className="text-[8px] font-medium text-[var(--mopo-muted)] tracking-wider uppercase -mt-0.5">Film Intelligence</span>
+            </div>
           </Link>
 
-          {/* Desktop nav links */}
+          {/* Desktop nav links — simplified to 4 */}
           <nav className="hidden md:flex items-center gap-1 flex-1">
             {navLinks.map((link) => {
-              const hasSubmenu = "submenu" in link;
-              const isAIActive = hasSubmenu && (isActive(link.href) || link.submenu?.some(sub => isActive(sub.href)));
+              const submenu = getSubmenu(link.label);
+              const groupActive = isGroupActive(link.label);
+              const active = submenu ? groupActive : isActive(link.href);
 
-              if (hasSubmenu) {
+              if (submenu) {
                 return (
                   <div
-                    key={link.href}
+                    key={link.label}
                     className="relative group"
-                    onMouseEnter={() => setAiSubmenuOpen(true)}
-                    onMouseLeave={() => setAiSubmenuOpen(false)}
+                    onMouseEnter={() => setHoveredMenu(link.label)}
+                    onMouseLeave={() => setHoveredMenu(null)}
                   >
-                    <button
+                    <Link
+                      href={link.href}
                       className={cn(
                         "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                        isAIActive
+                        active
                           ? "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
                           : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
                       )}
                     >
                       <link.icon className="h-4 w-4" />
                       {link.label}
-                    </button>
+                    </Link>
                     <div className="absolute left-0 top-full hidden group-hover:block pt-2">
-                      <div className="rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-dropdown-bg)] shadow-xl overflow-hidden">
-                        {link.submenu?.map((sub) => (
+                      <div className="rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-dropdown-bg)] shadow-xl overflow-hidden min-w-[160px]">
+                        {submenu.map((sub) => (
                           <Link
                             key={sub.href}
                             href={sub.href}
@@ -117,7 +138,7 @@ export function B2CNavbar() {
                   href={link.href}
                   className={cn(
                     "flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    isActive(link.href)
+                    active
                       ? "bg-[var(--mopo-primary)]/20 text-white"
                       : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-white/5"
                   )}
@@ -188,66 +209,46 @@ export function B2CNavbar() {
         {menuOpen && (
           <nav className="md:hidden border-t border-[var(--mopo-border)] px-4 py-3 space-y-1">
             {navLinks.map((link) => {
-              const hasSubmenu = "submenu" in link;
-              const isAIActive = hasSubmenu && (isActive(link.href) || link.submenu?.some(sub => isActive(sub.href)));
-
-              if (hasSubmenu) {
-                return (
-                  <div key={link.href}>
-                    <button
-                      onClick={() => setAiSubmenuOpen(!aiSubmenuOpen)}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
-                        isAIActive
-                          ? "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
-                          : "text-[var(--mopo-text-secondary)]"
-                      )}
-                    >
-                      <link.icon className="h-5 w-5" />
-                      {link.label}
-                    </button>
-                    {aiSubmenuOpen && (
-                      <div className="ml-6 mt-1 space-y-1 border-l border-[var(--mopo-primary)]/30 pl-3">
-                        {link.submenu?.map((sub) => (
-                          <Link
-                            key={sub.href}
-                            href={sub.href}
-                            onClick={() => {
-                              setMenuOpen(false);
-                              setAiSubmenuOpen(false);
-                            }}
-                            className={cn(
-                              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
-                              isActive(sub.href)
-                                ? "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
-                                : "text-[var(--mopo-text-secondary)]"
-                            )}
-                          >
-                            <sub.icon className="h-4 w-4" />
-                            {sub.label}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-
+              const submenu = getSubmenu(link.label);
               return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
-                    isActive(link.href)
-                      ? "bg-[var(--mopo-primary)]/20 text-white"
-                      : "text-[var(--mopo-text-secondary)]"
+                <div key={link.label}>
+                  <Link
+                    href={link.href}
+                    onClick={() => !submenu && setMenuOpen(false)}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium",
+                      (submenu ? isGroupActive(link.label) : isActive(link.href))
+                        ? "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
+                        : "text-[var(--mopo-text-secondary)]"
+                    )}
+                  >
+                    <link.icon className="h-5 w-5" />
+                    {link.label}
+                    {link.description && (
+                      <span className="text-xs text-[var(--mopo-muted)] ml-auto hidden sm:inline">{link.description}</span>
+                    )}
+                  </Link>
+                  {submenu && (
+                    <div className="ml-6 mt-1 space-y-1 border-l border-[var(--mopo-primary)]/30 pl-3">
+                      {submenu.map((sub) => (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          onClick={() => setMenuOpen(false)}
+                          className={cn(
+                            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium",
+                            isActive(sub.href)
+                              ? "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
+                              : "text-[var(--mopo-text-secondary)]"
+                          )}
+                        >
+                          <sub.icon className="h-4 w-4" />
+                          {sub.label}
+                        </Link>
+                      ))}
+                    </div>
                   )}
-                >
-                  <link.icon className="h-5 w-5" />
-                  {link.label}
-                </Link>
+                </div>
               );
             })}
           </nav>

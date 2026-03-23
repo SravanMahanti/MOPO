@@ -9,7 +9,7 @@ import {
   Trophy, Megaphone, CreditCard, ChevronLeft, ChevronRight,
   Menu, X, TrendingUp, Shield, MessageSquare, LogOut, Search,
   Sparkles, Brain, Calendar, Dna, FileText, ShieldCheck,
-  Settings, Zap, Eye, Lock
+  Settings, Zap, Eye, Lock, Activity, Heart, Link2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { B2BThemeToggle } from "./b2b-theme-toggle";
@@ -17,44 +17,50 @@ import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
 
 const navItems = [
-  { label: "Dashboard", href: "/b2b/dashboard", icon: LayoutDashboard },
+  { label: "Mission Control", href: "/b2b/dashboard", icon: LayoutDashboard },
   {
-    label: "Piracy Protection", icon: ShieldCheck, children: [
+    label: "Protect", icon: ShieldCheck, badge: "PRO", badgeColor: "red", children: [
       { label: "Protection Center", href: "/b2b/piracy-protection", icon: Shield, description: "Dashboard & overview" },
       { label: "Scan & Takedown", href: "/b2b/piracy-protection/scan", icon: Zap, description: "Detect & submit notices" },
       { label: "Takedown History", href: "/b2b/piracy-protection/takedowns", icon: FileText, description: "Track all notices" },
       { label: "Monitoring", href: "/b2b/piracy-protection/monitoring", icon: Eye, description: "Configure monitoring" },
       { label: "Authorization", href: "/b2b/piracy-protection/authorize", icon: Lock, description: "DMCA setup" },
-    ],
-  },
-  {
-    label: "AI Studio", icon: Sparkles, children: [
-      { label: "Smart Clips", href: "/b2b/supercuts", icon: Scissors, description: "AI video creation" },
       { label: "Piracy Detection", href: "/b2b/analytics/piracy", icon: Shield, description: "AI threat scanning" },
-      { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, description: "AI deal analysis" },
-      { label: "Box Office Prediction", href: "/b2b/ai/box-office", icon: Brain, description: "Revenue forecasting" },
-      { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, description: "Sentiment AI" },
-      { label: "Release Timing", href: "/b2b/ai/release-timing", icon: Calendar, description: "Optimal windows" },
-      { label: "Audience DNA", href: "/b2b/ai/audience-dna", icon: Dna, description: "Psychographics" },
-      { label: "Marketing Brief", href: "/b2b/ai/marketing-brief", icon: FileText, description: "AI strategy" },
       { label: "Piracy Shield", href: "/b2b/ai/piracy-shield", icon: ShieldCheck, description: "Pre-release risk" },
-      { label: "Rights Clearance", href: "/b2b/ai/rights-clearance", icon: Brain, description: "IP verification" },
     ],
   },
   {
-    label: "Analytics", icon: BarChart3, children: [
-      { label: "Overview", href: "/b2b/analytics", icon: BarChart3 },
-      { label: "Box Office Data", href: "/b2b/analytics/box-office", icon: TrendingUp },
-      { label: "Movie Search", href: "/b2b/analytics/movies", icon: Search },
+    label: "Analyze", icon: Brain, badge: "AI", badgeColor: "primary", children: [
+      { label: "Film Health Score", href: "/b2b/ai/health-score", icon: Activity, description: "Composite film health" },
+      { label: "Box Office Prediction", href: "/b2b/ai/box-office", icon: Brain, description: "Revenue forecasting" },
+      { label: "Audience DNA", href: "/b2b/ai/audience-dna", icon: Dna, description: "Psychographics" },
+      { label: "Valuation", href: "/b2b/valuation", icon: DollarSign, description: "AI deal analysis" },
+      { label: "Release Timing", href: "/b2b/ai/release-timing", icon: Calendar, description: "Optimal windows" },
+      { label: "Rights Clearance", href: "/b2b/ai/rights-clearance", icon: Brain, description: "IP verification" },
+      { label: "Smart Clips", href: "/b2b/supercuts", icon: Scissors, description: "AI video creation" },
     ],
   },
-  { label: "Campaigns", href: "/b2b/campaigns", icon: Trophy },
-  { label: "Promotions", href: "/b2b/promotions", icon: Megaphone },
+  {
+    label: "Promote", icon: Megaphone, children: [
+      { label: "Campaigns", href: "/b2b/campaigns", icon: Trophy, description: "Fan engagement campaigns" },
+      { label: "Promotions", href: "/b2b/promotions", icon: Megaphone, description: "Promotional campaigns" },
+      { label: "Marketing Brief", href: "/b2b/ai/marketing-brief", icon: FileText, description: "AI strategy" },
+      { label: "Studio Bridge", href: "/b2b/studio-bridge", icon: Link2, description: "Connect with fans" },
+    ],
+  },
+  {
+    label: "Insights", icon: BarChart3, children: [
+      { label: "Analytics Overview", href: "/b2b/analytics", icon: BarChart3, description: "Dashboard overview" },
+      { label: "Box Office Data", href: "/b2b/analytics/box-office", icon: TrendingUp, description: "Historical data" },
+      { label: "Movie Talk", href: "/b2b/analytics/movie-talk", icon: MessageSquare, description: "Sentiment AI" },
+      { label: "Movie Search", href: "/b2b/analytics/movies", icon: Search, description: "Search database" },
+    ],
+  },
   { label: "Billing", href: "/b2b/billing", icon: CreditCard },
 ];
 
 type NavChild = { label: string; href: string; icon: React.ComponentType<{ className?: string }>; description?: string };
-type NavItem = { label: string; icon: React.ComponentType<{ className?: string }> } & (
+type NavItem = { label: string; icon: React.ComponentType<{ className?: string }>; badge?: string; badgeColor?: string } & (
   | { href: string; children?: never }
   | { href?: never; children: NavChild[] }
 );
@@ -62,7 +68,7 @@ type NavItem = { label: string; icon: React.ComponentType<{ className?: string }
 export function B2BSidebar() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["AI Studio"]));
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["Protect"]));
   const pathname = usePathname();
   const { user, clearAuth } = useAuthStore();
 
@@ -82,8 +88,8 @@ export function B2BSidebar() {
     if (item.children) {
       const isExpanded = expandedGroups.has(item.label);
       const isChildActive = item.children.some((c) => isActive(c.href));
-      const isAIStudio = item.label === "AI Studio";
-      const isPiracyProtection = item.label === "Piracy Protection";
+      const isProtect = item.label === "Protect";
+      const hasBadge = !!item.badge;
 
       return (
         <div key={item.label}>
@@ -92,26 +98,24 @@ export function B2BSidebar() {
             className={cn(
               "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
               isChildActive
-                ? isPiracyProtection
+                ? isProtect
                   ? "text-red-600 bg-red-100 dark:text-red-400 dark:bg-red-500/10"
-                  : isAIStudio
-                    ? "text-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
-                    : "text-[var(--mopo-text-primary)] bg-[var(--mopo-primary)]/20"
+                  : "text-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
                 : "text-[var(--mopo-text-secondary)] hover:text-[var(--mopo-text-primary)] hover:bg-[var(--mopo-primary)]/5"
             )}
           >
-            <Icon className={cn("h-5 w-5 shrink-0", (isAIStudio || isPiracyProtection) && isChildActive && (isPiracyProtection ? "text-red-400" : "text-[var(--mopo-primary)]"))} />
+            <Icon className={cn("h-5 w-5 shrink-0", isChildActive && (isProtect ? "text-red-400" : "text-[var(--mopo-primary)]"))} />
             {!collapsed && (
               <>
                 <span className="flex-1 text-left">{item.label}</span>
-                {(isAIStudio || isPiracyProtection) && (
+                {hasBadge && (
                   <span className={cn(
                     "mr-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold",
-                    isPiracyProtection
+                    item.badgeColor === "red"
                       ? "bg-red-100 text-red-600 dark:bg-red-500/20 dark:text-red-400"
                       : "bg-[var(--mopo-primary)]/20 text-[var(--mopo-primary)]"
                   )}>
-                    {isPiracyProtection ? "PRO" : "AI"}
+                    {item.badge}
                   </span>
                 )}
                 <ChevronRight className={cn("h-4 w-4 transition-transform duration-200", isExpanded && "rotate-90")} />
@@ -129,7 +133,7 @@ export function B2BSidebar() {
               >
                 <div className={cn(
                   "ml-4 mt-1 space-y-0.5 border-l pl-3",
-                  isPiracyProtection ? "border-red-500/30" : isAIStudio ? "border-[var(--mopo-primary)]/30" : "border-[var(--mopo-border)]"
+                  isProtect ? "border-red-500/30" : "border-[var(--mopo-primary)]/30"
                 )}>
                   {item.children.map((child) => renderNavItem(child as NavItem, depth + 1))}
                 </div>
@@ -168,10 +172,12 @@ export function B2BSidebar() {
           <Film className="h-5 w-5 text-[var(--mopo-primary)] shrink-0" />
         </div>
         {!collapsed && (
-          <span className="text-xl font-extrabold tracking-tight text-[var(--mopo-text-primary)]">
-            MO<span className="text-[var(--mopo-primary)]">PO</span>
-            <span className="ml-1.5 text-[10px] font-medium text-[var(--mopo-muted)] align-super">Studio</span>
-          </span>
+          <div className="flex flex-col">
+            <span className="text-xl font-extrabold tracking-tight text-[var(--mopo-text-primary)]">
+              MO<span className="text-[var(--mopo-primary)]">PO</span>
+            </span>
+            <span className="text-[9px] font-medium text-[var(--mopo-muted)] -mt-0.5 tracking-wider uppercase">Film Intelligence OS</span>
+          </div>
         )}
       </div>
 

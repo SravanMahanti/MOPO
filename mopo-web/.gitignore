@@ -42,3 +42,9 @@ next-env.d.ts
 
 # Generated types
 src/lib/generated/
+
+# Playwright test outputs
+e2e/reports/
+e2e/results/
+test-results/
+playwright-report/

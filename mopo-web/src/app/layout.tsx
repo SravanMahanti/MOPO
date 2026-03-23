@@ -3,8 +3,8 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MOPO — Movie Promotion Platform",
-  description: "The ultimate platform for film studios and movie fans. Discover movies, join campaigns, earn rewards.",
+  title: "MOPO — Film Intelligence OS",
+  description: "Protect. Analyze. Promote. Connect. The operating system for film studios and movie fans.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -12,8 +12,8 @@ export const metadata: Metadata = {
     title: "MOPO",
   },
   openGraph: {
-    title: "MOPO — Movie Promotion Platform",
-    description: "The ultimate platform for film studios and movie fans",
+    title: "MOPO — Film Intelligence OS",
+    description: "Protect. Analyze. Promote. Connect. The operating system for film studios and movie fans.",
     type: "website",
     siteName: "MOPO",
   },

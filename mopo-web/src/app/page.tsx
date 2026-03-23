@@ -22,7 +22,7 @@ export default function LandingPage() {
         </div>
 
         <p className="text-xl text-[var(--mopo-text-secondary)] max-w-lg mx-auto">
-          The ultimate movie promotion platform for film studios and movie fans
+          Film Intelligence OS — Protect. Analyze. Promote. Connect.
         </p>
 
         <div className="grid gap-4 sm:grid-cols-2 max-w-lg mx-auto pt-4">

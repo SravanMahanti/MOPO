@@ -6,7 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "playwright test",
+    "test:api": "playwright test api-health",
+    "test:b2b": "playwright test b2b-pages",
+    "test:b2c": "playwright test b2c-pages",
+    "test:auth": "playwright test auth-flow",
+    "test:report": "playwright show-report e2e/reports/html",
+    "test:scan": "./scripts/test-and-report.sh",
+    "test:fix": "./scripts/test-and-report.sh --fix"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
@@ -44,6 +52,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.6",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "@playwright/test": "^1.52.0"
   }
 }

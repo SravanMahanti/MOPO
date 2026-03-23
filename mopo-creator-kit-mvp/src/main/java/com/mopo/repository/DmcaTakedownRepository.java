@@ -18,6 +18,8 @@ public interface DmcaTakedownRepository extends JpaRepository<DmcaTakedownNotice
 
     List<DmcaTakedownNotice> findByMovieId(Long movieId);
 
+    long countByMovieId(Long movieId);
+
     List<DmcaTakedownNotice> findByStatus(String status);
 
     List<DmcaTakedownNotice> findByUserIdAndMovieId(Long userId, Long movieId);

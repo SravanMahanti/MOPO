@@ -81,7 +81,7 @@ export default function RegisterPage() {
             </span>
           </div>
           <h1 className="text-2xl font-bold text-[var(--mopo-text-primary)]">Create your account</h1>
-          <p className="mt-2 text-sm text-[var(--mopo-text-secondary)]">Join the movie promotion revolution</p>
+          <p className="mt-2 text-sm text-[var(--mopo-text-secondary)]">Join the Film Intelligence revolution</p>
         </div>
 
         <form onSubmit={handleRegister} className="space-y-4 rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-gradient-to-b from-[var(--mopo-card-bg-start)] to-[var(--mopo-card-bg-end)] p-8 backdrop-blur-xl">

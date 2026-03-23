@@ -55,6 +55,11 @@ public class SecurityConfig {
                 // Public analytics endpoints (B2B dashboard & AI page movie dropdowns)
                 .requestMatchers(HttpMethod.GET, "/api/v1/analytics/dashboard").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/analytics/movies/search").permitAll()
+                // Film Health Score — public read for movie detail pages
+                .requestMatchers(HttpMethod.GET, "/api/v1/film-health/**").permitAll()
+                // Studio Bridge — public fan-facing posts and signal counts
+                .requestMatchers(HttpMethod.GET, "/api/v1/studio-bridge/fan/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/studio-bridge/signals/movie/**").permitAll()
                 .requestMatchers("/api/**").authenticated()
             )
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

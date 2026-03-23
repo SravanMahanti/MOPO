@@ -16,7 +16,7 @@ The login/register **Google** button needs an OAuth **Web client ID**. Without i
 
 ## 2. Frontend (`mopo-web`)
 
-Create or edit **`.env.local`** (same folder as `package.json`):
+Create or edit **`.env.local`** (same folder as `package.json`). The line must be **uncommented** and **non-empty** (a commented or blank value still shows “Google sign-in is not configured” in the UI):
 
 ```env
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=paste-your-client-id.apps.googleusercontent.com
