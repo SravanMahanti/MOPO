@@ -8,7 +8,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import type { ApiResponse, PagedResponse, Campaign } from "@/lib/types";
+import type { ApiResponse, Campaign } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,16 +60,30 @@ const fadeUp = {
   show: { opacity: 1, y: 0, transition: { duration: 0.4 } },
 };
 
+type CampaignsApiData = {
+  liveCampaigns?: Campaign[];
+  allCampaigns?: Campaign[];
+};
+
 export default function CampaignsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["campaigns"],
-    queryFn: () =>
-      api.get<ApiResponse<PagedResponse<Campaign>>>("/api/v1/campaigns", {
-        params: { page: 0, size: 50 },
-      }),
+    queryFn: () => api.get<ApiResponse<CampaignsApiData>>("/api/v1/campaigns"),
   });
 
-  const campaigns = data?.data?.items ?? [];
+  const payload = data?.data;
+  const campaigns: Campaign[] = (() => {
+    if (!payload) return [];
+    const live = payload.liveCampaigns ?? [];
+    const all = payload.allCampaigns ?? [];
+    const merged = [...live, ...all];
+    const seen = new Set<number>();
+    return merged.filter((c) => {
+      if (seen.has(c.id)) return false;
+      seen.add(c.id);
+      return true;
+    });
+  })();
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">

@@ -24,7 +24,7 @@ export default function WatchlistPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["watchlist"],
-    queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/movies/watchlist"),
+    queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/social/watchlist"),
   });
 
   const removeMutation = useMutation({

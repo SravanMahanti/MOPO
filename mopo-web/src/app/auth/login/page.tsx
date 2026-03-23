@@ -31,7 +31,12 @@ function LoginForm() {
         setAuth(res.data.user, res.data.token);
         const type = searchParams.get("type");
         const isB2B = type === "b2b" || res.data.user.role === "B2B_USER";
-        router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+        const redirect = searchParams.get("redirect");
+        if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+          router.push(redirect);
+        } else {
+          router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+        }
       } else {
         setError(res.error || "Login failed");
       }
@@ -52,7 +57,12 @@ function LoginForm() {
           setAuth(res.data.user, res.data.token);
           const type = searchParams.get("type");
           const isB2B = type === "b2b" || res.data.user.role === "B2B_USER";
-          router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+          const redirect = searchParams.get("redirect");
+          if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
+            router.push(redirect);
+          } else {
+            router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+          }
         } else {
           setError(res.error || "Google sign-in failed");
         }

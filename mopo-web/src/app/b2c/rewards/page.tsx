@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse, GamificationStats } from "@/lib/types";
+import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,27 @@ interface Reward {
   category: string;
   stock?: number;
   isAvailable: boolean;
+}
+
+/** Backend GamificationApiController GET /gamification/rewards row shape */
+interface RawReward {
+  id: number;
+  name: string;
+  description: string;
+  pointsCost: number;
+  rewardType?: string;
+  icon?: string;
+}
+
+function mapApiReward(r: RawReward): Reward {
+  return {
+    id: r.id,
+    name: r.name,
+    description: r.description,
+    pointCost: r.pointsCost,
+    category: (r.rewardType ?? "MERCH").toUpperCase(),
+    isAvailable: true,
+  };
 }
 
 interface Redemption {
@@ -52,24 +74,27 @@ const fadeUp = {
 
 export default function RewardsPage() {
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   const { data: statsData, isLoading: statsLoading } = useQuery({
-    queryKey: ["gamification-stats"],
+    queryKey: ["gamification-stats", user?.id],
     queryFn: () => api.get<ApiResponse<GamificationStats>>("/api/v1/gamification/stats"),
+    enabled: !!user,
   });
 
   const { data: rewardsData, isLoading: rewardsLoading } = useQuery({
     queryKey: ["rewards"],
-    queryFn: () => api.get<ApiResponse<Reward[]>>("/api/v1/rewards"),
+    queryFn: () => api.get<ApiResponse<RawReward[]>>("/api/v1/gamification/rewards"),
   });
 
   const { data: historyData, isLoading: historyLoading } = useQuery({
-    queryKey: ["redemption-history"],
-    queryFn: () => api.get<ApiResponse<Redemption[]>>("/api/v1/rewards/history"),
+    queryKey: ["redemption-history", user?.id],
+    queryFn: () => api.get<ApiResponse<Redemption[]>>("/api/v1/gamification/rewards/history"),
+    enabled: !!user,
   });
 
   const redeemMutation = useMutation({
-    mutationFn: (rewardId: number) => api.post(`/api/v1/rewards/${rewardId}/redeem`),
+    mutationFn: (rewardId: number) => api.post(`/api/v1/gamification/rewards/${rewardId}/redeem`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["rewards"] });
       queryClient.invalidateQueries({ queryKey: ["gamification-stats"] });
@@ -78,7 +103,7 @@ export default function RewardsPage() {
   });
 
   const points = statsData?.data?.totalPoints ?? 0;
-  const rewards = rewardsData?.data ?? [];
+  const rewards = (rewardsData?.data ?? []).map((r) => mapApiReward(r as unknown as RawReward));
   const history = historyData?.data ?? [];
 
   return (
@@ -244,11 +269,13 @@ export default function RewardsPage() {
               {history.map((item) => {
                 const statusColors: Record<string, string> = {
                   COMPLETED: "text-emerald-400",
+                  REDEEMED: "text-emerald-400",
                   PENDING: "text-amber-400",
                   CANCELLED: "text-red-400",
                 };
                 const statusIcons: Record<string, typeof CheckCircle2> = {
                   COMPLETED: CheckCircle2,
+                  REDEEMED: CheckCircle2,
                   PENDING: Clock,
                 };
                 const StatusIcon = statusIcons[item.status] ?? Clock;

@@ -42,7 +42,7 @@ const B2C_ENDPOINTS: Endpoint[] = [
   { method: "GET", path: "/api/v1/notifications", label: "Notifications", requiresAuth: true },
   { method: "GET", path: "/api/v1/community/polls", label: "Community Polls", requiresAuth: true },
   { method: "GET", path: "/api/v1/community/discussions", label: "Discussions", requiresAuth: true },
-  { method: "GET", path: "/api/v1/movie-lists/my", label: "My Movie Lists", requiresAuth: true },
+  { method: "GET", path: "/api/v1/lists/my", label: "My Movie Lists", requiresAuth: true },
   { method: "GET", path: "/api/v1/social/feed", label: "Social Feed", requiresAuth: true },
   { method: "GET", path: "/api/v1/campaigns", label: "B2C Campaigns", requiresAuth: true },
 ];
@@ -54,11 +54,27 @@ async function getToken(email: string, password: string): Promise<string> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json().catch(() => ({}));
-    return data.data?.token || data.token || "";
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const inner = data.data as Record<string, unknown> | undefined;
+    const t =
+      (inner?.token as string) ||
+      (data.token as string) ||
+      (inner?.accessToken as string) ||
+      "";
+    return typeof t === "string" ? t : "";
   } catch {
     return "";
   }
+}
+
+/** Demo seeding / DB can lag right after backend start; parallel workers may hit login first. */
+async function getTokenWithRetry(email: string, password: string): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const token = await getToken(email, password);
+    if (token) return token;
+    await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+  }
+  return "";
 }
 
 async function testEndpoint(endpoint: Endpoint, token?: string) {
@@ -125,7 +141,7 @@ test.describe("API Health Check — B2B Endpoints", () => {
   let token = "";
 
   test.beforeAll(async () => {
-    token = await getToken("studio@mopo.com", "studio123");
+    token = await getTokenWithRetry("studio@mopo.com", "studio123");
     if (!token) {
       reportBug({
         severity: "CRITICAL",
@@ -150,7 +166,7 @@ test.describe("API Health Check — B2C Endpoints", () => {
   let token = "";
 
   test.beforeAll(async () => {
-    token = await getToken("fan@mopo.com", "fan123");
+    token = await getTokenWithRetry("fan@mopo.com", "fan123");
     if (!token) {
       reportBug({
         severity: "CRITICAL",

@@ -78,8 +78,9 @@ export default function FeedPage() {
   const user = useAuthStore((s) => s.user);
 
   const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ["gamification-stats"],
+    queryKey: ["gamification-stats", user?.id],
     queryFn: () => api.get<ApiResponse<GamificationStats>>("/api/v1/gamification/stats"),
+    enabled: !!user,
   });
 
   const { data: recommended, isLoading: moviesLoading } = useQuery({
@@ -91,8 +92,9 @@ export default function FeedPage() {
   });
 
   const { data: activityData, isLoading: activityLoading } = useQuery({
-    queryKey: ["activity-feed"],
+    queryKey: ["activity-feed", user?.id],
     queryFn: () => api.get<ApiResponse<ActivityItem[]>>("/api/v1/social/feed"),
+    enabled: !!user,
   });
 
   const { data: pollsData, isLoading: pollsLoading } = useQuery({
@@ -106,7 +108,12 @@ export default function FeedPage() {
   const gamification = stats?.data;
   const movies = recommended?.data?.items ?? [];
   const activities = activityData?.data ?? [];
-  const polls = pollsData?.data?.items ?? [];
+  const pollsPayload = pollsData?.data;
+  const polls = Array.isArray(pollsPayload)
+    ? pollsPayload
+    : pollsPayload && typeof pollsPayload === "object" && "items" in pollsPayload
+      ? (pollsPayload as { items: Poll[] }).items
+      : [];
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">

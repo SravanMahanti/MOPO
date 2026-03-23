@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -59,6 +59,143 @@ interface RiskFactor {
 interface Strength {
   strength: string;
   confidence: number;
+}
+
+/**
+ * Backend {@link com.mopo.dto.BoxOfficePredictionDto} uses @JsonProperty snake_case
+ * and different shapes (e.g. comparable_films as string[], market_breakdown as map).
+ * Normalize so the UI never calls .map/.slice on undefined.
+ */
+function mapApiToBoxOfficePrediction(
+  raw: unknown,
+  fallbackMovie: Movie | null
+): BoxOfficePrediction | null {
+  if (raw == null || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+
+  const num = (a: unknown, b?: unknown) => {
+    const v = a ?? b;
+    return typeof v === "number" && !Number.isNaN(v) ? v : Number(v) || 0;
+  };
+
+  const openingWeekend = num(
+    r.predicted_opening_weekend,
+    r.predictedOpeningWeekend
+  );
+  const domesticTotal = num(r.predicted_domestic_total, r.predictedDomesticTotal);
+  const worldwideTotal = num(
+    r.predicted_worldwide_total,
+    r.predictedWorldwideTotal
+  );
+  const confidence = Math.round(
+    num(r.confidence_score ?? r.confidenceScore ?? r.confidence)
+  );
+
+  const comparableRaw = r.comparable_films ?? r.comparableFilms;
+  let comparableFilms: ComparableFilm[] = [];
+  if (Array.isArray(comparableRaw)) {
+    comparableFilms = comparableRaw.map((item) => {
+      if (typeof item === "string") {
+        return {
+          title: item,
+          actualBoxOffice: 0,
+          similarity: 0.5,
+        };
+      }
+      if (item && typeof item === "object") {
+        const o = item as Record<string, unknown>;
+        return {
+          title: String(o.title ?? ""),
+          posterUrl: o.posterUrl as string | undefined,
+          actualBoxOffice: num(o.actualBoxOffice),
+          year: o.year != null ? Number(o.year) : undefined,
+          similarity: num(o.similarity, 0.5),
+        };
+      }
+      return {
+        title: "",
+        actualBoxOffice: 0,
+        similarity: 0,
+      };
+    });
+  }
+
+  const risksRaw = r.key_risk_factors ?? r.keyRiskFactors ?? r.riskFactors;
+  const riskFactors: RiskFactor[] = Array.isArray(risksRaw)
+    ? risksRaw.map((item) => {
+        if (typeof item === "string") {
+          return { factor: item, severity: "medium" as const };
+        }
+        if (item && typeof item === "object") {
+          const o = item as Record<string, unknown>;
+          const sev = String(o.severity ?? "medium").toLowerCase();
+          const severity =
+            sev === "high" || sev === "low" ? sev : ("medium" as const);
+          return {
+            factor: String(o.factor ?? ""),
+            severity,
+          };
+        }
+        return { factor: "", severity: "low" as const };
+      })
+    : [];
+
+  const strengthsRaw = r.key_strengths ?? r.keyStrengths ?? r.strengths;
+  const strengths: Strength[] = Array.isArray(strengthsRaw)
+    ? strengthsRaw.map((item) => {
+        if (typeof item === "string") {
+          return { strength: item, confidence: 10 };
+        }
+        if (item && typeof item === "object") {
+          const o = item as Record<string, unknown>;
+          return {
+            strength: String(o.strength ?? ""),
+            confidence: Math.round(num(o.confidence, 10)),
+          };
+        }
+        return { strength: "", confidence: 0 };
+      })
+    : [];
+
+  const mbRaw = r.market_breakdown ?? r.marketBreakdown;
+  let marketBreakdown: MarketBreakdown[] = [];
+  if (mbRaw && typeof mbRaw === "object" && !Array.isArray(mbRaw)) {
+    const mapObj = mbRaw as Record<string, unknown>;
+    const entries = Object.entries(mapObj);
+    const total = entries.reduce(
+      (s, [, v]) => s + num(v),
+      0
+    ) || 1;
+    marketBreakdown = entries.map(([territory, v]) => {
+      const predictedGross = num(v);
+      return {
+        territory,
+        predictedGross,
+        percentageOfWorldwide: (predictedGross / total) * 100,
+      };
+    });
+  } else if (Array.isArray(mbRaw)) {
+    marketBreakdown = (mbRaw as Record<string, unknown>[]).map((row) => ({
+      territory: String(row.territory ?? ""),
+      predictedGross: num(row.predictedGross),
+      percentageOfWorldwide: num(row.percentageOfWorldwide),
+    }));
+  }
+
+  return {
+    movieId: num(r.movieId, fallbackMovie?.id ?? 0),
+    movieTitle: String(
+      r.movieTitle ?? r.movie_title ?? fallbackMovie?.title ?? ""
+    ),
+    openingWeekend,
+    domesticTotal,
+    worldwideTotal,
+    confidence,
+    marketBreakdown,
+    comparableFilms,
+    riskFactors,
+    strengths,
+  };
 }
 
 const MARKETS = [
@@ -129,18 +266,25 @@ export default function BoxOfficeePage() {
   // Predict box office
   const predictMutation = useMutation({
     mutationFn: () =>
-      api.post<ApiResponse<BoxOfficePrediction>>(
+      api.post<ApiResponse<unknown>>(
         "/api/v1/box-office-prediction/predict",
         {
           movieId: selectedMovie?.id,
-          markets: selectedMarkets,
-          marketingBudget,
+          targetMarkets: selectedMarkets,
+          marketingBudget: marketingBudget * 1_000_000,
         }
       ),
   });
 
   const searchResults = searchData?.data?.items ?? [];
-  const prediction = predictMutation.data?.data;
+  const prediction = useMemo(
+    () =>
+      mapApiToBoxOfficePrediction(
+        predictMutation.data?.data,
+        selectedMovie
+      ),
+    [predictMutation.data?.data, selectedMovie]
+  );
 
   const toggleMarket = (code: string) => {
     setSelectedMarkets((prev) =>
@@ -188,7 +332,7 @@ export default function BoxOfficeePage() {
           </CardHeader>
           <CardContent className="space-y-6">
             {/* Movie Selector */}
-            <div className="space-y-2">
+            <div className="space-y-2 relative">
               <label className="text-sm font-medium text-[var(--mopo-text-secondary)]">
                 Movie
               </label>
@@ -204,9 +348,9 @@ export default function BoxOfficeePage() {
                 />
               </div>
 
-              {/* Search Results */}
+              {/* Search Results — parent must be relative so dropdown positions under Movie field */}
               {searchQuery.length > 2 && (
-                <div className="absolute z-10 w-full mt-2 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-navbar-start)] shadow-xl max-h-48 overflow-y-auto">
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-navbar-start)] shadow-xl max-h-48 overflow-y-auto">
                   {searchLoading ? (
                     <div className="p-4 text-center text-sm text-[var(--mopo-text-secondary)]">
                       Searching...

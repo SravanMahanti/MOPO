@@ -14,10 +14,16 @@ import { Avatar } from "@/components/ui/avatar";
 interface LeaderboardEntry {
   rank: number;
   userId: number;
-  userName: string;
+  /** API returns `name`; UI historically used userName */
+  name?: string;
+  userName?: string;
   totalPoints: number;
   fanLevel: string;
   avatarUrl?: string;
+}
+
+function entryDisplayName(e: LeaderboardEntry) {
+  return e.userName ?? e.name ?? "Fan";
 }
 
 const podiumColors = ["#ffd700", "#c0c0c0", "#cd7f32"];
@@ -79,7 +85,7 @@ export default function LeaderboardPage() {
                       >
                         <div className="relative mb-4">
                           <motion.div whileHover={{ scale: 1.08 }} className="relative">
-                            <Avatar name={entry.userName} src={entry.avatarUrl} size="lg" className={isGold ? "h-24 w-24 text-2xl" : "h-16 w-16"} />
+                            <Avatar name={entryDisplayName(entry)} src={entry.avatarUrl} size="lg" className={isGold ? "h-24 w-24 text-2xl" : "h-16 w-16"} />
                             <motion.div
                               initial={{ scale: 0 }}
                               animate={{ scale: 1 }}
@@ -92,7 +98,7 @@ export default function LeaderboardPage() {
                           </motion.div>
                         </div>
                         <p className={`font-bold text-center ${isGold ? "text-lg" : "text-base"} truncate max-w-[110px] leading-tight`}>
-                          {entry.userName}
+                          {entryDisplayName(entry)}
                         </p>
                         <div className="flex items-center gap-1.5 mt-2 mb-2">
                           <Zap className="h-4 w-4" style={{ color: podiumColors[idx] }} />
@@ -131,10 +137,10 @@ export default function LeaderboardPage() {
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--mopo-primary)]/20 text-sm font-extrabold text-[var(--mopo-primary)]">
                       #{currentUserEntry.rank}
                     </div>
-                    <Avatar name={currentUserEntry.userName} size="sm" />
+                    <Avatar name={entryDisplayName(currentUserEntry)} size="sm" />
                     <div className="flex-1">
                       <p className="text-sm font-bold">
-                        {currentUserEntry.userName}
+                        {entryDisplayName(currentUserEntry)}
                         <span className="ml-2 text-xs text-[var(--mopo-primary)]">(You)</span>
                       </p>
                       <Badge variant="secondary" className="text-[10px]">{currentUserEntry.fanLevel}</Badge>
@@ -180,10 +186,10 @@ export default function LeaderboardPage() {
                         <div className="w-10 h-10 flex items-center justify-center rounded-lg bg-[var(--mopo-input-bg)] font-bold text-[var(--mopo-muted)]">
                           #{entry.rank}
                         </div>
-                        <Avatar name={entry.userName} src={entry.avatarUrl} size="sm" />
+                        <Avatar name={entryDisplayName(entry)} src={entry.avatarUrl} size="sm" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold truncate">
-                            {entry.userName}
+                            {entryDisplayName(entry)}
                             {isCurrentUser && (
                               <span className="ml-1 text-xs text-[var(--mopo-primary)] font-medium">(You)</span>
                             )}

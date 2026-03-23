@@ -8,7 +8,7 @@ import {
   Lock, Pin, Eye, EyeOff, X, Send, ChevronRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { ApiResponse, PagedResponse, Poll, Discussion, Theory } from "@/lib/types";
+import type { ApiResponse, Poll, Discussion, Theory } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,15 @@ import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 
 type Tab = "polls" | "discussions" | "theories";
+
+/** Backend returns a bare array in ApiResponse.data; older UI expected PagedResponse.items */
+function apiList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object" && "items" in data && Array.isArray((data as { items: T[] }).items)) {
+    return (data as { items: T[] }).items;
+  }
+  return [];
+}
 
 const tabs: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "polls", label: "Polls", icon: BarChart3 },
@@ -184,9 +193,9 @@ export default function CommunityPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["community-theories"] }),
   });
 
-  const polls = pollsData?.data?.items ?? [];
-  const discussions = discussionsData?.data?.items ?? [];
-  const theories = theoriesData?.data?.items ?? [];
+  const polls = apiList<Poll>(pollsData?.data);
+  const discussions = apiList<Discussion>(discussionsData?.data);
+  const theories = apiList<Theory>(theoriesData?.data);
 
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">

@@ -18,6 +18,7 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -60,8 +61,27 @@ public class SecurityConfig {
                 // Studio Bridge — public fan-facing posts and signal counts
                 .requestMatchers(HttpMethod.GET, "/api/v1/studio-bridge/fan/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/studio-bridge/signals/movie/**").permitAll()
+                // B2C public reads (controllers accept null Authentication)
+                .requestMatchers(HttpMethod.GET, "/api/v1/community/polls").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/community/discussions").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/community/theories").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/gamification/leaderboard").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/gamification/rewards").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
                 .requestMatchers("/api/**").authenticated()
             )
+            .exceptionHandling(ex -> ex
+                    .authenticationEntryPoint((request, response, authException) -> {
+                        response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"success\":false,\"error\":\"Unauthorized\"}");
+                    })
+                    .accessDeniedHandler((request, response, accessDeniedException) -> {
+                        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                        response.setContentType("application/json;charset=UTF-8");
+                        response.getWriter().write("{\"success\":false,\"error\":\"Forbidden\"}");
+                    }))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

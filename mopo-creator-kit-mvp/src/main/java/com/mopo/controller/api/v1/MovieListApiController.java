@@ -4,6 +4,7 @@ import com.mopo.dto.*;
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.entity.MovieList;
 import com.mopo.entity.MovieListItem;
+import com.mopo.repository.UserRepository;
 import com.mopo.service.MovieListService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,9 +21,11 @@ import java.util.stream.Collectors;
 public class MovieListApiController {
 
     private final MovieListService movieListService;
+    private final UserRepository userRepository;
 
-    public MovieListApiController(MovieListService movieListService) {
+    public MovieListApiController(MovieListService movieListService, UserRepository userRepository) {
         this.movieListService = movieListService;
+        this.userRepository = userRepository;
     }
 
     @PostMapping
@@ -276,12 +279,15 @@ public class MovieListApiController {
         }
 
         Object principal = authentication.getPrincipal();
-        if (principal instanceof org.springframework.security.core.userdetails.UserDetails) {
-            String username = ((org.springframework.security.core.userdetails.UserDetails) principal).getUsername();
+        if (principal instanceof org.springframework.security.core.userdetails.UserDetails ud) {
+            String username = ud.getUsername();
             try {
                 return Long.parseLong(username);
             } catch (NumberFormatException e) {
-                throw new RuntimeException("Cannot extract user ID from authentication");
+                // JWT auth uses email as principal username, not numeric id
+                return userRepository.findByEmail(username)
+                        .map(u -> u.getId())
+                        .orElseThrow(() -> new RuntimeException("Cannot extract user ID from authentication"));
             }
         }
         throw new RuntimeException("Invalid authentication principal");

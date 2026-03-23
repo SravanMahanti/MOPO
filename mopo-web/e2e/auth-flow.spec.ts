@@ -55,37 +55,13 @@ test.describe("Authentication Flows", () => {
   });
 
   test("B2B login API returns valid token", async () => {
+    let res: Response;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+      res = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "studio@mopo.com", password: "studio123" }),
       });
-
-      const raw = await res.text().catch(() => "");
-      if (res.status !== 200) {
-        reportBug({
-          severity: "CRITICAL",
-          category: "AUTH",
-          page: "/api/v1/auth/login",
-          title: `B2B login returns ${res.status}`,
-          description: `Login with studio@mopo.com failed. Response: ${raw.slice(0, 200)}`,
-        });
-      }
-      expect(res.status, "B2B login must return 200 — seed demo users (studio@mopo.com / studio123)").toBe(200);
-
-      const data = JSON.parse(raw || "{}");
-      const token = data.data?.token || data.token;
-      if (!token) {
-        reportBug({
-          severity: "CRITICAL",
-          category: "AUTH",
-          page: "/api/v1/auth/login",
-          title: "B2B login returns no token",
-          description: `Login succeeded (200) but no token in response: ${JSON.stringify(data).slice(0, 300)}`,
-        });
-      }
-      expect(token).toBeTruthy();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       reportBug({
@@ -95,32 +71,43 @@ test.describe("Authentication Flows", () => {
         title: "B2B login API unreachable",
         description: `Cannot connect to ${API_BASE}: ${message}`,
       });
+      throw err;
     }
+
+    const raw = await res.text().catch(() => "");
+    if (res.status !== 200) {
+      reportBug({
+        severity: "CRITICAL",
+        category: "AUTH",
+        page: "/api/v1/auth/login",
+        title: `B2B login returns ${res.status}`,
+        description: `Login with studio@mopo.com failed. Response: ${raw.slice(0, 200)}`,
+      });
+    }
+    expect(res.status, "B2B login must return 200 — seed demo users (studio@mopo.com / studio123)").toBe(200);
+
+    const data = JSON.parse(raw || "{}");
+    const token = data.data?.token || data.token;
+    if (!token) {
+      reportBug({
+        severity: "CRITICAL",
+        category: "AUTH",
+        page: "/api/v1/auth/login",
+        title: "B2B login returns no token",
+        description: `Login succeeded (200) but no token in response: ${JSON.stringify(data).slice(0, 300)}`,
+      });
+    }
+    expect(token).toBeTruthy();
   });
 
   test("B2C login API returns valid token", async () => {
+    let res: Response;
     try {
-      const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+      res = await fetch(`${API_BASE}/api/v1/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "fan@mopo.com", password: "fan123" }),
       });
-
-      const raw = await res.text().catch(() => "");
-      if (res.status !== 200) {
-        reportBug({
-          severity: "CRITICAL",
-          category: "AUTH",
-          page: "/api/v1/auth/login",
-          title: `B2C login returns ${res.status}`,
-          description: `Login with fan@mopo.com failed. Response: ${raw.slice(0, 200)}`,
-        });
-      }
-      expect(res.status, "B2C login must return 200 — seed demo users (fan@mopo.com / fan123)").toBe(200);
-
-      const data = JSON.parse(raw || "{}");
-      const token = data.data?.token || data.token;
-      expect(token).toBeTruthy();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err);
       reportBug({
@@ -130,7 +117,24 @@ test.describe("Authentication Flows", () => {
         title: "B2C login API unreachable",
         description: `Cannot connect to ${API_BASE}: ${message}`,
       });
+      throw err;
     }
+
+    const raw = await res.text().catch(() => "");
+    if (res.status !== 200) {
+      reportBug({
+        severity: "CRITICAL",
+        category: "AUTH",
+        page: "/api/v1/auth/login",
+        title: `B2C login returns ${res.status}`,
+        description: `Login with fan@mopo.com failed. Response: ${raw.slice(0, 200)}`,
+      });
+    }
+    expect(res.status, "B2C login must return 200 — seed demo users (fan@mopo.com / fan123)").toBe(200);
+
+    const data = JSON.parse(raw || "{}");
+    const token = data.data?.token || data.token;
+    expect(token).toBeTruthy();
   });
 
   test("Unauthenticated access to B2B redirects to login", async ({ page }) => {

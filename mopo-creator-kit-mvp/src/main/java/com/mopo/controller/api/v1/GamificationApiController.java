@@ -83,6 +83,28 @@ public class GamificationApiController {
         }
     }
 
+    @GetMapping("/rewards/history")
+    @Operation(summary = "List current user's reward redemption history")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getRewardHistory(Authentication authentication) {
+        try {
+            User user = getRequiredUser(authentication);
+            List<FanRewardRedemption> redemptions = gamificationService.getUserRedemptions(user.getId());
+            List<Map<String, Object>> rows = redemptions.stream().map(r -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", r.getId());
+                m.put("rewardName", r.getReward() != null ? r.getReward().getName() : "");
+                m.put("pointsSpent", r.getPointsSpent());
+                m.put("status", "REDEEMED");
+                m.put("redeemedAt", r.getRedeemedAt() != null ? r.getRedeemedAt().toString() : null);
+                return m;
+            }).toList();
+            return ResponseEntity.ok(ApiResponse.ok(rows));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to list redemption history: " + e.getMessage()));
+        }
+    }
+
     @GetMapping("/rewards")
     @Operation(summary = "List available rewards")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getRewards() {

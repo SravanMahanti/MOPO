@@ -15,7 +15,7 @@ export default function FavoritesPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["favorites"],
-    queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/movies/favorites"),
+    queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/social/favorites"),
   });
 
   const removeMutation = useMutation({
