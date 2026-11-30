@@ -7,7 +7,9 @@ import com.mopo.service.CampaignService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -19,14 +21,30 @@ import java.util.Optional;
 import java.util.Random;
 
 /**
- * Seeds demo data for development/testing. Disabled in production by setting
- * MOPO_DEMO_SEED_DATA=false (or mopo.demo.seed-data=false).
+ * Seeds demo data for LOCAL DEVELOPMENT ONLY.
+ *
+ * <ul>
+ *   <li>Active only on the {@code dev} Spring profile AND when
+ *       {@code mopo.demo.seed-data=true}. Default is OFF in every other
+ *       profile (including prod).</li>
+ *   <li>Demo users are created ONLY when {@code MOPO_DEMO_PASSWORD} is set
+ *       (min 12 chars). No known/default passwords exist anywhere in this class.</li>
+ *   <li>Existing users are NEVER modified: no password resets, no role changes.</li>
+ *   <li>There is NO admin account here. The initial admin is created by
+ *       {@link AdminBootstrap} from {@code MOPO_ADMIN_EMAIL} /
+ *       {@code MOPO_ADMIN_PASSWORD} only.</li>
+ * </ul>
  */
 @Component
-@ConditionalOnProperty(name = "mopo.demo.seed-data", havingValue = "true", matchIfMissing = true)
+@Profile("dev")
+@ConditionalOnProperty(name = "mopo.demo.seed-data", havingValue = "true", matchIfMissing = false)
 public class DemoDataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DemoDataSeeder.class);
+
+    /** Dev-only demo password (env MOPO_DEMO_PASSWORD). Blank = no demo users are created. */
+    @Value("${mopo.demo.password:}")
+    private String demoPassword;
 
     private final UserRepository userRepository;
     private final PromotionRepository promotionRepository;
@@ -90,11 +108,24 @@ public class DemoDataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        log.warn("Demo data seeding is ENABLED. Disable in production with MOPO_DEMO_SEED_DATA=false");
+        log.warn("Demo data seeding is ENABLED (dev profile only). Never enable in production.");
+
+        // Movie catalog seeding does not need users and is safe to run on its own.
+        seedMoviesAndRelatedData();
+
+        if (demoPassword == null || demoPassword.isBlank()) {
+            log.warn("MOPO_DEMO_PASSWORD is not set — skipping demo user creation and all "
+                    + "user-dependent demo seeding (promotions, campaigns, community). "
+                    + "Set a strong dev-only password to seed demo users.");
+            return;
+        }
+        if (demoPassword.length() < 12) {
+            throw new IllegalStateException(
+                    "MOPO_DEMO_PASSWORD must be at least 12 characters when demo seeding is enabled");
+        }
 
         User studio = seedDemoUsers();
         seedPromotions(studio);
-        seedMoviesAndRelatedData();
         seedNotifications();
         seedCampaigns();
         seedCampaignAnalyticsDemoData();
@@ -103,49 +134,33 @@ public class DemoDataSeeder implements CommandLineRunner {
     }
 
     /**
-     * Creates demo users if missing, and always re-applies known demo passwords.
-     * Fixes local DBs where e.g. fan@mopo.com existed from an old seed or manual row with a wrong hash.
+     * Creates demo users if they do not already exist. Existing users are left
+     * completely untouched — their passwords and roles are never reset here.
+     * No admin account is created by this seeder (see AdminBootstrap).
      */
     private User seedDemoUsers() {
-        User studio = upsertDemoUser(
+        User studio = createDemoUserIfAbsent(
                 "studio@mopo.com",
                 "Demo Studio",
-                "studio123",
                 UserRole.B2B_USER,
                 "Mythri Movie Makers");
-        upsertDemoUser("fan@mopo.com", "Demo Fan", "fan123", UserRole.B2C_USER, null);
-        boolean adminExisted = userRepository.existsByEmail("admin@mopo.com");
-        upsertDemoUser("admin@mopo.com", "MOPO Admin", "admin123", UserRole.ADMIN, null);
-        if (!adminExisted) {
-            log.info("Demo admin created: admin@mopo.com (use for POST /api/v1/admin/import-movies)");
-        }
+        createDemoUserIfAbsent("fan@mopo.com", "Demo Fan", UserRole.B2C_USER, null);
         return studio;
     }
 
-    private User upsertDemoUser(
+    private User createDemoUserIfAbsent(
             String email,
             String name,
-            String rawPassword,
             UserRole role,
             String companyName) {
-        String encoded = passwordEncoder.encode(rawPassword);
         Optional<User> opt = userRepository.findByEmail(email);
         if (opt.isPresent()) {
-            User u = opt.get();
-            if (!passwordEncoder.matches(rawPassword, u.getPassword())) {
-                u.setPassword(encoded);
-                log.info("Reset demo password for {} (stored hash did not match seeded credentials)", email);
-            }
-            u.setName(name);
-            u.setRole(role);
-            if (companyName != null) {
-                u.setCompanyName(companyName);
-            }
-            return userRepository.save(u);
+            log.info("Demo user {} already exists — leaving it untouched", email);
+            return opt.get();
         }
         User created = companyName != null
-                ? new User(name, email, encoded, role, companyName)
-                : new User(name, email, encoded, role);
+                ? new User(name, email, passwordEncoder.encode(demoPassword), role, companyName)
+                : new User(name, email, passwordEncoder.encode(demoPassword), role);
         log.info("Created demo user: {}", email);
         return userRepository.save(created);
     }
@@ -969,7 +984,7 @@ public class DemoDataSeeder implements CommandLineRunner {
 
         for (String[] profile : fanProfiles) {
             if (!userRepository.existsByEmail(profile[1])) {
-                User fan = new User(profile[0], profile[1], passwordEncoder.encode("fan123"), UserRole.B2C_USER, null);
+                User fan = new User(profile[0], profile[1], passwordEncoder.encode(demoPassword), UserRole.B2C_USER, null);
                 fan.setGender(profile[2]);
                 fan.setCity(profile[3]);
                 fan.setState(profile[4]);
