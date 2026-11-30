@@ -40,7 +40,7 @@ public class BillingApiController {
                 m.put("name", p.getName());
                 m.put("tier", p.getTier().name());
                 m.put("description", p.getDescription());
-                m.put("price", p.getPrice());
+                m.put("price", p.getMonthlyPriceUsd());
                 return m;
             }).toList();
             result.put("plans", planList);
@@ -48,7 +48,7 @@ public class BillingApiController {
             if (authentication != null) {
                 User user = userRepository.findByEmail(authentication.getName()).orElse(null);
                 if (user != null) {
-                    result.put("currentTier", user.getSubscriptionTier() != null ? user.getSubscriptionTier().name() : "FREE");
+                    result.put("currentTier", user.getSubscriptionTier() != null ? user.getSubscriptionTier() : "FREE");
                     Optional<UserSubscription> activeSub = stripeService.getActiveSubscription(user.getId());
                     result.put("hasActiveSubscription", activeSub.isPresent());
                 }
