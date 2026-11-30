@@ -11,24 +11,34 @@ needs Sravan to create the Render + Vercel accounts and paste in the secrets.
 | Backend (Spring Boot, needs FFmpeg) + Postgres | **Render** (Docker web service + managed Postgres) | FFmpeg is in the Docker image; Render gives a health-checked Docker deploy with no server to manage |
 | Frontend (Next.js) | **Vercel** (Root Directory: `mopo-web`) | Made by the Next.js team; zero-config Next.js builds, preview URL per PR |
 
-## Cost estimate (checked 30 Nov 2026)
+**Region: Singapore** for both Render services — closest to testers in India.
+Both services must be in the same region so the backend can reach the
+database over Render's internal network.
 
-| Item | Plan | Cost |
+## Cost — free first, upgrade only when needed (Sravan's decision, 30 Nov 2026)
+
+**Do not pay for anything now. Start on free tiers, $0/mo.**
+
+| Stage | What changes | Cost |
 |---|---|---|
-| Render web service (backend) | Starter, 0.5 CPU / 512 MB, always-on | **$7/mo** |
-| Render Postgres | 256 MB | **$6/mo** |
-| Render workspace | Hobby | $0 |
-| Vercel frontend | Pro (see note) | **$20/mo** |
-| **Total, production** | | **~$33/mo** |
+| **Now — free** | Render Free web service (512 MB, 750 hrs/mo, sleeps after 15 min idle, ~30–60 s to wake) + Free Postgres ($0, **expires after 30 days**) + Vercel Hobby ($0) | **$0/mo** |
+| **When ready to demo to real testers** | Render web service → Starter ($7/mo, always-on) + Postgres → Starter ($6/mo, does not expire) | **$13/mo** (frontend still free) |
+| **When the demo is commercial / to studios, or Hobby caps are hit** | Vercel → Pro ($20/mo) | **~$33/mo total** |
 
 Notes:
 
-- **Demo / $0 option:** Render Free web service ($0, sleeps after 15 min idle,
-  ~1 min to wake) + Free Postgres ($0, **expires after 30 days**, 1 GB cap) +
-  Vercel Hobby ($0). Fine for showing the app to someone; not for real users.
+- **Free web service sleeps after 15 min idle.** The first request after a
+  sleep takes ~30–60 s to wake the service. That is fine for testing with a
+  few testers; it is the reason to upgrade to Starter ($7/mo) before showing
+  it to real testers who should not wait.
+- **Free Postgres expires after 30 days** (some older guides say 90 days —
+  check the dashboard at deploy time). If the database holds anything that
+  matters by then, upgrade it to the $6/mo Starter plan before expiry, or
+  the data is lost.
 - **Vercel Hobby is $0 but restricted to personal, non-commercial use.** MOPO
-  charges studios, so the frontend belongs on Pro ($20/mo, includes a $20
-  usage credit). Do not ship a commercial SaaS on Hobby.
+  charges studios, so the frontend moves to Pro ($20/mo, includes a $20
+  usage credit) before any commercial demo. Do not ship a commercial SaaS on
+  Hobby.
 - Stripe, TMDB, Gemini, Claude, OpenAI, SerpAPI and Twitter/X are all
   pay-as-you-go / free-tier APIs — no fixed monthly cost until usage grows.
   AI has no per-user cost caps yet (Phase 2 work); keep the free tiers small
@@ -36,8 +46,11 @@ Notes:
 
 ## Accounts Sravan must create
 
-1. **Render** (render.com) — Hobby workspace, free to start.
-2. **Vercel** (vercel.com) — Pro plan when going live ($20/mo).
+1. **Render** (render.com) — Hobby workspace, free to start. Render may ask
+   for a card on file even for free services (no charge on the free tier) —
+   add it at dashboard.render.com/billing if prompted.
+2. **Vercel** (vercel.com) — **Hobby (free)** to start. Pro ($20/mo) only
+   later, when the demo is commercial (see cost table above).
 3. **Stripe** (stripe.com) — account + test keys first; live keys only when
    billing is actually switched on (`STRIPE_ENABLED=true`).
 4. **TMDB** (themoviedb.org/settings/api) — free API key.
@@ -74,13 +87,14 @@ database before going live.
 ## Deploy checklist (do in order)
 
 ### Backend — Render
-- [ ] Create a Render account and a Hobby workspace.
+- [ ] Create a Render account and a Hobby workspace (free; a card on file may
+      be requested even for the free tier — no charge).
 - [ ] In Render: New > Blueprint, select the `SravanMahanti/MOPO` repo, pick
       the `main` branch (after this PR is merged). Render creates
       `mopo-backend` (Docker) and `mopo-db` (Postgres) from `render.yaml`.
-- [ ] Set the plan: web service **Starter ($7/mo)**, database **$6/mo** plan
-      (the Blueprint defaults to Free Postgres — upgrade it before the 30-day
-      expiry if the data matters).
+- [ ] Confirm the plan is **Free for both** ($0) and the region is
+      **Singapore** for both (the Blueprint sets this from `render.yaml` —
+      double-check in the dashboard before deploying).
 - [ ] In the web service > Environment, set `JWT_SECRET` (generate a fresh
       one), `MOPO_ADMIN_EMAIL` / `MOPO_ADMIN_PASSWORD`, and any API keys.
       Leave `STRIPE_ENABLED=false` until billing is tested.
@@ -90,28 +104,39 @@ database before going live.
       `MOPO refused to start in the prod profile`, the error lists exactly
       which secret is missing.
 - [ ] Check `https://<your-backend>.onrender.com/actuator/health` returns
-      `{"status":"UP"}`. (Anonymous — only health/info are public.)
+      `{"status":"UP"}`. (Anonymous — only health/info are public.) Note the
+      free service sleeps after 15 min idle, so the first check after a pause
+      takes ~30–60 s to wake.
 - [ ] Log in with the admin account created from `MOPO_ADMIN_*`, then
       **change its password** and confirm no demo users exist
       (`studio@mopo.com`, `fan@mopo.com`, `admin@mopo.com` must not be there).
 
 ### Frontend — Vercel
 - [ ] Create a Vercel project from the same repo, **Root Directory:
-      `mopo-web`**, Framework Preset: Next.js.
+      `mopo-web`**, Framework Preset: Next.js. Start on the **Hobby (free)**
+      plan.
 - [ ] Set environment variables: `NEXT_PUBLIC_API_URL` (the Render backend
       URL), `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (if Google Sign-In is used).
 - [ ] Deploy. Confirm the site loads and login against the Render backend
       works (check the browser network tab: API calls go to the Render URL,
       not localhost).
-- [ ] Upgrade the Vercel project to **Pro ($20/mo)** before taking paying
-      customers (Hobby is non-commercial only).
+- [ ] Upgrade the Vercel project to **Pro ($20/mo)** only before a commercial
+      demo to studios or when Hobby caps are hit (Hobby is non-commercial
+      only).
+
+### When ready to demo to real testers (upgrade, $13/mo)
+- [ ] In Render, change the web service plan Free → **Starter ($7/mo)** so it
+      stays always-on (no more 15-min sleep / cold starts).
+- [ ] Change the database plan Free → **Starter ($6/mo)** so it no longer
+      expires after 30 days. Do this **before** the free Postgres expiry date
+      shown in the Render dashboard, or the data is lost.
+- [ ] Backups: Render Postgres paid plans include backups/PITR; confirm the
+      backup schedule in the Render dashboard.
 
 ### Before real users
 - [ ] Stripe: switch from test keys to live keys only after a test checkout
       succeeds end-to-end (Phase 1 fixes webhook idempotency — do not sell
       subscriptions until then).
-- [ ] Backups: Render Postgres paid plans include backups/PITR; confirm the
-      backup schedule in the Render dashboard.
 - [ ] Domain + CORS: if a custom domain is bought, update
       `SecurityConfig.corsConfigurationSource()` — it currently allows
       `https://app.mopo.com` and `https://mopo.com`.
@@ -120,11 +145,13 @@ database before going live.
 
 ## Local verification (what Phase 0 verified, and what it did not)
 
-- `mvn clean verify` against H2 (tests) — see the PR's CI run.
+- `mvn clean verify` against H2 (tests) — see the PR's CI run. **CI is
+  currently failing on the PR (Nov 30, two runs, ~25 s, no surefire
+  reports); the cause is not yet identified from the available tools — see
+  the PR description / phase0 report §7. Do not merge until CI is green.**
 - A full clean boot against empty Postgres + Flyway V1–V26 was **not**
-  verified in this environment (no JDK/Docker was available when the PR was
-  opened; the CI job runs the test suite only). Before the first Render
-  deploy, run locally:
+  verified locally (a local run of the repo needs Sravan's go-ahead; the CI
+  job runs the test suite only). Before the first Render deploy, run locally:
   `docker compose -f docker-compose.prod.yml up --build` with a `.env` file,
   then check `/actuator/health` and that no demo users are created.
 - The `jdbc:${DATABASE_URL}` handling in `application-prod.properties`
