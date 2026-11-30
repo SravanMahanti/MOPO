@@ -34,11 +34,19 @@ public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final Environment environment;
 
     public SecurityConfig(CustomUserDetailsService userDetailsService,
-                          JwtAuthenticationFilter jwtAuthenticationFilter) {
+                          JwtAuthenticationFilter jwtAuthenticationFilter,
+                          Environment environment) {
         this.userDetailsService = userDetailsService;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.environment = environment;
+    }
+
+    /** Swagger/OpenAPI is public only on the dev profile; in prod it requires authentication. */
+    private boolean isSwaggerPublic() {
+        return environment.acceptsProfiles(Profiles.of("dev"));
     }
 
     @Bean
@@ -82,9 +90,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/rewards").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
-                // B2C social — feed/watchlist/favorites readable without auth (controllers handle null principal)
+                // B2C social — feed is public; watchlist/favorites/my-activity require auth (Phase 0)
                 .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()
-                // Notifications — readable without auth (returns empty for anonymous)
+                // Notifications require auth (Phase 0) — see the authenticated() catch-all below
                 .requestMatchers("/api/**").authenticated()
             )
             .exceptionHandling(ex -> ex
