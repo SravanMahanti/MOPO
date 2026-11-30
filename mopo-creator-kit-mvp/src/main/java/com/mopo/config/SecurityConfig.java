@@ -4,6 +4,8 @@ import com.mopo.security.JwtAuthenticationFilter;
 import com.mopo.service.CustomUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -63,9 +65,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/reviews").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/comments").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/movies/*/similar").permitAll()
-                // Public analytics endpoints (B2B dashboard & AI page movie dropdowns)
-                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/dashboard").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/movies/search").permitAll()
+                // NOTE (Phase 0): /api/v1/analytics/dashboard, /api/v1/analytics/movies/search,
+                // /api/v1/gamification/stats, /api/v1/social/watchlist|favorites|my-activity and
+                // /api/v1/notifications are user-specific and now require authentication.
+                // They fall through to the authenticated() catch-all below.
                 // Film Health Score — public read for movie detail pages
                 .requestMatchers(HttpMethod.GET, "/api/v1/film-health/**").permitAll()
                 // Studio Bridge — public fan-facing posts and signal counts
@@ -77,17 +80,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/community/theories").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/leaderboard").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/rewards").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/gamification/stats").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
                 // B2C social — feed/watchlist/favorites readable without auth (controllers handle null principal)
                 .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/watchlist").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/favorites").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/my-activity").permitAll()
                 // Notifications — readable without auth (returns empty for anonymous)
-                .requestMatchers(HttpMethod.GET, "/api/v1/notifications").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/notifications/count").permitAll()
                 .requestMatchers("/api/**").authenticated()
             )
             .exceptionHandling(ex -> ex
@@ -116,15 +113,23 @@ public class SecurityConfig {
                     new AntPathRequestMatcher("/login")
                 )
             )
-            .authorizeHttpRequests(authz -> authz
-                .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll()
-                .requestMatchers("/webhooks/**").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers("/admin/**").hasRole("ADMIN")
-                .requestMatchers("/b2b/**").hasRole("B2B_USER")
-                .requestMatchers("/b2c/**").hasRole("B2C_USER")
-                .anyRequest().authenticated()
-            )
+            .authorizeHttpRequests(authz -> {
+                authz.requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll();
+                authz.requestMatchers("/webhooks/**").permitAll();
+                // Actuator health/info are public so the platform health check works;
+                // every other actuator endpoint requires authentication.
+                authz.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+                // Swagger/OpenAPI: public on dev only; authenticated in every other profile.
+                if (isSwaggerPublic()) {
+                    authz.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                } else {
+                    authz.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").authenticated();
+                }
+                authz.requestMatchers("/admin/**").hasRole("ADMIN");
+                authz.requestMatchers("/b2b/**").hasRole("B2B_USER");
+                authz.requestMatchers("/b2c/**").hasRole("B2C_USER");
+                authz.anyRequest().authenticated();
+            })
             .formLogin(form -> form
                 .loginPage("/login")
                 .successHandler(authenticationSuccessHandler())

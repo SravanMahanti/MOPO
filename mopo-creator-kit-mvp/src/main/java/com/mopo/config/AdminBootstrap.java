@@ -45,8 +45,18 @@ public class AdminBootstrap implements CommandLineRunner {
     public void run(String... args) {
         if (adminEmail == null || adminEmail.isBlank()) return;
         if (adminPassword == null || adminPassword.isBlank()) {
-            log.error("MOPO_ADMIN_PASSWORD must be set when MOPO_ADMIN_EMAIL is configured");
-            return;
+            // Fail fast: a half-configured admin bootstrap must never silently
+            // leave a production deployment without its admin account.
+            throw new IllegalStateException(
+                    "MOPO_ADMIN_PASSWORD must be set when MOPO_ADMIN_EMAIL is configured");
+        }
+        if (adminPassword.length() < 12) {
+            throw new IllegalStateException(
+                    "MOPO_ADMIN_PASSWORD must be at least 12 characters long");
+        }
+        if (!adminEmail.contains("@")) {
+            throw new IllegalStateException(
+                    "MOPO_ADMIN_EMAIL must be a valid email address");
         }
 
         if (userRepository.existsByEmail(adminEmail)) {
