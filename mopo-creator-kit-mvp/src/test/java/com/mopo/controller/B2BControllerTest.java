@@ -45,9 +45,21 @@ class B2BControllerTest {
     void setUp() {
         promotionRepository.deleteAll();
         userRepository.deleteAll();
-        
+
         b2bUser = new User("Studio Admin", "studio@mopo.com", passwordEncoder.encode("password"), UserRole.B2B_USER, "Warner Bros");
         userRepository.save(b2bUser);
+    }
+
+    /**
+     * Promotions used by the delete/edit/update tests must belong to the
+     * authenticated B2B user: B2BController scopes those actions with
+     * findByIdAndOwnerId(...), so an ownerless promotion is (correctly)
+     * treated as not found and the action is skipped.
+     */
+    private Promotion saveOwnedPromotion(String title, String description, String imageUrl) {
+        Promotion promotion = new Promotion(title, description, imageUrl);
+        promotion.setOwner(b2bUser);
+        return promotionRepository.save(promotion);
     }
 
     @Test
@@ -112,7 +124,7 @@ class B2BControllerTest {
     @Test
     @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
     void testDeletePromotion() throws Exception {
-        Promotion promotion = promotionRepository.save(new Promotion("Test Movie", "Test Description", "/img/test.jpg"));
+        Promotion promotion = saveOwnedPromotion("Test Movie", "Test Description", "/img/test.jpg");
         Long promotionId = promotion.getId();
 
         mockMvc.perform(post("/b2b/promotions/" + promotionId + "/delete")
@@ -127,7 +139,7 @@ class B2BControllerTest {
     @Test
     @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
     void testEditPromotionPage() throws Exception {
-        Promotion promotion = promotionRepository.save(new Promotion("Test Movie", "Test Description", "/img/test.jpg"));
+        Promotion promotion = saveOwnedPromotion("Test Movie", "Test Description", "/img/test.jpg");
 
         mockMvc.perform(get("/b2b/promotions/" + promotion.getId() + "/edit"))
                 .andExpect(status().isOk())
@@ -146,7 +158,7 @@ class B2BControllerTest {
     @Test
     @WithMockUser(username = "studio@mopo.com", roles = "B2B_USER")
     void testUpdatePromotion() throws Exception {
-        Promotion promotion = promotionRepository.save(new Promotion("Original Title", "Original Description", "/img/original.jpg"));
+        Promotion promotion = saveOwnedPromotion("Original Title", "Original Description", "/img/original.jpg");
 
         mockMvc.perform(post("/b2b/promotions/" + promotion.getId() + "/edit")
                         .with(csrf())
