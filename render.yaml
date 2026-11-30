@@ -1,0 +1,60 @@
+# Render Blueprint — backend (Docker) + Postgres.
+# Deploy: push this branch to main, then in Render Dashboard > New > Blueprint
+# and select this repo. Render creates the web service and database below.
+# No secrets are in this file: values marked sync: false must be set in the
+# Render dashboard (or via `render env`) before the first deploy.
+services:
+  - type: web
+    name: mopo-backend
+    env: docker
+    dockerfilePath: ./mopo-creator-kit-mvp/Dockerfile
+    dockerContext: ./mopo-creator-kit-mvp
+    # Starter ($7/mo, 512 MB) is the smallest always-on size. Free ($0) sleeps
+    # after 15 min idle and is fine for a demo only — not for real users.
+    plan: starter
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mopo-db
+          property: connectionString
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: mopo-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: mopo-db
+          property: password
+      - key: JWT_SECRET
+        sync: false
+      - key: MOPO_ADMIN_EMAIL
+        sync: false
+      - key: MOPO_ADMIN_PASSWORD
+        sync: false
+      - key: STRIPE_ENABLED
+        value: "false"
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLAUDE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_API_URL
+        value: https://mopo-backend.onrender.com
+        # TODO: replace with the real backend URL after the first Render deploy,
+        # then set the same value as NEXT_PUBLIC_API_URL in Vercel.
+
+databases:
+  - name: mopo-db
+    # Free Postgres expires after 30 days — upgrade to the $6/mo plan before
+    # that if this holds real data. See docs/deployment.md.
+    plan: free
+    databaseName: mopo
+    user: mopo

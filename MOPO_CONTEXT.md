@@ -13,7 +13,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Spring Boot 3.2, Java 17
 - Spring Data JPA + Hibernate (`validate` mode — no accidental DDL)
 - PostgreSQL 16 (prod), H2 (tests)
-- Flyway migrations V1–V17
+- Flyway migrations V1–V26
 - Dual Spring Security: form login (Thymeleaf) + stateless JWT for `/api/**`
 - Maven 3, SpringDoc OpenAPI / Swagger UI
 
@@ -62,7 +62,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 > **IMPORTANT:** The `mopo-mobile/` inside the MOPO monorepo is an abandoned Expo/React Native scaffold (mostly empty dirs). The **real mobile app** is the separate Flutter project at `/Users/sravanmahanti/IdeaProjects/mopo-mobile/` (repo: `github.com/SravanMahanti/mopo-mobile`). All mobile work goes there.
 
 ### Backend Package Layout (`com.mopo/`)
-- `controller/` — 21 web controllers + `api/v1/` with 17 REST controllers
+- `controller/` — 20 web controllers + `api/v1/` with 25 REST controllers
 - `entity/` — 54 JPA entities
 - `repository/` — 47 Spring Data repositories
 - `service/` — 40+ business logic services
@@ -127,7 +127,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - **Demo seeding**: `CommandLineRunner` seeds demo users/movies on startup (env: `MOPO_DEMO_SEED_DATA=true`)
 
 ## Scale
-56 entities · 49 repositories · 45+ services · 45+ REST endpoints · 20 migrations · 35+ Next.js pages · 31 Flutter screens · 40+ test classes
+65 entities · 58 repositories · 56 services · 25 REST controllers · 26 migrations · 35+ Next.js pages · 31 Flutter screens · 40+ test classes
 
 ## Build & Run
 
