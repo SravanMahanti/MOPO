@@ -17,7 +17,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Spring Boot 3.2, Java 17
 - Spring Data JPA + Hibernate (`validate` mode — no accidental DDL)
 - PostgreSQL 16 (prod), H2 (tests)
-- Flyway migrations V1–V34 (V34: AI usage metering records, Phase 2 WS2)
+- Flyway migrations V1–V35 (V35: PiracyWatch v1 tables, Phase 2 piracy monitoring)
 - Dual Spring Security: form login (Thymeleaf) + stateless JWT for `/api/**`
 - Maven 3, SpringDoc OpenAPI / Swagger UI
 
@@ -34,7 +34,13 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 ### External Integrations
 - **AI**: Google Gemini `gemini-2.0-flash` (primary), Claude `claude-sonnet-4-20250514` (fallback), heuristics (final fallback)
 - **Audio/Video**: OpenAI Whisper (transcription), FFmpeg (scene detection, supercut assembly)
-- **Piracy**: SerpAPI (Google search)
+- **Piracy**: SerpAPI (Google search); PiracyWatch v1 (Dec 1, 2026) — per-film
+  monitoring at `/api/v1/piracy-watch` + Next.js page `/b2b/piracy-protection/watch`:
+  register a film (title + alternate titles + identifiers), web re-check via
+  SerpAPI with leak keywords, findings with heuristic confidence + review
+  workflow (NEW/CONFIRMED/FALSE_POSITIVE/REMOVED), one alert per high-confidence
+  finding (EMAIL_STUB — no mail provider yet), manual leak reports, public
+  t.me channels stored as sources but NOT read (no Telegram credential exists)
 - **Social**: Twitter/X API v2, Instagram Graph API (OAuth + Reel publishing)
 - **Movie Data**: TMDB (bulk import 2 AM, delta sync 6 AM), OMDB (fallback)
 - **Payments**: Stripe (4-tier subscriptions + webhooks)

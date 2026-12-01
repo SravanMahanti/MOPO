@@ -257,6 +257,29 @@ export default function PiracyProtectionPage() {
 
         {/* Action Cards */}
         <motion.div variants={item} className="grid gap-6 lg:grid-cols-3 mb-8">
+          {/* Piracy Watch — per-film monitoring (v1) */}
+          <Link href="/b2b/piracy-protection/watch">
+            <Card className="cursor-pointer hover:border-[var(--mopo-primary)]/40 transition-all duration-200 hover:shadow-lg hover:shadow-[var(--mopo-primary)]/5 h-full">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <Shield className="w-5 h-5 text-amber-400" />
+                    Piracy Watch
+                  </CardTitle>
+                  <ChevronRight className="w-4 h-4 text-[var(--mopo-muted)]" />
+                </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-[var(--mopo-text-secondary)] mb-4">
+                  Register a film to watch for leaks, re-check the web on demand, and review findings.
+                </p>
+                <Button className="w-full bg-amber-600 hover:bg-amber-500 text-white">
+                  Watch a Film
+                </Button>
+              </CardContent>
+            </Card>
+          </Link>
+
           {/* Scan for Piracy */}
           <Link href="/b2b/piracy-protection/scan">
             <Card className="cursor-pointer hover:border-[var(--mopo-primary)]/40 transition-all duration-200 hover:shadow-lg hover:shadow-[var(--mopo-primary)]/5 h-full">

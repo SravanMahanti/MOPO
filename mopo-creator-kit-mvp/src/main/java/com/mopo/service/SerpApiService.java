@@ -59,6 +59,15 @@ public class SerpApiService {
      * @return deduplicated list of organic search results
      */
     public List<SearchResult> searchForPiracy(String movieTitle, String additionalQuery) {
+        return searchForPiracy(movieTitle, additionalQuery, PIRACY_SEARCH_SUFFIXES);
+    }
+
+    /**
+     * Same as {@link #searchForPiracy(String, String)} but with a caller-chosen
+     * set of keyword suffixes — used by PiracyWatch, which searches the title
+     * plus leak keywords ("watch online", "download", "Telegram", "HD print").
+     */
+    public List<SearchResult> searchForPiracy(String movieTitle, String additionalQuery, String[] suffixes) {
         if (!config.isConfigured()) {
             log.debug("SerpAPI not configured; skipping web search");
             return Collections.emptyList();
@@ -66,7 +75,7 @@ public class SerpApiService {
 
         List<SearchResult> allResults = new ArrayList<>();
 
-        for (String suffix : PIRACY_SEARCH_SUFFIXES) {
+        for (String suffix : suffixes) {
             String query = movieTitle + " " + suffix;
             if (additionalQuery != null && !additionalQuery.isBlank()) {
                 query += " " + additionalQuery;
