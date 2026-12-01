@@ -70,6 +70,7 @@ Variables). See `.env.example` for the full list.
 | Secret | Where it goes | Notes |
 |---|---|---|
 | `JWT_SECRET` | Render | **Required.** Random, at least 32 chars. App refuses to start in prod without it. |
+| `MOPO_ENCRYPTION_KEY` | Render | **Required (Phase 1).** Base64-encoded 256-bit key (`openssl rand -base64 32`). Encrypts Instagram tokens at rest; app refuses to start in prod without it. Losing it makes stored Instagram tokens undecryptable — users just re-connect. |
 | `DATABASE_PASSWORD` | Render (from database) | **Required.** Set by Render's managed Postgres; must not be `mopo`. |
 | `MOPO_ADMIN_EMAIL` / `MOPO_ADMIN_PASSWORD` | Render | First admin only; min 12 chars. Created once, never reset. Leave blank to skip. |
 | `STRIPE_API_KEY`, `STRIPE_WEBHOOK_SECRET` | Render | Only when `STRIPE_ENABLED=true`. Use test keys first. |
@@ -96,7 +97,8 @@ database before going live.
       **Singapore** for both (the Blueprint sets this from `render.yaml` —
       double-check in the dashboard before deploying).
 - [ ] In the web service > Environment, set `JWT_SECRET` (generate a fresh
-      one), `MOPO_ADMIN_EMAIL` / `MOPO_ADMIN_PASSWORD`, and any API keys.
+      one), `MOPO_ENCRYPTION_KEY` (generate with `openssl rand -base64 32`),
+      `MOPO_ADMIN_EMAIL` / `MOPO_ADMIN_PASSWORD`, and any API keys.
       Leave `STRIPE_ENABLED=false` until billing is tested.
 - [ ] Deploy. Watch the logs: the app must log
       `Startup secret validation passed (prod profile)` and then Flyway

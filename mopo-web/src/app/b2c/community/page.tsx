@@ -8,7 +8,7 @@ import {
   Lock, Pin, Eye, EyeOff, X, Send, ChevronRight,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { ApiResponse, Poll, Discussion, Theory } from "@/lib/types";
+import type { ApiResponse, PagedResponse, Poll, Discussion, Theory } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
