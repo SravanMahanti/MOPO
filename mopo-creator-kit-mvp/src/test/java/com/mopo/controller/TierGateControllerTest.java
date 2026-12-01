@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -107,7 +108,7 @@ class TierGateControllerTest {
     @Test
     @WithMockUser(username = "free@mopo.com", roles = "B2B_USER")
     void freeUserGets402OnValuationCalculate() throws Exception {
-        mockMvc.perform(post("/api/v1/valuation/calculate")
+        mockMvc.perform(post("/api/v1/valuation/calculate").with(csrf())
                         .param("genre", "Drama")
                         .param("runtimeMinutes", "120"))
                 .andExpect(status().isPaymentRequired());
@@ -116,7 +117,7 @@ class TierGateControllerTest {
     @Test
     @WithMockUser(username = "pro@mopo.com", roles = "B2B_USER")
     void proUserPassesValuationCalculateGate() throws Exception {
-        mockMvc.perform(post("/api/v1/valuation/calculate")
+        mockMvc.perform(post("/api/v1/valuation/calculate").with(csrf())
                         .param("genre", "Drama")
                         .param("runtimeMinutes", "120"))
                 .andExpect(status().isOk());
@@ -125,7 +126,7 @@ class TierGateControllerTest {
     @Test
     @WithMockUser(username = "free@mopo.com", roles = "B2B_USER")
     void freeUserGets402OnGradeDeal() throws Exception {
-        mockMvc.perform(post("/api/v1/valuation/grade-deal")
+        mockMvc.perform(post("/api/v1/valuation/grade-deal").with(csrf())
                         .param("filmMetadataId", "1")
                         .param("platform", "Netflix")
                         .param("offerAmount", "100000")

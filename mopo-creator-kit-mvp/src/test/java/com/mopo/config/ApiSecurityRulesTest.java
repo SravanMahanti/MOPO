@@ -15,6 +15,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Transactional
+// The csrf() test postprocessor globally replaces the shared CsrfFilter's
+// repository (via reflection) with a session-based test repository — and never
+// restores it. Any earlier test class using .with(csrf()) therefore leaves the
+// filter without the real CookieCsrfTokenRepository, so this class's cookie
+// assertion would fail depending on test execution order. Force a fresh
+// ApplicationContext (with the real repository) for this class. The production
+// behaviour is unaffected: the mutation only exists under spring-security-test.
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 class ApiSecurityRulesTest {
 
     @Autowired
