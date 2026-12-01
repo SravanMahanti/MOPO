@@ -230,9 +230,13 @@ public class AnalyticsApiController {
 
     @PostMapping("/movies/import")
     @Operation(summary = "Import a movie from TMDB by its TMDB ID")
-    public ResponseEntity<ApiResponse<MovieDto>> importMovieFromTmdb(@RequestParam Integer tmdbId) {
+    public ResponseEntity<ApiResponse<MovieDto>> importMovieFromTmdb(@RequestBody ImportMovieRequest request) {
         try {
-            Optional<Movie> imported = tmdbService.importMovie(tmdbId);
+            if (request == null || request.getTmdbId() == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("tmdbId is required"));
+            }
+            Optional<Movie> imported = tmdbService.importMovie(request.getTmdbId());
             if (imported.isPresent()) {
                 return ResponseEntity.ok(ApiResponse.ok(MovieDto.from(imported.get()),
                         "Movie imported successfully from TMDB."));
@@ -243,5 +247,45 @@ public class AnalyticsApiController {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Import failed: " + e.getMessage()));
         }
+    }
+
+    @PostMapping("/movies/{movieId}/refresh-tmdb")
+    @Operation(summary = "Refresh a movie's metadata from TMDB")
+    public ResponseEntity<ApiResponse<MovieDto>> refreshMovieFromTmdb(@PathVariable Long movieId) {
+        try {
+            Optional<Movie> movieOpt = movieRepository.findById(movieId);
+            if (movieOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            Movie movie = movieOpt.get();
+            if (movie.getTmdbId() == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("This movie has no TMDB ID. Import it from TMDB first."));
+            }
+            Optional<Movie> refreshed = tmdbService.refreshMovieFromTmdb(movie);
+            if (refreshed.isPresent()) {
+                return ResponseEntity.ok(ApiResponse.ok(MovieDto.from(refreshed.get()),
+                        "Movie metadata refreshed from TMDB."));
+            }
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to refresh from TMDB."));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Refresh failed: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * JSON bodies for the TMDB endpoints (Phase 2, WS3). The Next.js
+     * movies page sends JSON; the old @RequestParam import returned 400
+     * for every call from the page. refresh-tmdb is new: the Thymeleaf
+     * analytics controller was the only caller before, and it is deleted
+     * by this migration.
+     */
+    public static class ImportMovieRequest {
+        private Integer tmdbId;
+
+        public Integer getTmdbId() { return tmdbId; }
+        public void setTmdbId(Integer tmdbId) { this.tmdbId = tmdbId; }
     }
 }

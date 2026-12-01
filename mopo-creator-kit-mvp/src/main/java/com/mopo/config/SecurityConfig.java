@@ -181,16 +181,22 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationSuccessHandler authenticationSuccessHandler() {
+        // Phase 2, WS3: the B2B Thymeleaf pages are deleted, so a B2B (or
+        // ADMIN) form login now lands on the Next.js app instead of the
+        // deleted /b2b/dashboard. B2C still has its Thymeleaf dashboard,
+        // so B2C users keep the in-app redirect. The frontend URL is
+        // configurable (mopo.web.frontend-url) for local dev.
+        String frontendUrl = environment.getProperty("mopo.web.frontend-url", "https://app.mopo.com");
         return (request, response, authentication) -> {
             var authorities = authentication.getAuthorities();
             String redirectUrl = "/";
 
             for (var authority : authorities) {
                 if (authority.getAuthority().equals("ROLE_ADMIN")) {
-                    redirectUrl = "/b2b/dashboard";
+                    redirectUrl = frontendUrl + "/b2b/dashboard";
                     break;
                 } else if (authority.getAuthority().equals("ROLE_B2B_USER")) {
-                    redirectUrl = "/b2b/dashboard";
+                    redirectUrl = frontendUrl + "/b2b/dashboard";
                     break;
                 } else if (authority.getAuthority().equals("ROLE_B2C_USER")) {
                     redirectUrl = "/b2c/dashboard";

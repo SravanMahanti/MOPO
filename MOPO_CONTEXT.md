@@ -27,7 +27,9 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Radix UI headless primitives
 - Zustand (auth state) + TanStack React Query v5
 - Framer Motion, Recharts
-- Legacy Thymeleaf + Bootstrap 4 still used for some B2B routes (being phased out)
+- Legacy Thymeleaf remains only for login/register/landing, the Instagram
+  OAuth status page, and the frozen B2C pages — all B2B Thymeleaf pages
+  were deleted in Phase 2, WS3 (Dec 1, 2026); B2B now lives in Next.js
 
 ### External Integrations
 - **AI**: Google Gemini `gemini-2.0-flash` (primary), Claude `claude-sonnet-4-20250514` (fallback), heuristics (final fallback)
@@ -114,7 +116,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 | **AI Scene Vibes** | ✅ React to scenes in real-time → emotion heatmap + AI Director Alignment Score |
 
 ## Known Gaps / Active Work Areas
-- **Thymeleaf → Next.js migration** partially done; some B2B routes still SSR'd via Thymeleaf
+- **Thymeleaf → Next.js migration (B2B) done Dec 1, 2026 (Phase 2, WS3)** — all B2B Thymeleaf controllers/templates deleted; B2B pages are Next.js + `/api/v1/**` JSON. Remaining Thymeleaf: login/register/landing, Instagram OAuth status page, frozen B2C pages. Form-login B2B redirect and Instagram OAuth redirects now point at the Next.js app (`mopo.web.frontend-url`, default https://app.mopo.com).
 - **Flutter mobile app exists** at separate repo (`github.com/SravanMahanti/mopo-mobile`) — 49 Dart files, 27 screens, fully scaffolded with API client, auth, routing, theme. Needs sync with latest desktop UI changes.
 - **FFmpeg** must be installed server-side (no bundled binary)
 - **Instagram publishing** requires Meta Business app approval (dev-only OAuth currently)
@@ -173,7 +175,7 @@ MOPO_DEMO_SEED_DATA=true    # optional
 ### Project Roles (Confirmed)
 | Project | Repo | Role | Tech |
 |---|---|---|---|
-| **mopo-creator-kit-mvp** | MOPO monorepo | Spring Boot **backend** — REST API (`/api/v1/**`) + legacy Thymeleaf UI (being phased out) | Java 17 / Spring Boot 3.2 / Port 8081 |
+| **mopo-creator-kit-mvp** | MOPO monorepo | Spring Boot **backend** — REST API (`/api/v1/**`) + Thymeleaf only for auth/Instagram-status/B2C (B2B Thymeleaf deleted Dec 1, 2026) | Java 17 / Spring Boot 3.2 / Port 8081 |
 | **mopo-web** | MOPO monorepo | **Desktop frontend** — primary modern UI, consumes backend REST API via JWT | Next.js 16 / React 19 / Port 3000 |
 | **mopo-mobile** | **Separate repo** (`github.com/SravanMahanti/mopo-mobile`) | **Mobile app** — fully built Flutter app (49 files, 27 screens), consumes same REST API | Flutter / Dart |
 | ~~mopo-mobile (monorepo)~~ | MOPO monorepo | ~~Abandoned Expo/RN scaffold~~ — **DO NOT USE** | — |
@@ -192,7 +194,7 @@ MOPO_DEMO_SEED_DATA=true    # optional
 - Mobile UI work happens in **mopo-mobile** (Flutter) at `/Users/sravanmahanti/IdeaProjects/mopo-mobile/`
 - Backend API endpoints added in **mopo-creator-kit-mvp** as needed
 - Both frontends consume the same REST API (`/api/v1/**`) via JWT
-- Thymeleaf templates are legacy — no new work there
+- Thymeleaf templates are legacy — no new work there; B2B Thymeleaf was deleted in Phase 2, WS3
 - The Expo/RN `mopo-mobile/` inside the MOPO monorepo is abandoned — ignore it
 
 ---

@@ -7,7 +7,7 @@ import {
   Scissors, Plus, Play, RotateCcw, Trash2, Film,
   Clock, CheckCircle, AlertCircle, Loader2, Upload,
 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, API_BASE } from "@/lib/api";
 import type { ApiResponse, Supercut } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -88,10 +88,12 @@ export default function SupercutsPage() {
               return (
                 <motion.div key={sc.id} variants={item} layout>
                   <Card className="group overflow-hidden">
-                    {/* Thumbnail */}
+                    {/* Thumbnail — the stored processedVideoUrl is a local
+                        filesystem path, not a URL, so play via the backend
+                        stream endpoint (Phase 2, WS3). */}
                     <div className="relative aspect-video bg-[var(--mopo-input-bg)]">
                       {sc.processedVideoUrl ? (
-                        <video src={sc.processedVideoUrl} className="h-full w-full object-cover" />
+                        <video src={`${API_BASE}/api/v1/supercuts/${sc.id}/video`} controls preload="metadata" className="h-full w-full object-cover" />
                       ) : (
                         <div className="flex h-full items-center justify-center">
                           <Film className="h-12 w-12 text-[var(--mopo-muted)] opacity-30" />
@@ -117,7 +119,9 @@ export default function SupercutsPage() {
 
                     {/* Info */}
                     <div className="p-4 space-y-3">
-                      <h3 className="text-sm font-bold text-[var(--mopo-text-primary)] truncate">{sc.title}</h3>
+                      <Link href={`/b2b/supercuts/${sc.id}`}>
+                        <h3 className="text-sm font-bold text-[var(--mopo-text-primary)] truncate hover:underline">{sc.title}</h3>
+                      </Link>
                       <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--mopo-muted)]">
                         {sc.promotionTitle && <Badge variant="secondary" className="text-xs">{sc.promotionTitle}</Badge>}
                         {sc.createdAt && <span className="text-[11px]">{new Date(sc.createdAt).toLocaleDateString()}</span>}

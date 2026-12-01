@@ -86,7 +86,7 @@ class InstagramAuthControllerTest {
         // Instagram is not configured in test profile, so it should redirect with error
         mockMvc.perform(get("/b2b/instagram/connect"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attributeExists("error"));
     }
 
@@ -104,7 +104,7 @@ class InstagramAuthControllerTest {
                         .param("error", "access_denied")
                         .param("error_description", "User denied access"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attributeExists("error"));
     }
 
@@ -113,7 +113,7 @@ class InstagramAuthControllerTest {
     void testCallbackWithoutCode() throws Exception {
         mockMvc.perform(get("/b2b/instagram/callback"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attributeExists("error"));
     }
 
@@ -123,7 +123,7 @@ class InstagramAuthControllerTest {
         mockMvc.perform(post("/b2b/instagram/disconnect")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attributeExists("success"));
     }
 
@@ -178,7 +178,7 @@ class InstagramAuthControllerTest {
                         .param("code", "auth-code-123")
                         .param("state", "attacker-forged-state"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attribute("error",
                         org.hamcrest.Matchers.containsString("invalid state")));
     }
@@ -193,7 +193,7 @@ class InstagramAuthControllerTest {
                         .session(session)
                         .param("code", "auth-code-123"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attribute("error",
                         org.hamcrest.Matchers.containsString("invalid state")));
     }
@@ -214,7 +214,7 @@ class InstagramAuthControllerTest {
                         .param("code", "auth-code-123")
                         .param("state", state))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/supercuts"))
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/supercuts"))
                 .andExpect(flash().attributeExists("error"))
                 .andReturn();
 

@@ -95,52 +95,45 @@ public class B2BCampaignApiController {
     @PostMapping
     @Operation(summary = "Create a new campaign")
     public ResponseEntity<ApiResponse<CampaignDto>> createCampaign(
-            @RequestParam String title,
-            @RequestParam(required = false) String description,
-            @RequestParam String campaignType,
-            @RequestParam(required = false) String prizeDescription,
-            @RequestParam(required = false) String imageUrl,
-            @RequestParam(required = false) Long movieId,
-            @RequestParam(required = false) String winnerSelectionMethod,
-            @RequestParam(defaultValue = "1") Integer winnerCount,
-            @RequestParam(required = false) Integer maxEntries,
-            @RequestParam(required = false) String geoRestriction,
-            @RequestParam(required = false) String startDate,
-            @RequestParam(required = false) String endDate,
-            @RequestParam(required = false) List<String> entryActions,
+            @RequestBody CreateCampaignRequest request,
             Authentication authentication) {
         try {
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
+            if (request == null || request.getTitle() == null || request.getTitle().isBlank()
+                    || request.getCampaignType() == null || request.getCampaignType().isBlank()) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("title and campaignType are required"));
+            }
 
             Campaign campaign = new Campaign();
-            campaign.setTitle(title);
-            campaign.setDescription(description);
-            campaign.setCampaignType(CampaignType.valueOf(campaignType));
-            campaign.setPrizeDescription(prizeDescription);
-            campaign.setImageUrl(imageUrl);
+            campaign.setTitle(request.getTitle());
+            campaign.setDescription(request.getDescription());
+            campaign.setCampaignType(CampaignType.valueOf(request.getCampaignType()));
+            campaign.setPrizeDescription(request.getPrizeDescription());
+            campaign.setImageUrl(request.getImageUrl());
             campaign.setCreatedBy(user);
-            campaign.setWinnerCount(winnerCount);
-            campaign.setMaxEntries(maxEntries);
-            campaign.setGeoRestriction(geoRestriction);
+            campaign.setWinnerCount(request.getWinnerCount() == null ? 1 : request.getWinnerCount());
+            campaign.setMaxEntries(request.getMaxEntries());
+            campaign.setGeoRestriction(request.getGeoRestriction());
 
-            if (winnerSelectionMethod != null && !winnerSelectionMethod.isEmpty()) {
-                campaign.setWinnerSelectionMethod(WinnerSelectionMethod.valueOf(winnerSelectionMethod));
+            if (request.getWinnerSelectionMethod() != null && !request.getWinnerSelectionMethod().isEmpty()) {
+                campaign.setWinnerSelectionMethod(WinnerSelectionMethod.valueOf(request.getWinnerSelectionMethod()));
             }
 
-            if (movieId != null) {
-                movieRepository.findById(movieId).ifPresent(campaign::setMovie);
+            if (request.getMovieId() != null) {
+                movieRepository.findById(request.getMovieId()).ifPresent(campaign::setMovie);
             }
 
-            if (startDate != null && !startDate.isEmpty()) {
-                try { campaign.setStartDate(LocalDateTime.parse(startDate)); } catch (DateTimeParseException ignored) {}
+            if (request.getStartDate() != null && !request.getStartDate().isEmpty()) {
+                try { campaign.setStartDate(LocalDateTime.parse(request.getStartDate())); } catch (DateTimeParseException ignored) {}
             }
-            if (endDate != null && !endDate.isEmpty()) {
-                try { campaign.setEndDate(LocalDateTime.parse(endDate)); } catch (DateTimeParseException ignored) {}
+            if (request.getEndDate() != null && !request.getEndDate().isEmpty()) {
+                try { campaign.setEndDate(LocalDateTime.parse(request.getEndDate())); } catch (DateTimeParseException ignored) {}
             }
 
             List<EntryActionType> actions = new ArrayList<>();
-            if (entryActions != null) {
-                for (String a : entryActions) {
+            if (request.getEntryActions() != null) {
+                for (String a : request.getEntryActions()) {
                     try { actions.add(EntryActionType.valueOf(a)); } catch (IllegalArgumentException ignored) {}
                 }
             }
@@ -237,5 +230,54 @@ public class B2BCampaignApiController {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to get analytics: " + e.getMessage()));
         }
+    }
+
+    /**
+     * JSON body for POST /api/v1/b2b/campaigns (Phase 2, WS3). Same
+     * @RequestParam → JSON fix as the other B2B mutations: the Next.js
+     * create form sends JSON. Field names match the old form fields, so
+     * the Thymeleaf create form's data maps one-to-one.
+     */
+    public static class CreateCampaignRequest {
+        private String title;
+        private String description;
+        private String campaignType;
+        private String prizeDescription;
+        private String imageUrl;
+        private Long movieId;
+        private String winnerSelectionMethod;
+        private Integer winnerCount;
+        private Integer maxEntries;
+        private String geoRestriction;
+        private String startDate;
+        private String endDate;
+        private List<String> entryActions;
+
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+        public String getCampaignType() { return campaignType; }
+        public void setCampaignType(String campaignType) { this.campaignType = campaignType; }
+        public String getPrizeDescription() { return prizeDescription; }
+        public void setPrizeDescription(String prizeDescription) { this.prizeDescription = prizeDescription; }
+        public String getImageUrl() { return imageUrl; }
+        public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+        public Long getMovieId() { return movieId; }
+        public void setMovieId(Long movieId) { this.movieId = movieId; }
+        public String getWinnerSelectionMethod() { return winnerSelectionMethod; }
+        public void setWinnerSelectionMethod(String winnerSelectionMethod) { this.winnerSelectionMethod = winnerSelectionMethod; }
+        public Integer getWinnerCount() { return winnerCount; }
+        public void setWinnerCount(Integer winnerCount) { this.winnerCount = winnerCount; }
+        public Integer getMaxEntries() { return maxEntries; }
+        public void setMaxEntries(Integer maxEntries) { this.maxEntries = maxEntries; }
+        public String getGeoRestriction() { return geoRestriction; }
+        public void setGeoRestriction(String geoRestriction) { this.geoRestriction = geoRestriction; }
+        public String getStartDate() { return startDate; }
+        public void setStartDate(String startDate) { this.startDate = startDate; }
+        public String getEndDate() { return endDate; }
+        public void setEndDate(String endDate) { this.endDate = endDate; }
+        public List<String> getEntryActions() { return entryActions; }
+        public void setEntryActions(List<String> entryActions) { this.entryActions = entryActions; }
     }
 }

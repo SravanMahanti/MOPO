@@ -23,9 +23,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * path if MOPO ever runs multiple backend instances — deliberately NOT added
  * here (no new paid service).</p>
  *
- * <p>Only the API register endpoint ({@code POST /api/v1/auth/register}) is
- * rate-limited. The legacy Thymeleaf form register is not — see
- * {@code PasswordPolicy} for the same scoping note.</p>
+ * <p>Both register endpoints are rate-limited: the API register
+ * ({@code POST /api/v1/auth/register}) and the legacy Thymeleaf form
+ * register ({@code POST /register}, hardened in Phase 2, WS3).</p>
  */
 @Service
 public class RegistrationRateLimiter {

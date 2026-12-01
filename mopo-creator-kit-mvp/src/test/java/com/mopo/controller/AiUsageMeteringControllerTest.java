@@ -17,6 +17,7 @@ import com.mopo.service.AiProviderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -129,7 +130,8 @@ class AiUsageMeteringControllerTest {
         when(aiProviderService.sendMessage(anyString(), anyString())).thenReturn(Optional.of(AI_JSON));
 
         mockMvc.perform(post("/api/v1/supercuts/analyze").with(csrf())
-                        .param("videoUrl", "https://example.com/video.mp4"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoUrl\": \"https://example.com/video.mp4\"}"))
                 .andExpect(status().isOk());
 
         List<AiUsageRecord> rows = usageRepository.findAll();
@@ -149,7 +151,8 @@ class AiUsageMeteringControllerTest {
         }
 
         mockMvc.perform(post("/api/v1/supercuts/analyze").with(csrf())
-                        .param("videoUrl", "https://example.com/video.mp4"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoUrl\": \"https://example.com/video.mp4\"}"))
                 .andExpect(status().isTooManyRequests());
 
         assertEquals(5, usageRepository.findAll().size());
@@ -161,7 +164,8 @@ class AiUsageMeteringControllerTest {
         when(aiProviderService.isAnyProviderConfigured()).thenReturn(false);
 
         mockMvc.perform(post("/api/v1/supercuts/analyze").with(csrf())
-                        .param("videoUrl", "https://example.com/video.mp4"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"videoUrl\": \"https://example.com/video.mp4\"}"))
                 .andExpect(status().isOk());
 
         assertTrue(usageRepository.findAll().isEmpty());
@@ -175,8 +179,8 @@ class AiUsageMeteringControllerTest {
                 .thenReturn(Optional.of("AI valuation summary"));
 
         mockMvc.perform(post("/api/v1/valuation/calculate").with(csrf())
-                        .param("genre", "Drama")
-                        .param("runtimeMinutes", "120"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"genre\": \"Drama\", \"runtimeMinutes\": 120}"))
                 .andExpect(status().isOk());
 
         List<AiUsageRecord> rows = usageRepository.findAll();

@@ -63,11 +63,7 @@ public class ValuationApiController {
     @Operation(summary = "Calculate valuation for a movie")
     public ResponseEntity<ApiResponse<ValuationResponseData>> calculateValuation(
             Authentication authentication,
-            @RequestParam(required = false) Long movieId,
-            @RequestParam String genre,
-            @RequestParam Integer runtimeMinutes,
-            @RequestParam(required = false) Integer releaseYear,
-            @RequestParam(required = false) String imdbId) {
+            @RequestBody CalculateValuationRequest request) {
         // PRO-only (plan flag ai_valuation): must run before the try block —
         // the catch below would turn the gate's 402 into a 500.
         tierGateService.requireAiValuation(authentication);
@@ -79,20 +75,24 @@ public class ValuationApiController {
             return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
         }
         meteringService.requireAllowance(meteredUser, AiFeature.VALUATION_CALCULATION);
+        if (request == null || request.getGenre() == null || request.getGenre().isBlank()
+                || request.getRuntimeMinutes() == null) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("genre and runtimeMinutes are required"));
+        }
         try {
-            if (movieId == null) {
-                movieId = 1L;
-            }
+            Long movieId = request.getMovieId() == null ? 1L : request.getMovieId();
 
             List<ValuationResult> results = valuationService.calculateValuation(
-                    movieId, genre, runtimeMinutes, releaseYear, imdbId);
+                    movieId, request.getGenre(), request.getRuntimeMinutes(),
+                    request.getReleaseYear(), request.getImdbId());
 
             List<ValuationResultDto> resultDtos = results.stream()
                     .map(ValuationResultDto::from)
                     .collect(Collectors.toList());
 
             String aiSummary = aiValuationService.generateValuationSummary(
-                    results, genre, runtimeMinutes, releaseYear);
+                    results, request.getGenre(), request.getRuntimeMinutes(), request.getReleaseYear());
 
             // Record only when a real provider served the summary; the
             // rule-based fallback (no provider configured) costs nothing.
@@ -160,11 +160,7 @@ public class ValuationApiController {
     @Operation(summary = "Grade a deal offer with AI analysis")
     public ResponseEntity<ApiResponse<DealGradeResponseData>> gradeDeal(
             Authentication authentication,
-            @RequestParam Long filmMetadataId,
-            @RequestParam String platform,
-            @RequestParam BigDecimal offerAmount,
-            @RequestParam Integer termYears,
-            @RequestParam String territory) {
+            @RequestBody GradeDealRequest request) {
         // PRO-only (plan flag ai_valuation): must run before the try block —
         // the catch below would turn the gate's 402 into a 500.
         tierGateService.requireAiValuation(authentication);
@@ -174,15 +170,22 @@ public class ValuationApiController {
             return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
         }
         meteringService.requireAllowance(meteredUser, AiFeature.DEAL_GRADING);
+        if (request == null || request.getFilmMetadataId() == null || request.getPlatform() == null
+                || request.getOfferAmount() == null || request.getTermYears() == null
+                || request.getTerritory() == null) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("filmMetadataId, platform, offerAmount, termYears and territory are required"));
+        }
         try {
             User user = meteredUser;
 
-            FilmMetadata metadata = filmMetadataRepository.findById(filmMetadataId).orElse(null);
+            FilmMetadata metadata = filmMetadataRepository.findById(request.getFilmMetadataId()).orElse(null);
             if (metadata == null) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Film metadata not found"));
             }
 
-            DealOffer deal = dealGraderService.gradeDeal(user, metadata, platform, offerAmount, termYears, territory);
+            DealOffer deal = dealGraderService.gradeDeal(user, metadata, request.getPlatform(),
+                    request.getOfferAmount(), request.getTermYears(), request.getTerritory());
 
             String description = dealGraderService.getGradeDescription(deal.getDealGrade());
             String color = dealGraderService.getGradeColor(deal.getDealGrade());
@@ -364,5 +367,56 @@ public class ValuationApiController {
         public void setAiInsights(String aiInsights) { this.aiInsights = aiInsights; }
         public boolean isAiEnabled() { return aiEnabled; }
         public void setAiEnabled(boolean aiEnabled) { this.aiEnabled = aiEnabled; }
+    }
+
+    /**
+     * JSON body for POST /api/v1/valuation/calculate (Phase 2, WS3).
+     * The Next.js frontend sends JSON; the old @RequestParam form contract
+     * returned 400 for every JSON call, so the valuation page could never
+     * calculate. Field names match what the page sends.
+     */
+    public static class CalculateValuationRequest {
+        private Long movieId;
+        private String genre;
+        private Integer runtimeMinutes;
+        private Integer releaseYear;
+        private String imdbId;
+
+        public Long getMovieId() { return movieId; }
+        public void setMovieId(Long movieId) { this.movieId = movieId; }
+        public String getGenre() { return genre; }
+        public void setGenre(String genre) { this.genre = genre; }
+        public Integer getRuntimeMinutes() { return runtimeMinutes; }
+        public void setRuntimeMinutes(Integer runtimeMinutes) { this.runtimeMinutes = runtimeMinutes; }
+        public Integer getReleaseYear() { return releaseYear; }
+        public void setReleaseYear(Integer releaseYear) { this.releaseYear = releaseYear; }
+        public String getImdbId() { return imdbId; }
+        public void setImdbId(String imdbId) { this.imdbId = imdbId; }
+    }
+
+    /**
+     * JSON body for POST /api/v1/valuation/grade-deal (Phase 2, WS3).
+     * Same @RequestParam → JSON fix as above. The page now sends the
+     * filmMetadataId from the calculated valuation results plus explicit
+     * term years and territory (the old page sent free-text "terms" and
+     * "amount", which no backend field ever accepted).
+     */
+    public static class GradeDealRequest {
+        private Long filmMetadataId;
+        private String platform;
+        private BigDecimal offerAmount;
+        private Integer termYears;
+        private String territory;
+
+        public Long getFilmMetadataId() { return filmMetadataId; }
+        public void setFilmMetadataId(Long filmMetadataId) { this.filmMetadataId = filmMetadataId; }
+        public String getPlatform() { return platform; }
+        public void setPlatform(String platform) { this.platform = platform; }
+        public BigDecimal getOfferAmount() { return offerAmount; }
+        public void setOfferAmount(BigDecimal offerAmount) { this.offerAmount = offerAmount; }
+        public Integer getTermYears() { return termYears; }
+        public void setTermYears(Integer termYears) { this.termYears = termYears; }
+        public String getTerritory() { return territory; }
+        public void setTerritory(String territory) { this.territory = territory; }
     }
 }

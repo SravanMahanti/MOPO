@@ -1,7 +1,7 @@
 import { useAuthStore } from "@/stores/auth-store";
 import type { ApiResponse, User } from "@/lib/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
 
 /**
  * Phase 1 — single auth transport: HttpOnly SameSite=Lax cookies.

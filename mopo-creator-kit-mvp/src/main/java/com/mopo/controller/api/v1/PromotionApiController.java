@@ -66,14 +66,16 @@ public class PromotionApiController {
     @PostMapping
     @Operation(summary = "Create a new promotion")
     public ResponseEntity<ApiResponse<PromotionDto>> createPromotion(
-            @RequestParam String title,
-            @RequestParam String description,
-            @RequestParam(required = false) String imageUrl,
-            @RequestParam(required = false) String videoUrl,
+            @RequestBody PromotionForm form,
             Authentication authentication) {
         try {
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
-            Promotion promotion = new Promotion(title, description, imageUrl, videoUrl);
+            if (form == null || form.getTitle() == null || form.getTitle().isBlank()
+                    || form.getDescription() == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("title and description are required"));
+            }
+            Promotion promotion = new Promotion(form.getTitle(), form.getDescription(),
+                    form.getImageUrl(), form.getVideoUrl());
             promotion.setOwner(user);
             Promotion saved = promotionRepository.save(promotion);
             return ResponseEntity.ok(ApiResponse.ok(PromotionDto.from(saved), "Promotion created successfully."));
@@ -87,10 +89,7 @@ public class PromotionApiController {
     @Operation(summary = "Update an existing promotion")
     public ResponseEntity<ApiResponse<PromotionDto>> updatePromotion(
             @PathVariable Long id,
-            @RequestParam String title,
-            @RequestParam String description,
-            @RequestParam(required = false) String imageUrl,
-            @RequestParam(required = false) String videoUrl,
+            @RequestBody PromotionForm form,
             Authentication authentication) {
         try {
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
@@ -98,12 +97,16 @@ public class PromotionApiController {
             if (promotionOpt.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
+            if (form == null || form.getTitle() == null || form.getTitle().isBlank()
+                    || form.getDescription() == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("title and description are required"));
+            }
 
             Promotion promotion = promotionOpt.get();
-            promotion.setTitle(title);
-            promotion.setDescription(description);
-            promotion.setImageUrl(imageUrl);
-            promotion.setVideoUrl(videoUrl);
+            promotion.setTitle(form.getTitle());
+            promotion.setDescription(form.getDescription());
+            promotion.setImageUrl(form.getImageUrl());
+            promotion.setVideoUrl(form.getVideoUrl());
             Promotion updated = promotionRepository.save(promotion);
 
             return ResponseEntity.ok(ApiResponse.ok(PromotionDto.from(updated), "Promotion updated successfully."));
@@ -131,5 +134,26 @@ public class PromotionApiController {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to delete promotion: " + e.getMessage()));
         }
+    }
+
+    /**
+     * JSON body for POST / PUT /api/v1/promotions (Phase 2, WS3). Field
+     * names match the Next.js promotions form; the old @RequestParam
+     * contract returned 400 for every JSON call from the page.
+     */
+    public static class PromotionForm {
+        private String title;
+        private String description;
+        private String imageUrl;
+        private String videoUrl;
+
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+        public String getDescription() { return description; }
+        public void setDescription(String description) { this.description = description; }
+        public String getImageUrl() { return imageUrl; }
+        public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+        public String getVideoUrl() { return videoUrl; }
+        public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
     }
 }

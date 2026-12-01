@@ -39,7 +39,8 @@ export default function ValuationPage() {
   const [releaseYear, setReleaseYear] = useState("2025");
   const [imdbId, setImdbId] = useState("");
 
-  const [dealTerms, setDealTerms] = useState("");
+  const [dealTermYears, setDealTermYears] = useState("5");
+  const [dealTerritory, setDealTerritory] = useState("North America");
   const [dealAmount, setDealAmount] = useState("");
   const [dealPlatform, setDealPlatform] = useState("");
 
@@ -53,12 +54,18 @@ export default function ValuationPage() {
       }),
   });
 
+  // The backend grades a deal against a film (filmMetadataId from a
+  // calculated valuation), not against free-text terms — the old
+  // {terms, amount, platform} body was rejected with a 400 (Phase 2, WS3).
+  const filmMetadataId = valuationMutation.data?.data?.results?.[0]?.filmMetadataId;
   const dealMutation = useMutation({
     mutationFn: () =>
       api.post<ApiResponse<any>>("/api/v1/valuation/grade-deal", {
-        terms: dealTerms,
-        amount: Number(dealAmount),
+        filmMetadataId,
         platform: dealPlatform,
+        offerAmount: Number(dealAmount),
+        termYears: Number(dealTermYears),
+        territory: dealTerritory,
       }),
   });
 
@@ -71,16 +78,18 @@ export default function ValuationPage() {
   const dealGrade = dealMutation.data?.data;
   const history = historyData?.data ?? [];
 
-  const platformData = valuation?.platformBreakdown ?? [];
+  // The backend returns `results[]` (one row per platform), not a
+  // platformBreakdown object — the chart reads these fields directly.
+  const platformData = valuation?.results ?? [];
 
   const historyColumns = [
-    { key: "date", header: "Date" },
-    { key: "genre", header: "Genre" },
+    { key: "createdAt", header: "Date", render: (r: any) => r.createdAt ? new Date(r.createdAt).toLocaleDateString() : "—" },
     { key: "platform", header: "Platform" },
-    { key: "estimatedValue", header: "Est. Value", render: (r: any) => `$${(r.estimatedValue ?? 0).toLocaleString()}` },
-    { key: "grade", header: "Grade", render: (r: any) => (
-      <Badge variant={r.grade === "A" || r.grade === "A+" ? "success" : r.grade === "B" ? "accent" : "warning"}>
-        {r.grade}
+    { key: "territory", header: "Territory" },
+    { key: "offerAmount", header: "Offer", render: (r: any) => `$${(r.offerAmount ?? 0).toLocaleString()}` },
+    { key: "dealGrade", header: "Grade", render: (r: any) => (
+      <Badge variant={r.dealGrade === "A" || r.dealGrade === "A+" ? "success" : r.dealGrade === "B" ? "accent" : "warning"}>
+        {r.dealGrade}
       </Badge>
     )},
   ];
@@ -169,17 +178,20 @@ export default function ValuationPage() {
                 <label className="text-sm font-medium text-[var(--mopo-text-primary)]">Deal Amount ($)</label>
                 <Input type="number" value={dealAmount} onChange={(e) => setDealAmount(e.target.value)} placeholder="500000" />
               </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-[var(--mopo-text-primary)]">Deal Terms</label>
-                <textarea
-                  value={dealTerms}
-                  onChange={(e) => setDealTerms(e.target.value)}
-                  placeholder="Describe the key terms of the deal..."
-                  rows={3}
-                  className="flex w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-4 py-2 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)]">Term (years)</label>
+                  <Input type="number" value={dealTermYears} onChange={(e) => setDealTermYears(e.target.value)} min={1} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)]">Territory</label>
+                  <Input value={dealTerritory} onChange={(e) => setDealTerritory(e.target.value)} placeholder="North America" />
+                </div>
               </div>
-              <Button onClick={() => dealMutation.mutate()} loading={dealMutation.isPending} className="w-full" variant="secondary">
+              {!filmMetadataId && (
+                <p className="text-xs text-[var(--mopo-muted)]">Calculate a valuation first — the deal is graded against that film.</p>
+              )}
+              <Button onClick={() => dealMutation.mutate()} loading={dealMutation.isPending} disabled={!filmMetadataId} className="w-full" variant="secondary">
                 <Award className="h-4 w-4" /> Grade Deal
               </Button>
               {dealMutation.isError && (
@@ -219,12 +231,12 @@ export default function ValuationPage() {
                   <div className="space-y-3 py-4">
                     <div className="text-center">
                       <p className="text-3xl font-extrabold text-emerald-400">
-                        ${(valuation.estimatedValue ?? 0).toLocaleString()}
+                        ${platformData.reduce((sum: number, r: any) => sum + (Number(r.maxValue) || 0), 0).toLocaleString()}
                       </p>
-                      <p className="text-sm text-[var(--mopo-muted)]">Estimated Market Value</p>
+                      <p className="text-sm text-[var(--mopo-muted)]">Total Estimated Value (max across platforms)</p>
                     </div>
-                    {valuation.insights && (
-                      <p className="text-sm text-[var(--mopo-text-secondary)] mt-4">{valuation.insights}</p>
+                    {valuation.aiSummary && (
+                      <p className="text-sm text-[var(--mopo-text-secondary)] mt-4">{valuation.aiSummary}</p>
                     )}
                   </div>
                 )}
@@ -248,22 +260,21 @@ export default function ValuationPage() {
                   <div
                     className="flex h-24 w-24 items-center justify-center rounded-full text-4xl font-extrabold"
                     style={{
-                      backgroundColor: `color-mix(in srgb, ${dealGrade.grade?.startsWith("A") ? "#10b981" : dealGrade.grade === "B" ? "var(--mopo-accent)" : "#ef4444"} 20%, transparent)`,
-                      color: dealGrade.grade?.startsWith("A") ? "#10b981" : dealGrade.grade === "B" ? "var(--mopo-accent)" : "#ef4444",
+                      backgroundColor: `color-mix(in srgb, ${dealGrade.gradeColor ?? (dealGrade.dealGrade?.startsWith("A") ? "#10b981" : dealGrade.dealGrade === "B" ? "var(--mopo-accent)" : "#ef4444")} 20%, transparent)`,
+                      color: dealGrade.gradeColor ?? (dealGrade.dealGrade?.startsWith("A") ? "#10b981" : dealGrade.dealGrade === "B" ? "var(--mopo-accent)" : "#ef4444"),
                     }}
                   >
-                    {dealGrade.grade}
+                    {dealGrade.dealGrade}
                   </div>
                   <div>
-                    <p className="text-lg font-bold text-[var(--mopo-text-primary)]">{dealGrade.summary ?? "Deal Assessment"}</p>
-                    <p className="text-sm text-[var(--mopo-text-secondary)]">Confidence: {dealGrade.confidence ?? 0}%</p>
+                    <p className="text-lg font-bold text-[var(--mopo-text-primary)]">{dealGrade.gradeDescription ?? "Deal Assessment"}</p>
                   </div>
                 </div>
-                {dealGrade.insights && (
+                {dealGrade.aiInsights && (
                   <div className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-white/5 p-4">
                     <div className="flex items-start gap-2">
                       <Sparkles className="h-4 w-4 mt-0.5 text-[var(--mopo-accent)]" />
-                      <p className="text-sm text-[var(--mopo-text-secondary)]">{dealGrade.insights}</p>
+                      <p className="text-sm text-[var(--mopo-text-secondary)]">{dealGrade.aiInsights}</p>
                     </div>
                   </div>
                 )}

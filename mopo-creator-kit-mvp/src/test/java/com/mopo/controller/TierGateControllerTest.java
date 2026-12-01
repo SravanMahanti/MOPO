@@ -8,6 +8,7 @@ import com.mopo.repository.UserSubscriptionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -109,8 +110,8 @@ class TierGateControllerTest {
     @WithMockUser(username = "free@mopo.com", roles = "B2B_USER")
     void freeUserGets402OnValuationCalculate() throws Exception {
         mockMvc.perform(post("/api/v1/valuation/calculate").with(csrf())
-                        .param("genre", "Drama")
-                        .param("runtimeMinutes", "120"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"genre\": \"Drama\", \"runtimeMinutes\": 120}"))
                 .andExpect(status().isPaymentRequired());
     }
 
@@ -118,8 +119,8 @@ class TierGateControllerTest {
     @WithMockUser(username = "pro@mopo.com", roles = "B2B_USER")
     void proUserPassesValuationCalculateGate() throws Exception {
         mockMvc.perform(post("/api/v1/valuation/calculate").with(csrf())
-                        .param("genre", "Drama")
-                        .param("runtimeMinutes", "120"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"genre\": \"Drama\", \"runtimeMinutes\": 120}"))
                 .andExpect(status().isOk());
     }
 
@@ -127,11 +128,8 @@ class TierGateControllerTest {
     @WithMockUser(username = "free@mopo.com", roles = "B2B_USER")
     void freeUserGets402OnGradeDeal() throws Exception {
         mockMvc.perform(post("/api/v1/valuation/grade-deal").with(csrf())
-                        .param("filmMetadataId", "1")
-                        .param("platform", "Netflix")
-                        .param("offerAmount", "100000")
-                        .param("termYears", "5")
-                        .param("territory", "US"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"filmMetadataId\": 1, \"platform\": \"Netflix\", \"offerAmount\": 100000, \"termYears\": 5, \"territory\": \"US\"}"))
                 .andExpect(status().isPaymentRequired());
     }
 

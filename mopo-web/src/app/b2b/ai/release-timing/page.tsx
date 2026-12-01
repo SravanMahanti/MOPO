@@ -16,26 +16,33 @@ interface Movie {
   id: string;
   title: string;
   releaseDate: string;
+  genre?: string;
 }
 
+/**
+ * Shape of POST /api/v1/release-timing/analyze's `data` (Phase 2, WS3):
+ * the page used to expect optimalReleaseDate / recommendedWindows /
+ * competitionAnalysis / seasonalFactors, which the backend never
+ * returned. The real result is recommendedDates (best first by score),
+ * avoidDates, competingReleases and a seasonalInsight string.
+ */
 interface ReleaseTimingResponse {
-  movieId: string;
-  movieTitle: string;
-  recommendedWindows: Array<{
-    window: string;
-    confidence: number;
+  recommendedDates: Array<{
+    date: string;
+    score: number;
+    reasoning: string;
+  }>;
+  avoidDates: Array<{
+    date: string;
     reason: string;
   }>;
-  competitionAnalysis: {
-    majorReleases: string[];
-    lowCompetitionPeriods: string[];
-  };
-  seasonalFactors: {
-    season: string;
-    impact: string;
-    recommendation: string;
-  }[];
-  optimalReleaseDate: string;
+  competingReleases: Array<{
+    title: string;
+    date: string;
+    genre: string;
+    riskLevel: string;
+  }>;
+  seasonalInsight: string;
 }
 
 const container = {
@@ -51,10 +58,6 @@ const item = {
 export default function ReleaseTimingPage() {
   const [selectedMovieId, setSelectedMovieId] = useState<string>('');
   const [selectedMarkets, setSelectedMarkets] = useState<string[]>([]);
-  const [budgetRange, setBudgetRange] = useState<{ min: number; max: number }>({
-    min: 0,
-    max: 100,
-  });
 
   // Fetch available movies
   const { data: moviesData, isLoading: moviesLoading, error: moviesError } = useQuery({
@@ -67,15 +70,24 @@ export default function ReleaseTimingPage() {
     },
   });
 
-  // Release timing analysis mutation
+  // Release timing analysis mutation. The backend takes the movie's
+  // title/genre plus a single region — it never took movieId,
+  // targetMarkets or budgetRange, so those are not sent (Phase 2, WS3).
+  // The first selected market is the region; the backend defaults it
+  // to GLOBAL when blank. The response is {success, data}, unwrapped
+  // here so the results section reads the result directly.
   const { mutate: analyzeReleaseTiming, isPending, data: analysisData, error } = useMutation({
     mutationFn: async () => {
-      const response = await api.post<ReleaseTimingResponse>('/api/v1/release-timing/analyze', {
-        movieId: selectedMovieId,
-        targetMarkets: selectedMarkets,
-        budgetRange,
-      });
-      return response;
+      const selectedMovie = moviesData?.find((m) => String(m.id) === selectedMovieId);
+      const response = await api.post<{ success: boolean; data: ReleaseTimingResponse }>(
+        '/api/v1/release-timing/analyze',
+        {
+          movieTitle: selectedMovie?.title,
+          genre: selectedMovie?.genre ?? '',
+          region: selectedMarkets[0] ?? 'GLOBAL',
+        }
+      );
+      return response.data;
     },
   });
 
@@ -186,33 +198,6 @@ export default function ReleaseTimingPage() {
                     </div>
                   </div>
 
-                  {/* Budget Range */}
-                  <div>
-                    <label className="block text-sm font-medium text-[var(--mopo-text-primary)] mb-2">
-                      Budget Range ($ Millions)
-                    </label>
-                    <div className="space-y-2">
-                      <input
-                        type="number"
-                        value={budgetRange.min}
-                        onChange={(e) =>
-                          setBudgetRange({ ...budgetRange, min: Number(e.target.value) })
-                        }
-                        placeholder="Min"
-                        className="w-full px-3 py-2 border border-[var(--mopo-border)] rounded-lg bg-[var(--mopo-input-bg)] text-[var(--mopo-text-primary)]"
-                      />
-                      <input
-                        type="number"
-                        value={budgetRange.max}
-                        onChange={(e) =>
-                          setBudgetRange({ ...budgetRange, max: Number(e.target.value) })
-                        }
-                        placeholder="Max"
-                        className="w-full px-3 py-2 border border-[var(--mopo-border)] rounded-lg bg-[var(--mopo-input-bg)] text-[var(--mopo-text-primary)]"
-                      />
-                    </div>
-                  </div>
-
                   <Button
                     onClick={() => analyzeReleaseTiming()}
                     disabled={!selectedMovieId || selectedMarkets.length === 0 || isPending}
@@ -264,11 +249,12 @@ export default function ReleaseTimingPage() {
               </Card>
             ) : (
               <motion.div variants={container} initial="hidden" animate="show" className="space-y-6">
-                {/* Optimal Release Date */}
+                {/* Optimal Release Date — the first recommended date is the
+                    best-scoring one (the backend lists them best first). */}
                 <motion.div variants={item}>
                   <StatCard
                     label="Optimal Release Date"
-                    value={analysisData.optimalReleaseDate}
+                    value={analysisData.recommendedDates[0]?.date ?? '—'}
                     icon={Calendar}
                     className="bg-[var(--mopo-primary)] text-white"
                   />
@@ -283,32 +269,57 @@ export default function ReleaseTimingPage() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {analysisData.recommendedWindows.map((window, idx) => (
+                      {analysisData.recommendedDates.map((window, idx) => (
                         <div key={idx} className="p-3 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-bg-primary)]">
                           <div className="flex items-center justify-between mb-2">
                             <h4 className="font-medium text-[var(--mopo-text-primary)]">
-                              {window.window}
+                              {window.date}
                             </h4>
                             <Badge
                               variant={
-                                window.confidence > 0.7
+                                window.score > 0.7
                                   ? 'success'
-                                  : window.confidence > 0.4
+                                  : window.score > 0.4
                                     ? 'warning'
                                     : 'secondary'
                               }
                             >
-                              {Math.round(window.confidence * 100)}% Confidence
+                              {Math.round(window.score * 100)}% Confidence
                             </Badge>
                           </div>
                           <p className="text-sm text-[var(--mopo-text-secondary)]">
-                            {window.reason}
+                            {window.reasoning}
                           </p>
                         </div>
                       ))}
                     </CardContent>
                   </Card>
                 </motion.div>
+
+                {/* Dates to Avoid */}
+                {analysisData.avoidDates.length > 0 && (
+                  <motion.div variants={item}>
+                    <Card className="border-[var(--mopo-border)] bg-[var(--mopo-card-bg)]">
+                      <CardHeader>
+                        <CardTitle className="text-[var(--mopo-text-primary)]">
+                          Dates to Avoid
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-3">
+                        {analysisData.avoidDates.map((avoid, idx) => (
+                          <div key={idx} className="p-3 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-bg-primary)]">
+                            <h4 className="font-medium text-[var(--mopo-text-primary)] mb-1">
+                              {avoid.date}
+                            </h4>
+                            <p className="text-sm text-[var(--mopo-text-secondary)]">
+                              {avoid.reason}
+                            </p>
+                          </div>
+                        ))}
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                )}
 
                 {/* Competition Analysis */}
                 <motion.div variants={item}>
@@ -319,32 +330,19 @@ export default function ReleaseTimingPage() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      <div>
-                        <h4 className="font-medium text-[var(--mopo-text-primary)] mb-2">
-                          Major Releases to Avoid
-                        </h4>
+                      {analysisData.competingReleases.length === 0 ? (
+                        <p className="text-sm text-[var(--mopo-text-secondary)]">
+                          No competing releases found in this window.
+                        </p>
+                      ) : (
                         <div className="flex flex-wrap gap-2">
-                          {analysisData.competitionAnalysis.majorReleases.map((release, idx) => (
+                          {analysisData.competingReleases.map((release, idx) => (
                             <Badge key={idx} variant="secondary">
-                              {release}
+                              {release.title} · {release.date} · {release.riskLevel}
                             </Badge>
                           ))}
                         </div>
-                      </div>
-                      <div>
-                        <h4 className="font-medium text-[var(--mopo-text-primary)] mb-2">
-                          Low Competition Periods
-                        </h4>
-                        <div className="flex flex-wrap gap-2">
-                          {analysisData.competitionAnalysis.lowCompetitionPeriods.map(
-                            (period, idx) => (
-                              <Badge key={idx} variant="default">
-                                {period}
-                              </Badge>
-                            )
-                          )}
-                        </div>
-                      </div>
+                      )}
                     </CardContent>
                   </Card>
                 </motion.div>
@@ -358,19 +356,9 @@ export default function ReleaseTimingPage() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {analysisData.seasonalFactors.map((factor, idx) => (
-                        <div key={idx} className="p-3 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-bg-primary)]">
-                          <h4 className="font-medium text-[var(--mopo-text-primary)] mb-1">
-                            {factor.season}
-                          </h4>
-                          <p className="text-sm text-[var(--mopo-text-secondary)] mb-2">
-                            {factor.impact}
-                          </p>
-                          <p className="text-sm font-medium text-[var(--mopo-accent)]">
-                            {factor.recommendation}
-                          </p>
-                        </div>
-                      ))}
+                      <p className="text-sm text-[var(--mopo-text-secondary)]">
+                        {analysisData.seasonalInsight}
+                      </p>
                     </CardContent>
                   </Card>
                 </motion.div>
