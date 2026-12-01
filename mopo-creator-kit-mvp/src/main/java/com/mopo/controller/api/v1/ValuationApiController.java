@@ -8,6 +8,7 @@ import com.mopo.repository.UserRepository;
 import com.mopo.repository.ValuationResultRepository;
 import com.mopo.service.AiValuationService;
 import com.mopo.service.DealGraderService;
+import com.mopo.service.TierGateService;
 import com.mopo.service.ValuationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ public class ValuationApiController {
     private final ValuationService valuationService;
     private final AiValuationService aiValuationService;
     private final DealGraderService dealGraderService;
+    private final TierGateService tierGateService;
     private final UserRepository userRepository;
     private final FilmMetadataRepository filmMetadataRepository;
     private final DealOfferRepository dealOfferRepository;
@@ -38,6 +40,7 @@ public class ValuationApiController {
     public ValuationApiController(ValuationService valuationService,
                                   AiValuationService aiValuationService,
                                   DealGraderService dealGraderService,
+                                  TierGateService tierGateService,
                                   UserRepository userRepository,
                                   FilmMetadataRepository filmMetadataRepository,
                                   DealOfferRepository dealOfferRepository,
@@ -45,6 +48,7 @@ public class ValuationApiController {
         this.valuationService = valuationService;
         this.aiValuationService = aiValuationService;
         this.dealGraderService = dealGraderService;
+        this.tierGateService = tierGateService;
         this.userRepository = userRepository;
         this.filmMetadataRepository = filmMetadataRepository;
         this.dealOfferRepository = dealOfferRepository;
@@ -54,11 +58,15 @@ public class ValuationApiController {
     @PostMapping("/calculate")
     @Operation(summary = "Calculate valuation for a movie")
     public ResponseEntity<ApiResponse<ValuationResponseData>> calculateValuation(
+            Authentication authentication,
             @RequestParam(required = false) Long movieId,
             @RequestParam String genre,
             @RequestParam Integer runtimeMinutes,
             @RequestParam(required = false) Integer releaseYear,
             @RequestParam(required = false) String imdbId) {
+        // PRO-only (plan flag ai_valuation): must run before the try block —
+        // the catch below would turn the gate's 402 into a 500.
+        tierGateService.requireAiValuation(authentication);
         try {
             if (movieId == null) {
                 movieId = 1L;
@@ -139,6 +147,9 @@ public class ValuationApiController {
             @RequestParam BigDecimal offerAmount,
             @RequestParam Integer termYears,
             @RequestParam String territory) {
+        // PRO-only (plan flag ai_valuation): must run before the try block —
+        // the catch below would turn the gate's 402 into a 500.
+        tierGateService.requireAiValuation(authentication);
         try {
             User user = userRepository.findByEmail(authentication.getName()).orElse(null);
             if (user == null) {

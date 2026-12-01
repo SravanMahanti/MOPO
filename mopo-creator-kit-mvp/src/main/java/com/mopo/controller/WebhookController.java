@@ -12,6 +12,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/webhooks")
 public class WebhookController {
 
+    // NOTE (Phase 1): this is the ONLY Stripe webhook endpoint. The duplicate
+    // /api/v1/webhooks/stripe controller was removed: the API security chain
+    // requires JWT authentication for /api/**, which Stripe cannot present,
+    // so that endpoint was unreachable. Stripe must be configured with this
+    // URL: POST /webhooks/stripe. Signature verification happens inside
+    // StripeService.handleWebhookEvent — there is no unverified handler.
+
     private static final Logger log = LoggerFactory.getLogger(WebhookController.class);
 
     private final StripeService stripeService;

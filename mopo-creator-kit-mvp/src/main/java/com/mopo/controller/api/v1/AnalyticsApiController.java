@@ -12,6 +12,7 @@ import com.mopo.repository.MovieRepository;
 import com.mopo.service.BoxOfficeService;
 import com.mopo.service.MovieTalkService;
 import com.mopo.service.PiracyDetectionService;
+import com.mopo.service.TierGateService;
 import com.mopo.service.TmdbService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,7 @@ public class AnalyticsApiController {
     private final PiracyDetectionService piracyDetectionService;
     private final MovieTalkService movieTalkService;
     private final TmdbService tmdbService;
+    private final TierGateService tierGateService;
     private final UserRepository userRepository;
     private final PromotionRepository promotionRepository;
     private final FanActivityRepository fanActivityRepository;
@@ -42,6 +44,7 @@ public class AnalyticsApiController {
                                   PiracyDetectionService piracyDetectionService,
                                   MovieTalkService movieTalkService,
                                   TmdbService tmdbService,
+                                  TierGateService tierGateService,
                                   UserRepository userRepository,
                                   PromotionRepository promotionRepository,
                                   FanActivityRepository fanActivityRepository,
@@ -50,6 +53,7 @@ public class AnalyticsApiController {
         this.piracyDetectionService = piracyDetectionService;
         this.movieTalkService = movieTalkService;
         this.tmdbService = tmdbService;
+        this.tierGateService = tierGateService;
         this.userRepository = userRepository;
         this.promotionRepository = promotionRepository;
         this.fanActivityRepository = fanActivityRepository;
@@ -59,11 +63,12 @@ public class AnalyticsApiController {
     @GetMapping("/dashboard")
     @Operation(summary = "Get B2B dashboard stats")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(Authentication authentication) {
+        // PRO-only (plan flag advanced_analytics): must run before the try
+        // block — the catch below would turn the gate's 402 into a 500.
+        // The gate also answers 401 when there is no authenticated user,
+        // replacing the manual check that used to be here.
+        tierGateService.requireAdvancedAnalytics(authentication);
         try {
-            if (authentication == null || !authentication.isAuthenticated()) {
-                return ResponseEntity.status(401)
-                        .body(ApiResponse.error("Authentication required"));
-            }
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
 
             Map<String, Object> dashboard = new HashMap<>();
