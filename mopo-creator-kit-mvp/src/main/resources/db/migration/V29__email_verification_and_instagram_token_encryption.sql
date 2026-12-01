@@ -1,6 +1,7 @@
 -- V29: Email verification (Phase 1) + Instagram token encryption at rest (Phase 1)
--- (Numbered V29 because V27 is the auth workstream's refresh_tokens table
--- and V28 is the Stripe workstream's processed_webhook_events table.)
+-- (Numbered V29 because V27 was the auth workstream's refresh_tokens table
+-- — since restored as V30 after the concurrent-V27 collision — and V28 is
+-- the Stripe workstream's processed_webhook_events table.)
 --
 -- users.email_verified records whether the address was confirmed via the
 -- verification link. Tokens are stored as SHA-256 hashes only.
