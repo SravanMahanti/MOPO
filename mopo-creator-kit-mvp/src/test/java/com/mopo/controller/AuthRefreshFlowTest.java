@@ -141,10 +141,13 @@ class AuthRefreshFlowTest {
 
     @Test
     void registerSetsCookies() throws Exception {
+        // NOTE (Workstream C merge): the password must satisfy the Phase 1
+        // registration policy (12+ chars, mixed case, digit, special) — the
+        // test's purpose is cookie-setting, not password strength.
         mockMvc.perform(post("/api/v1/auth/register")
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"New Fan\",\"email\":\"newfan@example.com\",\"password\":\"password123\",\"type\":\"b2c\"}"))
+                        .content("{\"name\":\"New Fan\",\"email\":\"newfan@example.com\",\"password\":\"Str0ng!Passw0rd\",\"type\":\"b2c\"}"))
                 .andExpect(status().isOk())
                 .andExpect(cookie().exists("mopo_token"))
                 .andExpect(cookie().exists("mopo_refresh"));

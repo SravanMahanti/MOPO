@@ -14,12 +14,13 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -58,6 +59,7 @@ class AuthApiControllerTest {
 
     private String registerJson(String email, String password, String ip) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
                         .header("X-Forwarded-For", ip)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -70,7 +72,8 @@ class AuthApiControllerTest {
 
     @Test
     void registerWithStrongPasswordSucceedsAndIsUnverified() throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/v1/auth/register")
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
                         .header("X-Forwarded-For", "10.0.0.1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -81,14 +84,16 @@ class AuthApiControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.user.emailVerified").value(false))
-                .andExpect(jsonPath("$.data.token").exists())
+                // Phase 1 auth transport: tokens travel in HttpOnly cookies,
+                // not in the JSON body (body token is null).
+                .andExpect(jsonPath("$.data.token").doesNotExist())
+                .andExpect(header().string("Set-Cookie", containsString("mopo_token=")))
                 .andReturn();
 
         // A verification token was issued for the new user.
         User user = userRepository.findByEmailIgnoreCase("new@example.com").orElseThrow();
         assertEquals(1, tokenRepository.count());
         assertFalse(user.isEmailVerified());
-        assertNotNull(result.getResponse().getContentAsString());
     }
 
     @Test
@@ -96,6 +101,7 @@ class AuthApiControllerTest {
         String[] weak = {"short", "alllowercase1!", "ALLUPPERCASE1!", "NoDigitsHere!!", "NoSpecial12345"};
         for (int i = 0; i < weak.length; i++) {
             mockMvc.perform(post("/api/v1/auth/register")
+                            .with(csrf())
                             .header("X-Forwarded-For", "10.0.0.2")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
@@ -118,6 +124,7 @@ class AuthApiControllerTest {
         // in reaching validation; the eleventh is rate-limited.
         for (int i = 0; i < 10; i++) {
             mockMvc.perform(post("/api/v1/auth/register")
+                            .with(csrf())
                             .header("X-Forwarded-For", "10.0.0.3")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(Map.of(
@@ -128,6 +135,7 @@ class AuthApiControllerTest {
                     .andExpect(status().isBadRequest());
         }
         mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
                         .header("X-Forwarded-For", "10.0.0.3")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -140,6 +148,7 @@ class AuthApiControllerTest {
 
         // A different IP is unaffected.
         mockMvc.perform(post("/api/v1/auth/register")
+                        .with(csrf())
                         .header("X-Forwarded-For", "10.0.0.4")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
@@ -182,6 +191,7 @@ class AuthApiControllerTest {
     void resendVerificationAlwaysSucceedsWithoutRevealingExistence() throws Exception {
         // Unknown email: still 200, generic message.
         mockMvc.perform(post("/api/v1/auth/resend-verification")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("email", "nobody@example.com"))))
                 .andExpect(status().isOk())
@@ -191,6 +201,7 @@ class AuthApiControllerTest {
         registerJson("resend@example.com", STRONG_PASSWORD, "10.0.0.6");
         assertEquals(1, tokenRepository.count());
         mockMvc.perform(post("/api/v1/auth/resend-verification")
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("email", "resend@example.com"))))
                 .andExpect(status().isOk());

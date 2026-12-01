@@ -12,7 +12,10 @@ import com.mopo.entity.User;
 import com.mopo.entity.UserRole;
 import com.mopo.repository.UserRepository;
 import com.mopo.security.JwtTokenProvider;
+import com.mopo.service.EmailVerificationService;
+import com.mopo.service.PasswordPolicy;
 import com.mopo.service.RefreshTokenService;
+import com.mopo.service.RegistrationRateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,6 +66,8 @@ public class AuthApiController {
     private final Environment environment;
     /** Must match the OAuth 2.0 Web client ID used by the frontend (JWT aud claim). Empty = skip check (dev only). */
     private final String googleWebClientId;
+    private final RegistrationRateLimiter registrationRateLimiter;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthApiController(AuthenticationManager authenticationManager,
                              JwtTokenProvider jwtTokenProvider,
@@ -74,7 +79,9 @@ public class AuthApiController {
                              RestTemplate restTemplate,
                              ObjectMapper objectMapper,
                              Environment environment,
-                             @Value("${google.web-client-id:}") String googleWebClientId) {
+                             @Value("${google.web-client-id:}") String googleWebClientId,
+                             RegistrationRateLimiter registrationRateLimiter,
+                             EmailVerificationService emailVerificationService) {
         this.authenticationManager = authenticationManager;
         this.jwtTokenProvider = jwtTokenProvider;
         this.refreshTokenService = refreshTokenService;
@@ -86,6 +93,8 @@ public class AuthApiController {
         this.objectMapper = objectMapper;
         this.environment = environment;
         this.googleWebClientId = googleWebClientId;
+        this.registrationRateLimiter = registrationRateLimiter;
+        this.emailVerificationService = emailVerificationService;
     }
 
     /**
@@ -172,8 +181,17 @@ public class AuthApiController {
 
     @PostMapping("/register")
     @Operation(summary = "Register a new user and return JWT tokens")
-    public ResponseEntity<ApiResponse<AuthResponse>> register(@RequestBody Map<String, String> request) {
+    public ResponseEntity<ApiResponse<AuthResponse>> register(@RequestBody Map<String, String> request,
+                                                              HttpServletRequest httpRequest) {
         try {
+            // Rate limiting is checked first: every attempt consumes budget,
+            // valid or not, so the endpoint cannot be probed for free.
+            String clientIp = clientIp(httpRequest);
+            if (!registrationRateLimiter.tryRegister(clientIp)) {
+                return ResponseEntity.status(429)
+                        .body(ApiResponse.error("Too many registration attempts. Please try again later."));
+            }
+
             String name = request.get("name");
             String email = request.get("email");
             String password = request.get("password");
@@ -194,6 +212,13 @@ public class AuthApiController {
             email = email.trim();
             name = name.trim();
 
+            // Server-side password rules (Phase 1). The message states the rules.
+            String passwordError = PasswordPolicy.validate(password).orElse(null);
+            if (passwordError != null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error(passwordError));
+            }
+
             boolean isB2b = "b2b".equals(type);
             if (isB2b && (companyName == null || companyName.trim().isEmpty())) {
                 return ResponseEntity.badRequest()
@@ -209,14 +234,72 @@ public class AuthApiController {
             User user = new User(name, email, passwordEncoder.encode(password), role, companyName);
             userRepository.save(user);
 
+            // Email verification (Phase 1): issue a token and ask the sender
+            // to deliver it. The sender is currently a logging stub — no mail
+            // provider is configured yet (see VerificationEmailSender).
+            // The account still receives auth cookies immediately with
+            // emailVerified=false; gating login on verification is an open
+            // product decision, not imposed here.
+            try {
+                emailVerificationService.createTokenAndSend(user);
+            } catch (Exception e) {
+                log.warn("Failed to issue verification email for {}: {}", email, e.getMessage());
+            }
+
             Authentication authentication = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(email, password));
 
-            return issueTokens(user, authentication, "Registration successful");
+            return issueTokens(user, authentication,
+                    "Registration successful. Please check your email to verify your account.");
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Registration failed: " + e.getMessage()));
         }
+    }
+
+    @GetMapping("/verify-email")
+    @Operation(summary = "Verify a user's email address with the token from the verification email")
+    public ResponseEntity<ApiResponse<UserDto>> verifyEmail(@RequestParam String token) {
+        Optional<User> verified = emailVerificationService.verifyToken(token);
+        if (verified.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Invalid or expired verification token"));
+        }
+        return ResponseEntity.ok(ApiResponse.ok(UserDto.from(verified.get()), "Email verified successfully"));
+    }
+
+    @PostMapping("/resend-verification")
+    @Operation(summary = "Re-send the email-verification link (always succeeds, to avoid revealing whether an email is registered)")
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> resendVerification(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        if (email != null && !email.isBlank()) {
+            userRepository.findByEmailIgnoreCase(email.trim()).ifPresent(user -> {
+                if (!user.isEmailVerified()) {
+                    try {
+                        emailVerificationService.createTokenAndSend(user);
+                    } catch (Exception e) {
+                        log.warn("Failed to re-send verification email for {}: {}", email, e.getMessage());
+                    }
+                }
+            });
+        }
+        return ResponseEntity.ok(ApiResponse.ok(Map.of("sent", true),
+                "If an unverified account exists for that email, a verification link has been sent."));
+    }
+
+    /**
+     * Client IP for rate limiting: first entry of X-Forwarded-For when behind
+     * a proxy (Render), otherwise the direct remote address.
+     */
+    private static String clientIp(HttpServletRequest request) {
+        if (request == null) {
+            return "unknown";
+        }
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     @PostMapping("/refresh")
@@ -328,6 +411,9 @@ public class AuthApiController {
                 if (user.getProvider() == null) {
                     user.setProvider("GOOGLE");
                     user.setProviderId(tokenInfo.getSub());
+                    if (tokenInfo.isVerified()) {
+                        user.setEmailVerified(true);
+                    }
                     userRepository.save(user);
                 }
             } else {
@@ -335,6 +421,8 @@ public class AuthApiController {
                 user = new User(name, email, null, UserRole.B2C_USER);
                 user.setProvider("GOOGLE");
                 user.setProviderId(tokenInfo.getSub());
+                // Google already verified this address (verified_email=true).
+                user.setEmailVerified(tokenInfo.isVerified());
                 userRepository.save(user);
                 log.info("Created new user via Google OAuth: {}", email);
             }
