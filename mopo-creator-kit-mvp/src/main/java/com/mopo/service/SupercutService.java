@@ -30,33 +30,20 @@ import java.util.regex.Pattern;
 public class SupercutService {
 
     private static final Logger logger = LoggerFactory.getLogger(SupercutService.class);
-    private static final String OUTPUT_DIR = System.getProperty("java.io.tmpdir") + "/mopo-supercuts/";
-    private static final String DOWNLOAD_DIR = System.getProperty("java.io.tmpdir") + "/mopo-downloads/";
-    
+    private final SupercutRepository supercutRepository;
+    private final InstagramService instagramService;
+    private final SupercutStoragePort storage;
+
+    public SupercutService(SupercutRepository supercutRepository, InstagramService instagramService,
+                           SupercutStoragePort storage) {
+        this.supercutRepository = supercutRepository;
+        this.instagramService = instagramService;
+        this.storage = storage;
+    }
     // YouTube URL patterns
     private static final Pattern YOUTUBE_PATTERN = Pattern.compile(
         "(?:https?://)?(?:www\\.)?(?:youtube\\.com/watch\\?v=|youtu\\.be/)([a-zA-Z0-9_-]{11})"
     );
-
-    private final SupercutRepository supercutRepository;
-    private final InstagramService instagramService;
-
-    public SupercutService(SupercutRepository supercutRepository, InstagramService instagramService) {
-        this.supercutRepository = supercutRepository;
-        this.instagramService = instagramService;
-        
-        // Create output directory if it doesn't exist
-        File dir = new File(OUTPUT_DIR);
-        if (!dir.exists()) {
-            dir.mkdirs();
-        }
-        
-        // Create download directory for YouTube videos
-        File downloadDir = new File(DOWNLOAD_DIR);
-        if (!downloadDir.exists()) {
-            downloadDir.mkdirs();
-        }
-    }
 
     /**
      * Check if a URL is a YouTube URL
@@ -100,7 +87,7 @@ public class SupercutService {
             throw new IllegalArgumentException("Invalid YouTube video ID format");
         }
 
-        String outputPath = DOWNLOAD_DIR + videoId + ".mp4";
+        String outputPath = storage.downloadPath(videoId + ".mp4").toString();
         
         // Check if already downloaded
         File existingFile = new File(outputPath);
@@ -252,7 +239,7 @@ public class SupercutService {
     private String processVideoWithFFmpeg(String inputUrl, Integer startSeconds, Integer endSeconds) 
             throws IOException, InterruptedException {
         String outputFileName = UUID.randomUUID().toString() + ".mp4";
-        String outputPath = OUTPUT_DIR + outputFileName;
+        String outputPath = storage.renderedVideoPath(outputFileName).toString();
         
         // Format time as HH:MM:SS
         String startTime = formatTime(startSeconds);
@@ -376,7 +363,8 @@ public class SupercutService {
 
     /**
      * Resolve the processed MP4 on disk for secure streaming to the browser.
-     * Rejects paths outside {@link #OUTPUT_DIR} to prevent path traversal.
+     * Rejects paths outside the storage port's rendered-video directory to
+     * prevent path traversal.
      * Remote URLs are not returned here — the UI should use the URL directly.
      */
     public Optional<Resource> getProcessedVideoResource(Long supercutId) {
@@ -391,7 +379,7 @@ public class SupercutService {
         if (stored.startsWith("http://") || stored.startsWith("https://")) {
             return Optional.empty();
         }
-        Path baseDir = Path.of(OUTPUT_DIR).toAbsolutePath().normalize();
+        Path baseDir = storage.renderedVideoDirectory().toAbsolutePath().normalize();
         Path filePath = Path.of(stored).toAbsolutePath().normalize();
         if (!filePath.startsWith(baseDir)) {
             logger.warn("Blocked processed video path outside output dir for supercut {}: {}", supercutId, stored);

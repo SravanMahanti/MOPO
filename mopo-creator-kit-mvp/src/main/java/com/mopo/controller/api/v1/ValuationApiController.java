@@ -6,6 +6,7 @@ import com.mopo.repository.DealOfferRepository;
 import com.mopo.repository.FilmMetadataRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.repository.ValuationResultRepository;
+import com.mopo.service.AiUsageMeteringService;
 import com.mopo.service.AiValuationService;
 import com.mopo.service.DealGraderService;
 import com.mopo.service.TierGateService;
@@ -32,6 +33,7 @@ public class ValuationApiController {
     private final AiValuationService aiValuationService;
     private final DealGraderService dealGraderService;
     private final TierGateService tierGateService;
+    private final AiUsageMeteringService meteringService;
     private final UserRepository userRepository;
     private final FilmMetadataRepository filmMetadataRepository;
     private final DealOfferRepository dealOfferRepository;
@@ -41,6 +43,7 @@ public class ValuationApiController {
                                   AiValuationService aiValuationService,
                                   DealGraderService dealGraderService,
                                   TierGateService tierGateService,
+                                  AiUsageMeteringService meteringService,
                                   UserRepository userRepository,
                                   FilmMetadataRepository filmMetadataRepository,
                                   DealOfferRepository dealOfferRepository,
@@ -49,6 +52,7 @@ public class ValuationApiController {
         this.aiValuationService = aiValuationService;
         this.dealGraderService = dealGraderService;
         this.tierGateService = tierGateService;
+        this.meteringService = meteringService;
         this.userRepository = userRepository;
         this.filmMetadataRepository = filmMetadataRepository;
         this.dealOfferRepository = dealOfferRepository;
@@ -67,6 +71,14 @@ public class ValuationApiController {
         // PRO-only (plan flag ai_valuation): must run before the try block —
         // the catch below would turn the gate's 402 into a 500.
         tierGateService.requireAiValuation(authentication);
+        // Metered: the monthly AI cap (429) is also checked before the try
+        // block, for the same reason. The tier gate above already resolved
+        // the user, so this lookup cannot fail for a gated caller.
+        User meteredUser = userRepository.findByEmail(authentication.getName()).orElse(null);
+        if (meteredUser == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
+        }
+        meteringService.requireAllowance(meteredUser, AiFeature.VALUATION_CALCULATION);
         try {
             if (movieId == null) {
                 movieId = 1L;
@@ -81,6 +93,12 @@ public class ValuationApiController {
 
             String aiSummary = aiValuationService.generateValuationSummary(
                     results, genre, runtimeMinutes, releaseYear);
+
+            // Record only when a real provider served the summary; the
+            // rule-based fallback (no provider configured) costs nothing.
+            if (aiValuationService.isAiEnabled()) {
+                meteringService.recordUsage(meteredUser, AiFeature.VALUATION_CALCULATION);
+            }
 
             ValuationResponseData data = new ValuationResponseData();
             data.setResults(resultDtos);
@@ -150,11 +168,14 @@ public class ValuationApiController {
         // PRO-only (plan flag ai_valuation): must run before the try block —
         // the catch below would turn the gate's 402 into a 500.
         tierGateService.requireAiValuation(authentication);
+        // Metered (429), also before the try block, same reason as above.
+        User meteredUser = userRepository.findByEmail(authentication.getName()).orElse(null);
+        if (meteredUser == null) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
+        }
+        meteringService.requireAllowance(meteredUser, AiFeature.DEAL_GRADING);
         try {
-            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
-            if (user == null) {
-                return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
-            }
+            User user = meteredUser;
 
             FilmMetadata metadata = filmMetadataRepository.findById(filmMetadataId).orElse(null);
             if (metadata == null) {
@@ -176,6 +197,12 @@ public class ValuationApiController {
             String aiInsights = aiValuationService.analyzeDeal(deal, valuations, genre, runtime, releaseYr);
             deal.setAiInsights(aiInsights);
             dealOfferRepository.save(deal);
+
+            // Record only when a real provider served the analysis; the
+            // rule-based fallback (no provider configured) costs nothing.
+            if (aiValuationService.isAiEnabled()) {
+                meteringService.recordUsage(meteredUser, AiFeature.DEAL_GRADING);
+            }
 
             DealGradeResponseData data = new DealGradeResponseData();
             data.setDealId(deal.getId());

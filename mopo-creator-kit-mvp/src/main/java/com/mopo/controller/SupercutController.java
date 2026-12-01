@@ -214,12 +214,18 @@ public class SupercutController {
 
     /**
      * AI-powered video analysis endpoint — returns clip suggestions fragment via HTMX.
+     * Metered per user like the API endpoint (see SmartSupercutService):
+     * a capped user gets a 429 here too. This route is deleted in the
+     * Thymeleaf → Next.js migration (Workstream 3); until then it must
+     * not be an unmetered bypass around the API cap.
      */
     @PostMapping("/analyze")
     public String analyzeVideo(@RequestParam String videoUrl,
                                 @RequestParam(required = false) Long promotionId,
+                                Authentication authentication,
                                 Model model) {
-        List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId);
+        User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+        List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId, user);
         model.addAttribute("suggestions", suggestions);
         return "b2b/fragments/clip-suggestions";
     }

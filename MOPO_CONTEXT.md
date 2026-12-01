@@ -17,7 +17,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Spring Boot 3.2, Java 17
 - Spring Data JPA + Hibernate (`validate` mode — no accidental DDL)
 - PostgreSQL 16 (prod), H2 (tests)
-- Flyway migrations V1–V33
+- Flyway migrations V1–V34 (V34: AI usage metering records, Phase 2 WS2)
 - Dual Spring Security: form login (Thymeleaf) + stateless JWT for `/api/**`
 - Maven 3, SpringDoc OpenAPI / Swagger UI
 

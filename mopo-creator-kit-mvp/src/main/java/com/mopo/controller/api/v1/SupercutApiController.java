@@ -154,10 +154,20 @@ public class SupercutApiController {
     @Operation(summary = "AI-powered video analysis for clip suggestions")
     public ResponseEntity<ApiResponse<List<ClipSuggestion>>> analyzeVideo(
             @RequestParam String videoUrl,
-            @RequestParam(required = false) Long promotionId) {
+            @RequestParam(required = false) Long promotionId,
+            Authentication authentication) {
         try {
-            List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId);
+            // Metered per user: the cap is enforced inside the service before
+            // any provider call is spent, so a capped user gets 429 here.
+            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+            if (user == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
+            }
+            List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId, user);
             return ResponseEntity.ok(ApiResponse.ok(suggestions));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            // Metering cap (429) — must propagate, not become a 500.
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Video analysis failed: " + e.getMessage()));
