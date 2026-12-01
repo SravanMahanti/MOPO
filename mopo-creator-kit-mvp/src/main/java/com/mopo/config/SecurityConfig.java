@@ -19,6 +19,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,7 +56,13 @@ public class SecurityConfig {
         http
             .securityMatcher("/api/**")
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(AbstractHttpConfigurer::disable)
+            // Phase 1: single auth transport is the HttpOnly cookie, so the API chain
+            // needs CSRF protection. CookieCsrfTokenRepository issues a readable
+            // XSRF-TOKEN cookie; the web client sends it back as X-XSRF-TOKEN.
+            // Login/register/refresh are covered too (login CSRF); the frontend
+            // fetches a token first via GET /api/v1/auth/csrf.
+            .csrf(csrf -> csrf
+                    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)

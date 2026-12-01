@@ -1,17 +1,83 @@
 import { useAuthStore } from "@/stores/auth-store";
+import type { ApiResponse, User } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8081";
+
+/**
+ * Phase 1 — single auth transport: HttpOnly SameSite=Lax cookies.
+ * The backend sets `mopo_token` (access) + `mopo_refresh` (refresh) cookies;
+ * the browser sends them automatically (credentials: "include"). No token is
+ * ever stored in localStorage and no Authorization header is sent — Bearer
+ * auth no longer exists server-side. State-changing requests carry the CSRF
+ * token as X-XSRF-TOKEN (fetched from GET /api/v1/auth/csrf when needed).
+ */
 
 interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
 
-function getAuthHeaders(): HeadersInit {
-  if (typeof window === "undefined") {
-    return {};
+/** Endpoints that must never trigger a refresh-and-retry (they are the login flow itself). */
+const NO_REFRESH_ENDPOINTS = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/register",
+  "/api/v1/auth/google",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/csrf",
+];
+
+function getXsrfTokenFromCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/** Fetch a CSRF token (also sets the XSRF-TOKEN cookie) if we don't have one yet. */
+async function ensureCsrfToken(): Promise<string | null> {
+  const fromCookie = getXsrfTokenFromCookie();
+  if (fromCookie) return fromCookie;
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/auth/csrf`, { credentials: "include" });
+    if (!res.ok) return getXsrfTokenFromCookie();
+    const body = (await res.json().catch(() => null)) as ApiResponse<{ csrfToken: string }> | null;
+    return body?.data?.csrfToken ?? getXsrfTokenFromCookie();
+  } catch {
+    return null;
   }
-  const token = useAuthStore.getState().token;
-  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** One shared in-flight refresh so parallel 401s don't rotate the token twice. */
+let refreshInFlight: Promise<boolean> | null = null;
+
+async function tryRefresh(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const csrf = await ensureCsrfToken();
+        const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            ...(csrf ? { "X-XSRF-TOKEN": csrf } : {}),
+          },
+        });
+        return res.ok;
+      } catch {
+        return false;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+  return refreshInFlight;
+}
+
+function sessionExpired(): Error {
+  if (typeof window !== "undefined") {
+    useAuthStore.getState().clearAuth();
+    window.location.href = "/auth/login";
+  }
+  return new Error("Session expired. Please log in again.");
 }
 
 class ApiClient {
@@ -21,7 +87,7 @@ class ApiClient {
     this.baseUrl = baseUrl;
   }
 
-  private async request<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+  private async request<T>(endpoint: string, options: FetchOptions = {}, _retried = false): Promise<T> {
     const { params, ...fetchOptions } = options;
 
     let url = `${this.baseUrl}${endpoint}`;
@@ -34,17 +100,19 @@ class ApiClient {
       if (qs) url += `?${qs}`;
     }
 
-    const authHeaders = getAuthHeaders();
+    const method = (fetchOptions.method ?? "GET").toString().toUpperCase();
+    const isMutation = method !== "GET" && method !== "HEAD" && method !== "OPTIONS";
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (isMutation) {
+      const csrf = await ensureCsrfToken();
+      if (csrf) headers["X-XSRF-TOKEN"] = csrf;
+    }
 
     const response = await fetch(url, {
       ...fetchOptions,
       credentials: "include",
       redirect: "follow",
-      headers: {
-        "Content-Type": "application/json",
-        ...authHeaders,
-        ...fetchOptions.headers,
-      },
+      headers: { ...headers, ...fetchOptions.headers },
     });
 
     const contentType = response.headers.get("content-type") ?? "";
@@ -59,12 +127,20 @@ class ApiClient {
         ? await response.json().catch(() => ({ error: response.statusText }))
         : { error: response.statusText };
 
-      if (response.status === 401 || response.status === 403) {
-        if (typeof window !== "undefined") {
-          useAuthStore.getState().clearAuth();
-          window.location.href = "/auth/login";
+      // Expired access token: try one silent refresh, then retry the request once.
+      if (
+        response.status === 401 &&
+        !_retried &&
+        !NO_REFRESH_ENDPOINTS.some((p) => endpoint.startsWith(p))
+      ) {
+        if (await tryRefresh()) {
+          return this.request<T>(endpoint, options, true);
         }
-        throw new Error("Session expired. Please log in again.");
+        throw sessionExpired();
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw sessionExpired();
       }
 
       throw new Error(error.error || `API Error: ${response.status}`);
@@ -99,3 +175,43 @@ class ApiClient {
 }
 
 export const api = new ApiClient(API_BASE);
+
+/**
+ * Log out server-side (revokes the refresh token so it can't be reused)
+ * and clear the in-memory session. Local state is cleared even if the
+ * request fails — a failed logout must never leave the user signed in here.
+ */
+export async function logout(): Promise<void> {
+  try {
+    await api.post("/api/v1/auth/logout");
+  } catch {
+    // Fall through to clearing local state below.
+  }
+  useAuthStore.getState().clearAuth();
+}
+
+/**
+ * Re-hydrate the in-memory session after a page reload: the user is null in
+ * the store (nothing is persisted), but the HttpOnly cookie may still be
+ * valid. Returns true when a session was restored. Never redirects — public
+ * pages call this too, and anonymous visitors must stay where they are.
+ */
+export async function rehydrateSession(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (useAuthStore.getState().isAuthenticated) return true;
+  try {
+    let res = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" });
+    if (res.status === 401 && (await tryRefresh())) {
+      res = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" });
+    }
+    if (!res.ok) return false;
+    const body = (await res.json().catch(() => null)) as ApiResponse<User> | null;
+    if (body?.success && body.data) {
+      useAuthStore.getState().setAuth(body.data);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}

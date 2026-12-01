@@ -30,8 +30,9 @@ export interface User {
 }
 
 export interface AuthResponse {
-  token: string;
-  refreshToken: string;
+  /** Phase 1: tokens are no longer returned in the body (HttpOnly cookies instead). */
+  token?: string;
+  refreshToken?: string;
   tokenType: string;
   expiresIn: number;
   user: User;

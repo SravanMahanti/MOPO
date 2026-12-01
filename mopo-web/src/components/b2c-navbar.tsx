@@ -9,6 +9,7 @@ import {
   Swords, BarChart3, Star, Link2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { logout } from "@/lib/api";
 import { ThemeSwitcher } from "./theme-switcher";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
@@ -53,7 +54,7 @@ export function B2CNavbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [hoveredMenu, setHoveredMenu] = useState<string | null>(null);
   const pathname = usePathname();
-  const { user, clearAuth } = useAuthStore();
+  const { user } = useAuthStore();
 
   const isActive = (href: string) => pathname === href || (href !== "/b2c" && pathname.startsWith(href));
 
@@ -200,7 +201,7 @@ export function B2CNavbar() {
                     <Link href="/b2c/rewards" className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[var(--mopo-text-secondary)] hover:bg-white/5 hover:text-white">
                       <Award className="h-4 w-4" /> Rewards
                     </Link>
-                    <button onClick={clearAuth} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10">
+                    <button onClick={() => void logout()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-red-500/10">
                       <LogOut className="h-4 w-4" /> Logout
                     </button>
                   </div>

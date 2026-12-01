@@ -31,7 +31,7 @@ export default function RegisterPage() {
       try {
         const res = await api.post<ApiResponse<AuthResponse>>("/api/v1/auth/google", { idToken });
         if (res.success && res.data) {
-          setAuth(res.data.user, res.data.token);
+          setAuth(res.data.user);
           router.push("/b2c");
         } else {
           setError(res.error || "Google sign-up failed");
@@ -58,7 +58,7 @@ export default function RegisterPage() {
         ...(type === "B2B" ? { companyName: companyName.trim() } : {}),
       });
       if (res.success && res.data) {
-        setAuth(res.data.user, res.data.token);
+        setAuth(res.data.user);
         router.push(res.data.user.role === "B2C_USER" ? "/b2c" : "/b2b/dashboard");
       } else {
         setError(res.error || "Registration failed");

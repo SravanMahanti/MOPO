@@ -71,6 +71,25 @@ class CustomUserDetailsServiceTest {
     }
 
     @Test
+    void testLoadUserByUsernameForGoogleUserWithNullPassword() {
+        // Phase 1: Google users have a null password. Spring's User constructor
+        // rejects null passwords, so the service must substitute "" — otherwise
+        // every cookie-authenticated request for a Google user fails in the
+        // JwtAuthenticationFilter (which loads UserDetails for the token subject).
+        User googleUser = new User("Google Fan", "googlefan@example.com", null, UserRole.B2C_USER);
+        googleUser.setProvider("GOOGLE");
+        when(userRepository.findByEmailIgnoreCase("googlefan@example.com")).thenReturn(Optional.of(googleUser));
+
+        UserDetails userDetails = customUserDetailsService.loadUserByUsername("googlefan@example.com");
+
+        assertNotNull(userDetails);
+        assertEquals("googlefan@example.com", userDetails.getUsername());
+        assertEquals("", userDetails.getPassword());
+        assertTrue(userDetails.getAuthorities().stream()
+                .anyMatch(auth -> auth.getAuthority().equals("ROLE_B2C_USER")));
+    }
+
+    @Test
     void testLoadUserByUsernameExceptionMessage() {
         when(userRepository.findByEmailIgnoreCase("nonexistent@example.com")).thenReturn(Optional.empty());
 

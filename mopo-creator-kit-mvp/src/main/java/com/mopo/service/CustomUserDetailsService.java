@@ -30,7 +30,10 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         return new org.springframework.security.core.userdetails.User(
             user.getEmail(),
-            user.getPassword(),
+            // Google users have no password (null). Spring's User constructor rejects
+            // a null password, so use "" — authentication never checks this value
+            // for cookie-authenticated requests (the JWT already proved identity).
+            user.getPassword() == null ? "" : user.getPassword(),
             Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + user.getRole().name()))
         );
     }

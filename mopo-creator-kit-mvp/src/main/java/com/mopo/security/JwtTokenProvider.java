@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Component
@@ -25,6 +26,10 @@ public class JwtTokenProvider {
     /** The old hard-coded default from application.properties — must never be usable. */
     private static final String KNOWN_DEFAULT_SECRET =
             "mopo-super-secret-key-for-jwt-tokens-must-be-at-least-256-bits-long-for-HS256";
+
+    /** Token-type claim values. Access and refresh tokens are not interchangeable. */
+    public static final String TYPE_ACCESS = "access";
+    public static final String TYPE_REFRESH = "refresh";
 
     private final SecretKey key;
     private final long jwtExpirationMs;
@@ -60,14 +65,10 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Authentication authentication) {
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        String roles = userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.joining(","));
-
         return Jwts.builder()
-                .subject(userDetails.getUsername())
-                .claim("roles", roles)
+                .subject(authentication.getName())
+                .claim("roles", rolesOf(authentication))
+                .claim("type", TYPE_ACCESS)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
                 .signWith(key)
@@ -75,31 +76,83 @@ public class JwtTokenProvider {
     }
 
     public String generateRefreshToken(Authentication authentication) {
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
         return Jwts.builder()
-                .subject(userDetails.getUsername())
+                .subject(authentication.getName())
+                .claim("type", TYPE_REFRESH)
+                .id(UUID.randomUUID().toString())
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + refreshExpirationMs))
                 .signWith(key)
                 .compact();
     }
 
+    /** Refresh-token lifetime, so callers can store the matching server-side record. */
+    public long getRefreshExpirationMs() {
+        return refreshExpirationMs;
+    }
+
     public String getUsernameFromToken(String token) {
-        return Jwts.parser().verifyWith(key).build()
-                .parseSignedClaims(token).getPayload().getSubject();
+        return parse(token).getSubject();
     }
 
     public String getRolesFromToken(String token) {
-        return Jwts.parser().verifyWith(key).build()
-                .parseSignedClaims(token).getPayload().get("roles", String.class);
+        return parse(token).get("roles", String.class);
+    }
+
+    /** The {@code type} claim: {@code "access"}, {@code "refresh"}, or null if absent/unparseable. */
+    public String getTokenType(String token) {
+        try {
+            return parse(token).get("type", String.class);
+        } catch (JwtException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /** The {@code jti} claim of a refresh token (null for access tokens / unparseable tokens). */
+    public String getJti(String token) {
+        try {
+            return parse(token).getId();
+        } catch (JwtException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    public boolean isAccessToken(String token) {
+        return TYPE_ACCESS.equals(getTokenType(token));
+    }
+
+    public boolean isRefreshToken(String token) {
+        return TYPE_REFRESH.equals(getTokenType(token));
     }
 
     public boolean validateToken(String token) {
         try {
-            Jwts.parser().verifyWith(key).build().parseSignedClaims(token);
+            parse(token);
             return true;
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    private Claims parse(String token) {
+        return Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload();
+    }
+
+    /**
+     * Roles for the token. Works for both {@link UserDetails} principals (password login)
+     * and plain-String principals (Google sign-in, whose {@code GoogleOAuthToken} carries
+     * no {@code UserDetails} — previously this cast threw {@code ClassCastException}
+     * and Google sign-in always failed).
+     */
+    private String rolesOf(Authentication authentication) {
+        if (authentication.getPrincipal() instanceof UserDetails userDetails) {
+            return userDetails.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .collect(Collectors.joining(","));
+        }
+        return authentication.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.joining(","));
     }
 }

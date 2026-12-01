@@ -41,7 +41,7 @@ const activityIcons: Record<string, typeof Heart> = {
 
 export default function ProfilePage() {
   const queryClient = useQueryClient();
-  const { user, setAuth } = useAuthStore();
+  const { user, setUser } = useAuthStore();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user?.name ?? "");
   const [bio, setBio] = useState(user?.bio ?? "");
@@ -69,7 +69,7 @@ export default function ProfilePage() {
     },
     onSuccess: () => {
       if (user) {
-        setAuth({ ...user, name, bio, favoriteGenres: favoriteGenres.join(", ") }, useAuthStore.getState().token!);
+        setUser({ ...user, name, bio, favoriteGenres: favoriteGenres.join(", ") });
       }
       setEditing(false);
       queryClient.invalidateQueries({ queryKey: ["gamification-stats"] });
