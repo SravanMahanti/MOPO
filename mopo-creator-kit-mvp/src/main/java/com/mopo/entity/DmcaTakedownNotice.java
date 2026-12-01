@@ -53,6 +53,14 @@ public class DmcaTakedownNotice {
     @Column(nullable = true)
     private LocalDateTime removedAt;
 
+    /** HTTP status code observed by the last re-check of the infringing URL (see TakedownRecheckService). */
+    @Column(nullable = true)
+    private Integer lastRecheckStatusCode;
+
+    /** When the infringing URL was last re-checked. */
+    @Column(nullable = true)
+    private LocalDateTime lastRecheckedAt;
+
     @Column(columnDefinition = "TEXT", nullable = true)
     private String responseText;
 
@@ -197,6 +205,22 @@ public class DmcaTakedownNotice {
 
     public void setRemovedAt(LocalDateTime removedAt) {
         this.removedAt = removedAt;
+    }
+
+    public Integer getLastRecheckStatusCode() {
+        return lastRecheckStatusCode;
+    }
+
+    public void setLastRecheckStatusCode(Integer lastRecheckStatusCode) {
+        this.lastRecheckStatusCode = lastRecheckStatusCode;
+    }
+
+    public LocalDateTime getLastRecheckedAt() {
+        return lastRecheckedAt;
+    }
+
+    public void setLastRecheckedAt(LocalDateTime lastRecheckedAt) {
+        this.lastRecheckedAt = lastRecheckedAt;
     }
 
     public String getResponseText() {

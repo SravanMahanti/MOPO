@@ -3,10 +3,13 @@ package com.mopo.service;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.mopo.entity.Movie;
+import com.mopo.entity.TmdbSyncCursor;
 import com.mopo.repository.MovieRepository;
+import com.mopo.repository.TmdbSyncCursorRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClientException;
@@ -15,6 +18,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -26,6 +30,8 @@ public class MovieDataPipelineService {
 
     private final RestTemplate restTemplate;
     private final MovieRepository movieRepository;
+    private final TmdbSyncCursorRepository cursorRepository;
+    private final TmdbClient tmdbClient;
 
     @Value("${tmdb.api-key:}")
     private String apiKey;
@@ -54,9 +60,12 @@ public class MovieDataPipelineService {
         REGIONS.put("NG", new RegionConfig("NG", "en-NG", "Nigeria (Nollywood)"));
     }
 
-    public MovieDataPipelineService(RestTemplate restTemplate, MovieRepository movieRepository) {
+    public MovieDataPipelineService(RestTemplate restTemplate, MovieRepository movieRepository,
+                                    TmdbSyncCursorRepository cursorRepository) {
         this.restTemplate = restTemplate;
         this.movieRepository = movieRepository;
+        this.cursorRepository = cursorRepository;
+        this.tmdbClient = new TmdbClient(restTemplate);
     }
 
     public boolean isConfigured() {
@@ -119,12 +128,23 @@ public class MovieDataPipelineService {
                         .queryParam("include_adult", false)
                         .toUriString();
 
-                TmdbMovieListResponse response = restTemplate.getForObject(url, TmdbMovieListResponse.class);
+                TmdbMovieListResponse response = tmdbClient.get(url, TmdbMovieListResponse.class);
 
                 if (response == null || response.results == null || response.results.isEmpty()) {
                     logger.debug("No results for endpoint={}, region={}, page={}", endpoint, region.regionCode, page);
                     break;
                 }
+
+                // One batched existence check for the whole page instead of
+                // one existsByTmdbId query per movie.
+                List<Integer> pageIds = response.results.stream()
+                        .map(item -> item.id)
+                        .filter(id -> id != null && id > 0)
+                        .collect(Collectors.toList());
+                Set<Integer> existingIds = movieRepository.findAllByTmdbIdIn(pageIds).stream()
+                        .map(Movie::getTmdbId)
+                        .filter(id -> id != null)
+                        .collect(Collectors.toSet());
 
                 for (TmdbMovieListItem item : response.results) {
                     if (item.id == null || item.id <= 0) {
@@ -136,8 +156,8 @@ public class MovieDataPipelineService {
                         continue;
                     }
 
-                    // Check if exists in database
-                    if (movieRepository.existsByTmdbId(item.id)) {
+                    // Check if exists in database (batched above)
+                    if (existingIds.contains(item.id)) {
                         alreadyImported.add(item.id);
                         continue;
                     }
@@ -161,30 +181,47 @@ public class MovieDataPipelineService {
 
     /**
      * Import a single movie by TMDB ID with full details and credits.
+     * One HTTP call: {@code append_to_response=credits} folds the credits
+     * fetch into the details call. A second import of the same TMDB id
+     * returns the existing row (guarded by the pre-save check and, for a
+     * concurrent import, by the unique constraint on {@code movie.tmdb_id}).
      */
     @Transactional
     public Optional<Movie> importMovieFromTmdb(int tmdbId, RegionConfig region) {
+        Optional<Movie> existing = movieRepository.findFirstByTmdbIdOrderByIdAsc(tmdbId);
+        if (existing.isPresent()) {
+            return existing;
+        }
+
         try {
             String detailUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId)
                     .queryParam("api_key", apiKey)
-                    .toUriString();
-            String creditsUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId + "/credits")
-                    .queryParam("api_key", apiKey)
+                    .queryParam("append_to_response", "credits")
                     .toUriString();
 
-            TmdbMovieResponse detail = restTemplate.getForObject(detailUrl, TmdbMovieResponse.class);
-            TmdbCreditsResponse credits = restTemplate.getForObject(creditsUrl, TmdbCreditsResponse.class);
+            TmdbMovieResponse detail = tmdbClient.get(detailUrl, TmdbMovieResponse.class);
 
             if (detail == null) {
                 return Optional.empty();
             }
 
             Movie movie = new Movie();
-            populateMovieFromTmdbResponse(movie, detail, credits);
+            populateMovieFromTmdbResponse(movie, detail, detail.credits);
 
-            Movie saved = movieRepository.save(movie);
-            logger.debug("Imported movie from TMDB: {} (tmdbId={})", saved.getTitle(), tmdbId);
-            return Optional.of(saved);
+            try {
+                // Flush now so a concurrent duplicate surfaces here, inside
+                // the catch below, instead of at transaction commit.
+                Movie saved = movieRepository.saveAndFlush(movie);
+                logger.debug("Imported movie from TMDB: {} (tmdbId={})", saved.getTitle(), tmdbId);
+                return Optional.of(saved);
+            } catch (DataIntegrityViolationException e) {
+                // A concurrent import inserted the same tmdbId first; the
+                // unique constraint did its job — treat as "already imported".
+                // (No re-query here: the failed flush leaves this transaction
+                // rollback-only, so the row is left for the next read.)
+                logger.debug("Movie tmdbId={} was imported concurrently; skipping duplicate insert", tmdbId);
+                return Optional.empty();
+            }
 
         } catch (RestClientException e) {
             logger.error("Failed to import movie from TMDB (tmdbId={}): {}", tmdbId, e.getMessage());
@@ -193,9 +230,15 @@ public class MovieDataPipelineService {
     }
 
     /**
-     * Fetch and update movies that have changed since the last update.
-     * Uses /movie/latest endpoint (though TMDB doesn't provide a proper delta endpoint).
-     * In a real scenario, you'd track lastModified timestamps per movie.
+     * Fetch and update movies that have changed since the last update, using
+     * TMDB's {@code /movie/changes} endpoint with a persisted cursor
+     * ({@link TmdbSyncCursor}). Pages through all results in the change
+     * window, refreshes each changed movie id that exists locally (unknown
+     * ids are skipped — the changes feed is not used to import the whole
+     * catalogue), and persists the cursor only after each page succeeds, so
+     * a crash or a failed page resumes mid-stream instead of skipping
+     * changes. A failed page (after {@link TmdbClient}'s retries) stops the
+     * run; the cursor still points at the last good page.
      */
     @Transactional
     public int deltaUpdateMovies() {
@@ -204,27 +247,76 @@ public class MovieDataPipelineService {
             return 0;
         }
 
-        logger.info("Starting delta update of movies");
+        LocalDate endDate = LocalDate.now();
+        TmdbSyncCursor cursor = cursorRepository.findById(TmdbSyncCursor.SINGLETON_ID)
+                .orElseGet(() -> new TmdbSyncCursor(null, 0));
+        LocalDate startDate = cursor.getLastChangeDate() != null
+                ? cursor.getLastChangeDate()
+                : endDate.minusDays(14);
+        int page = Math.max(1, cursor.getLastPage() + 1);
 
-        // In a real implementation, you'd:
-        // 1. Fetch recently modified movies from /movie/changes?start_date=XXX&end_date=YYY
-        // 2. For each changed movie, refresh it via importMovieFromTmdb
-        // For now, we just refresh a sample of popular movies
+        logger.info("Starting TMDB delta update: changes {} to {}, resuming at page {}",
+                startDate, endDate, page);
 
         int updated = 0;
-        List<Movie> topMovies = movieRepository.findAllByPopularity();
+        while (true) {
+            TmdbChangesResponse response;
+            try {
+                String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/changes")
+                        .queryParam("api_key", apiKey)
+                        .queryParam("start_date", startDate)
+                        .queryParam("end_date", endDate)
+                        .queryParam("page", page)
+                        .toUriString();
+                response = tmdbClient.get(url, TmdbChangesResponse.class);
+            } catch (RestClientException e) {
+                logger.error("TMDB /movie/changes page {} failed ({} to {}): {} — " +
+                        "stopping delta update; cursor stays at page {} so the next run resumes here",
+                        page, startDate, endDate, e.getMessage(), page - 1);
+                break;
+            }
 
-        for (Movie movie : topMovies.stream().limit(20).collect(Collectors.toList())) {
-            if (movie.getTmdbId() != null) {
+            if (response == null || response.results == null) {
+                logger.warn("TMDB /movie/changes page {} returned no results; stopping delta update", page);
+                break;
+            }
+
+            for (TmdbChangesItem item : response.results) {
+                if (item.id == null || item.id <= 0 || Boolean.TRUE.equals(item.adult)) {
+                    continue;
+                }
+                if (!movieRepository.existsByTmdbId(item.id)) {
+                    // Unknown to us — the changes feed refreshes local
+                    // movies only; it does not import the catalogue.
+                    continue;
+                }
                 try {
-                    Optional<Movie> refreshed = refreshMovieFromTmdb(movie.getTmdbId());
+                    Optional<Movie> refreshed = refreshMovieFromTmdb(item.id);
                     if (refreshed.isPresent()) {
                         updated++;
                     }
                 } catch (Exception e) {
-                    logger.debug("Failed to refresh movie {}: {}", movie.getId(), e.getMessage());
+                    logger.debug("Failed to refresh movie tmdbId={}: {}", item.id, e.getMessage());
                 }
             }
+
+            // Page succeeded: advance the cursor before moving on, so a
+            // crash resumes after this page rather than re-doing or skipping it.
+            cursor.setLastChangeDate(startDate);
+            cursor.setLastPage(page);
+            cursor.setUpdatedAt(LocalDateTime.now());
+            cursorRepository.save(cursor);
+
+            int totalPages = response.totalPages != null ? response.totalPages : page;
+            if (page >= totalPages) {
+                // Window complete: next run starts a fresh window at endDate.
+                cursor.setLastChangeDate(endDate);
+                cursor.setLastPage(0);
+                cursor.setUpdatedAt(LocalDateTime.now());
+                cursorRepository.save(cursor);
+                break;
+            }
+            page++;
         }
 
         logger.info("Delta update complete. Updated {} movies", updated);
@@ -244,21 +336,19 @@ public class MovieDataPipelineService {
         Movie movie = existing.get();
 
         try {
+            // One call: append_to_response=credits folds credits into details.
             String detailUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId)
                     .queryParam("api_key", apiKey)
-                    .toUriString();
-            String creditsUrl = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId + "/credits")
-                    .queryParam("api_key", apiKey)
+                    .queryParam("append_to_response", "credits")
                     .toUriString();
 
-            TmdbMovieResponse detail = restTemplate.getForObject(detailUrl, TmdbMovieResponse.class);
-            TmdbCreditsResponse credits = restTemplate.getForObject(creditsUrl, TmdbCreditsResponse.class);
+            TmdbMovieResponse detail = tmdbClient.get(detailUrl, TmdbMovieResponse.class);
 
             if (detail == null) {
                 return Optional.of(movie);
             }
 
-            populateMovieFromTmdbResponse(movie, detail, credits);
+            populateMovieFromTmdbResponse(movie, detail, detail.credits);
             Movie updated = movieRepository.save(movie);
             logger.debug("Refreshed movie from TMDB: {} (tmdbId={})", updated.getTitle(), tmdbId);
             return Optional.of(updated);
@@ -398,6 +488,22 @@ public class MovieDataPipelineService {
         public List<TmdbGenre> genres;
         @JsonProperty("spoken_languages")
         public List<TmdbLanguage> spokenLanguages;
+        /** Credits folded in via append_to_response=credits (null on plain detail calls). */
+        public TmdbCreditsResponse credits;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbChangesResponse {
+        public List<TmdbChangesItem> results;
+        public Integer page;
+        @JsonProperty("total_pages")
+        public Integer totalPages;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbChangesItem {
+        public Integer id;
+        public Boolean adult;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

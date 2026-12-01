@@ -1,5 +1,9 @@
 # MOPO — Project Context (Auto-generated)
 
+> **Phase 2 scope freeze (2026-11-30): the B2C fan portal and the Flutter app are
+> frozen — no new features, compile-only. All product effort goes to B2B
+> (supercuts + piracy). Do not add B2C/mobile features in Phase 2.**
+
 ## What It Is
 MOPO is a dual-portal movie promotion and analytics platform:
 - **B2B Portal** — for film studios: AI supercut creation, piracy detection, deal valuation, marketing brief generation, campaign management, box office analytics, revenue waterfall projections
@@ -13,7 +17,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Spring Boot 3.2, Java 17
 - Spring Data JPA + Hibernate (`validate` mode — no accidental DDL)
 - PostgreSQL 16 (prod), H2 (tests)
-- Flyway migrations V1–V26
+- Flyway migrations V1–V33
 - Dual Spring Security: form login (Thymeleaf) + stateless JWT for `/api/**`
 - Maven 3, SpringDoc OpenAPI / Swagger UI
 
