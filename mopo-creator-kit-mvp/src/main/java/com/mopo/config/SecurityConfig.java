@@ -167,7 +167,8 @@ public class SecurityConfig {
                 "http://localhost:8081",
                 "http://localhost:8000",
                 "https://app.mopo.com",
-                "https://mopo.com"
+                "https://mopo.com",
+                "https://mopo-mu.vercel.app"
         ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
