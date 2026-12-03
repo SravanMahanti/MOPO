@@ -42,6 +42,8 @@ services:
           property: password
       - key: JWT_SECRET
         sync: false
+      - key: MOPO_ENCRYPTION_KEY
+        sync: false
       - key: MOPO_ADMIN_EMAIL
         sync: false
       - key: MOPO_ADMIN_PASSWORD
