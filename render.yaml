@@ -1,0 +1,76 @@
+# Render Blueprint — backend (Docker) + Postgres.
+# Deploy: push this branch to main, then in Render Dashboard > New > Blueprint
+# and select this repo. Render creates the web service and database below.
+# No secrets are in this file: values marked sync: false must be set in the
+# Render dashboard (or via `render env`) before the first deploy.
+#
+# COST (Sravan's decision, 30 Nov 2026): FREE tiers first, $0/mo.
+# - Web service: plan free (512 MB, 750 hrs/mo, sleeps after 15 min idle,
+#   ~30-60 s to wake). Region Singapore — closest to testers in India.
+# - Postgres: plan free (expires after 30 days — upgrade before that if the
+#   data matters; see docs/deployment.md for the upgrade path).
+# UPGRADE PATH (only when ready, still $0 until then):
+# - Real testers need always-on + a DB that does not expire: set the web
+#   service plan to `starter` ($7/mo) and the database plan to `starter`
+#   ($6/mo) = $13/mo. Frontend stays on Vercel Hobby ($0) until the demo
+#   is commercial / Hobby caps are hit, then Vercel Pro ($20/mo) = ~$33/mo.
+services:
+  - type: web
+    name: mopo-backend
+    env: docker
+    region: singapore
+    dockerfilePath: ./mopo-creator-kit-mvp/Dockerfile
+    dockerContext: ./mopo-creator-kit-mvp
+    # Free ($0) first: sleeps after 15 min idle, fine for testing with a few
+    # testers. Upgrade to `starter` ($7/mo, always-on) when real testers need it.
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mopo-db
+          property: connectionString
+      - key: DATABASE_USERNAME
+        fromDatabase:
+          name: mopo-db
+          property: user
+      - key: DATABASE_PASSWORD
+        fromDatabase:
+          name: mopo-db
+          property: password
+      - key: JWT_SECRET
+        sync: false
+      - key: MOPO_ENCRYPTION_KEY
+        sync: false
+      - key: MOPO_ADMIN_EMAIL
+        sync: false
+      - key: MOPO_ADMIN_PASSWORD
+        sync: false
+      - key: STRIPE_ENABLED
+        value: "false"
+      - key: STRIPE_API_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: TMDB_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CLAUDE_API_KEY
+        sync: false
+      - key: NEXT_PUBLIC_API_URL
+        value: https://mopo-backend.onrender.com
+        # TODO: replace with the real backend URL after the first Render deploy,
+        # then set the same value as NEXT_PUBLIC_API_URL in Vercel.
+
+databases:
+  - name: mopo-db
+    # Free Postgres expires after 30 days — upgrade to the $6/mo Starter plan
+    # before that if this holds real data. Same region as the web service so
+    # the backend can use the internal database connection.
+    region: singapore
+    plan: free
+    databaseName: mopo
+    user: mopo

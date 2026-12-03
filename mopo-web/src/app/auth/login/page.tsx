@@ -28,7 +28,7 @@ function LoginForm() {
     try {
       const res = await api.post<ApiResponse<AuthResponse>>("/api/v1/auth/login", { email, password });
       if (res.success && res.data) {
-        setAuth(res.data.user, res.data.token);
+        setAuth(res.data.user);
         const type = searchParams.get("type");
         const isB2B = type === "b2b" || res.data.user.role === "B2B_USER";
         const redirect = searchParams.get("redirect");
@@ -54,7 +54,7 @@ function LoginForm() {
       try {
         const res = await api.post<ApiResponse<AuthResponse>>("/api/v1/auth/google", { idToken });
         if (res.success && res.data) {
-          setAuth(res.data.user, res.data.token);
+          setAuth(res.data.user);
           const type = searchParams.get("type");
           const isB2B = type === "b2b" || res.data.user.role === "B2B_USER";
           const redirect = searchParams.get("redirect");

@@ -48,20 +48,25 @@ const B2C_ENDPOINTS: Endpoint[] = [
 ];
 
 async function getToken(email: string, password: string): Promise<string> {
+  // Phase 1: login returns HttpOnly cookies, not a Bearer token. Return the
+  // raw Cookie header value ("mopo_token=...; mopo_refresh=...") instead.
   try {
+    const csrfRes = await fetch(`${API_BASE}/api/v1/auth/csrf`);
+    const csrfBody = (await csrfRes.json().catch(() => ({}))) as { data?: { csrfToken?: string } };
+    const csrfToken = csrfBody?.data?.csrfToken ?? "";
+    const csrfCookie = (csrfRes.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
     const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(csrfToken ? { "X-XSRF-TOKEN": csrfToken } : {}),
+        ...(csrfCookie.length ? { Cookie: csrfCookie.map((h) => h.split(";")[0].trim()).join("; ") } : {}),
+      },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    const inner = data.data as Record<string, unknown> | undefined;
-    const t =
-      (inner?.token as string) ||
-      (data.token as string) ||
-      (inner?.accessToken as string) ||
-      "";
-    return typeof t === "string" ? t : "";
+    if (!res.ok) return "";
+    const setCookie = (res.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.() ?? [];
+    return setCookie.map((h) => h.split(";")[0].trim()).filter(Boolean).join("; ");
   } catch {
     return "";
   }
@@ -80,7 +85,7 @@ async function getTokenWithRetry(email: string, password: string): Promise<strin
 async function testEndpoint(endpoint: Endpoint, token?: string) {
   const url = `${API_BASE}${endpoint.path}`;
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (token) headers["Cookie"] = token;
 
   const start = Date.now();
   try {

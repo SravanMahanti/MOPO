@@ -3,6 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Trophy, Plus, Users, Calendar, BarChart3,
   Play, Square, Award, ArrowRight,
@@ -18,7 +19,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
-/** GET /api/v1/campaigns returns `data: { liveCampaigns, allCampaigns, ... }`, not a flat array. */
+/** GET /api/v1/b2b/campaigns returns `data: { liveCampaigns, allCampaigns, ... }`, not a flat array. */
 function campaignsFromListPayload(data: unknown): Campaign[] {
   if (!data || typeof data !== "object") return [];
   const d = data as { liveCampaigns?: Campaign[]; allCampaigns?: Campaign[] };
@@ -41,24 +42,25 @@ const statusVariant: Record<string, "success" | "warning" | "danger" | "secondar
 
 export default function CampaignsPage() {
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   const { data, isLoading } = useQuery({
     queryKey: ["b2b-campaigns"],
-    queryFn: () => api.get<ApiResponse<Campaign[]>>("/api/v1/campaigns"),
+    queryFn: () => api.get<ApiResponse<Campaign[]>>("/api/v1/b2b/campaigns"),
   });
 
   const activateMutation = useMutation({
-    mutationFn: (id: number) => api.post(`/api/v1/campaigns/${id}/activate`),
+    mutationFn: (id: number) => api.post(`/api/v1/b2b/campaigns/${id}/activate`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["b2b-campaigns"] }),
   });
 
   const endMutation = useMutation({
-    mutationFn: (id: number) => api.post(`/api/v1/campaigns/${id}/end`),
+    mutationFn: (id: number) => api.post(`/api/v1/b2b/campaigns/${id}/end`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["b2b-campaigns"] }),
   });
 
   const selectWinnersMutation = useMutation({
-    mutationFn: (id: number) => api.post(`/api/v1/campaigns/${id}/select-winners`),
+    mutationFn: (id: number) => api.post(`/api/v1/b2b/campaigns/${id}/select-winners`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["b2b-campaigns"] }),
   });
 
@@ -74,7 +76,7 @@ export default function CampaignsPage() {
           </h1>
           <p className="mt-1 text-[var(--mopo-text-secondary)]">Manage fan engagement campaigns and contests.</p>
         </div>
-        <Button>
+        <Button onClick={() => router.push("/b2b/campaigns/create")}>
           <Plus className="h-4 w-4" />
           New Campaign
         </Button>
@@ -92,7 +94,7 @@ export default function CampaignsPage() {
             icon={Trophy}
             title="No campaigns yet"
             description="Create your first campaign to engage fans with contests, sweepstakes, and more."
-            action={{ label: "Create Campaign", onClick: () => {} }}
+            action={{ label: "Create Campaign", onClick: () => router.push("/b2b/campaigns/create") }}
           />
         </motion.div>
       ) : (

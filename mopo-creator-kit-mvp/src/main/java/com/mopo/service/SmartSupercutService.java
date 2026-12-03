@@ -2,14 +2,18 @@ package com.mopo.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mopo.config.AiTierConfig;
 import com.mopo.config.ClaudeConfig;
+import com.mopo.entity.AiFeature;
 import com.mopo.entity.ClipSuggestion;
 import com.mopo.entity.Promotion;
+import com.mopo.entity.User;
 import com.mopo.repository.ClipSuggestionRepository;
 import com.mopo.repository.PromotionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +37,8 @@ public class SmartSupercutService {
     private final ClipSuggestionRepository clipSuggestionRepository;
     private final PromotionRepository promotionRepository;
     private final ObjectMapper objectMapper;
+    private final AiTierConfig aiTierConfig;
+    private final AiUsageMeteringService meteringService;
 
     public SmartSupercutService(WhisperService whisperService,
                                  SceneDetectionService sceneDetectionService,
@@ -41,7 +47,9 @@ public class SmartSupercutService {
                                  SupercutService supercutService,
                                  ClipSuggestionRepository clipSuggestionRepository,
                                  PromotionRepository promotionRepository,
-                                 ObjectMapper objectMapper) {
+                                 ObjectMapper objectMapper,
+                                 AiTierConfig aiTierConfig,
+                                 AiUsageMeteringService meteringService) {
         this.whisperService = whisperService;
         this.sceneDetectionService = sceneDetectionService;
         this.aiProviderService = aiProviderService;
@@ -50,13 +58,27 @@ public class SmartSupercutService {
         this.clipSuggestionRepository = clipSuggestionRepository;
         this.promotionRepository = promotionRepository;
         this.objectMapper = objectMapper;
+        this.aiTierConfig = aiTierConfig;
+        this.meteringService = meteringService;
     }
 
     /**
      * Full AI analysis pipeline: download video → scene detection → Whisper transcription → Claude analysis.
      * Returns persisted clip suggestions ranked by confidence.
+     *
+     * <p>Without a user (legacy callers) there is no metering: the caller is
+     * responsible for enforcing the cap. With a user, the monthly AI cap is
+     * checked before any provider call is spent, and one unit is recorded
+     * only when a real provider actually returns usable suggestions —
+     * heuristic fallbacks record nothing. YouTube downloads are NOT metered
+     * here: downloading is gated by the yt-dlp policy decision (open),
+     * not by the AI cap.</p>
      */
     public List<ClipSuggestion> analyzeAndSuggest(String videoUrl, Long promotionId) {
+        return analyzeAndSuggest(videoUrl, promotionId, null);
+    }
+
+    public List<ClipSuggestion> analyzeAndSuggest(String videoUrl, Long promotionId, User user) {
         try {
             String videoPath = resolveVideoPath(videoUrl);
 
@@ -83,7 +105,16 @@ public class SmartSupercutService {
 
             List<ClipSuggestion> suggestions;
             if (aiProviderService.isAnyProviderConfigured()) {
+                // Fail fast on the monthly cap before spending provider budget.
+                // Heuristic-only runs (no provider configured) are free and
+                // are never capped or recorded.
+                if (user != null) {
+                    meteringService.requireAllowance(user, AiFeature.SUPERCUT_ANALYSIS);
+                }
                 suggestions = buildAiSuggestions(videoUrl, scenes, transcript, duration);
+                if (user != null && !suggestions.isEmpty()) {
+                    meteringService.recordUsage(user, AiFeature.SUPERCUT_ANALYSIS, defaultAiTier());
+                }
             } else if (!scenes.isEmpty()) {
                 suggestions = buildHeuristicSuggestions(videoUrl, scenes, transcript, duration);
             } else {
@@ -103,6 +134,10 @@ public class SmartSupercutService {
 
             return clipSuggestionRepository.saveAll(suggestions);
 
+        } catch (ResponseStatusException e) {
+            // The metering cap (429) must propagate, not become a fallback:
+            // a capped user must see the cap, not silent heuristic clips.
+            throw e;
         } catch (Exception e) {
             log.error("Smart supercut analysis failed: {}", e.getMessage(), e);
             return buildFallbackSuggestions(videoUrl, 0);
@@ -338,6 +373,15 @@ public class SmartSupercutService {
         }
 
         return suggestions;
+    }
+
+    /** The AI tier a supercut analysis is billed at: the configured default tier. */
+    private AiProviderService.AiTier defaultAiTier() {
+        try {
+            return AiProviderService.AiTier.valueOf(aiTierConfig.getDefaultTier().toUpperCase());
+        } catch (Exception e) {
+            return AiProviderService.AiTier.CHEAP;
+        }
     }
 
     private String getTranscriptForRange(List<WhisperService.TranscriptSegment> transcript,

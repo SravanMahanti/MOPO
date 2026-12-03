@@ -70,7 +70,7 @@
 <body>
 
 <nav class="navbar navbar-expand-md navbar-dark mopo-navbar sticky-top">
-    <a class="navbar-brand fw-bold" href="/b2b/dashboard">
+    <a class="navbar-brand fw-bold" th:href="${frontendUrl} + '/b2b/dashboard'">
         <img src="/img/mopo-logo.svg" class="brand-logo" alt="MOPO logo">
         <span>MOPO Studio</span>
     </a>
@@ -106,28 +106,28 @@
 <div class="container-fluid">
     <div class="row">
         <div class="col-md-2 p-0 sidebar d-none d-md-block">
-            <a href="/b2b/dashboard" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/dashboard'" class="sidebar-link">
                 <i class="fas fa-tachometer-alt"></i> Dashboard
             </a>
-            <a href="/b2b/dashboard#promotions-section" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/dashboard#promotions-section'" class="sidebar-link">
                 <i class="fas fa-film"></i> My Promotions
             </a>
-            <a href="/b2b/campaigns" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/campaigns'" class="sidebar-link">
                 <i class="fas fa-bullhorn"></i> Campaigns
             </a>
-            <a href="/b2b/supercuts" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/supercuts'" class="sidebar-link">
                 <i class="fas fa-cut"></i> Supercuts
             </a>
-            <a href="/b2b/analytics" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/analytics'" class="sidebar-link">
                 <i class="fas fa-chart-line"></i> Analytics
             </a>
-            <a href="/b2b/billing" class="sidebar-link">
+            <a th:href="${frontendUrl} + '/b2b/billing'" class="sidebar-link">
                 <i class="fas fa-cog"></i> Settings
             </a>
         </div>
         <div class="col-md-10 main-content">
             <div class="mb-4">
-                <a href="/b2b/supercuts" class="btn btn-outline-light btn-sm mb-3">
+                <a th:href="${frontendUrl} + '/b2b/supercuts'" class="btn btn-outline-light btn-sm mb-3">
                     <i class="fas fa-arrow-left me-2"></i> Back to Supercuts
                 </a>
                 <h2 class="text-white mb-1"><i class="fab fa-instagram me-2"></i> Instagram Connection</h2>

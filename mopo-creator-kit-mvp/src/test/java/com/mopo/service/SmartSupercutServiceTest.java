@@ -1,6 +1,7 @@
 package com.mopo.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mopo.config.AiTierConfig;
 import com.mopo.config.ClaudeConfig;
 import com.mopo.config.OpenAiConfig;
 import com.mopo.entity.ClipSuggestion;
@@ -198,10 +199,10 @@ class SmartSupercutServiceTest {
         SceneDetectionService sceneDetectionService = new SceneDetectionService();
         AiProviderService aiProviderService = mock(AiProviderService.class);
         ClaudeConfig claudeConfig = new ClaudeConfig();
-        SupercutService supercutService = new SupercutService(null, null);
+        SupercutService supercutService = new SupercutService(null, null, new LocalDiskSupercutStorage());
 
         return new SmartSupercutService(
                 whisperService, sceneDetectionService, aiProviderService, claudeConfig,
-                supercutService, null, null, objectMapper);
+                supercutService, null, null, objectMapper, new AiTierConfig(), mock(AiUsageMeteringService.class));
     }
 }

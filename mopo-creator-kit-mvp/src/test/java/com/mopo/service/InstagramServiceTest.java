@@ -34,6 +34,9 @@ class InstagramServiceTest {
     private InstagramTokenRepository instagramTokenRepository;
 
     @Autowired
+    private TokenEncryptionService tokenEncryptionService;
+
+    @Autowired
     private UserRepository userRepository;
 
     @Autowired
@@ -61,6 +64,61 @@ class InstagramServiceTest {
         assertThrows(IllegalStateException.class, () -> {
             instagramService.getAuthorizationUrl();
         });
+    }
+
+    @Test
+    void testGetAuthorizationUrlWithStateIncludesStateParam() throws Exception {
+        InstagramConfig config = new InstagramConfig();
+        config.setClientId("test-client-id");
+        config.setClientSecret("test-client-secret");
+        config.setRedirectUri("http://localhost:8081/b2b/instagram/callback");
+        javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance("AES");
+        generator.init(256, new java.security.SecureRandom());
+        TokenEncryptionService encryption = new TokenEncryptionService(generator.generateKey());
+        InstagramService service = new InstagramService(config, null, encryption);
+
+        String url = service.getAuthorizationUrl("csrf-state-value_123");
+        assertTrue(url.contains("state=csrf-state-value_123"));
+        assertTrue(url.contains("client_id=test-client-id"));
+        assertTrue(url.contains("response_type=code"));
+    }
+
+    @Test
+    void testGetAuthorizationUrlWithoutStateOmitsStateParam() throws Exception {
+        InstagramConfig config = new InstagramConfig();
+        config.setClientId("test-client-id");
+        config.setClientSecret("test-client-secret");
+        config.setRedirectUri("http://localhost:8081/b2b/instagram/callback");
+        javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance("AES");
+        generator.init(256, new java.security.SecureRandom());
+        TokenEncryptionService encryption = new TokenEncryptionService(generator.generateKey());
+        InstagramService service = new InstagramService(config, null, encryption);
+
+        assertFalse(service.getAuthorizationUrl().contains("state="));
+        assertFalse(service.getAuthorizationUrl(null).contains("state="));
+        assertFalse(service.getAuthorizationUrl("  ").contains("state="));
+    }
+
+    @Test
+    void testStoredTokenIsEncryptedButReadableDecrypted() {
+        // Simulate a token stored by exchangeCodeForToken (encrypted at rest).
+        String plaintext = "IGQVJXlong-lived-token-value";
+        String stored = tokenEncryptionService.encrypt(plaintext);
+        assertTrue(tokenEncryptionService.isEncrypted(stored));
+
+        InstagramToken token = new InstagramToken(
+            stored, "ig_user_123", "testuser", testUser, LocalDateTime.now().plusDays(30));
+        instagramTokenRepository.save(token);
+
+        // The database row holds ciphertext, never the plaintext token.
+        InstagramToken row = instagramTokenRepository.findByUser(testUser).orElseThrow();
+        assertEquals(stored, row.getAccessToken());
+        assertNotEquals(plaintext, row.getAccessToken());
+
+        // Readers get the decrypted value back.
+        Optional<InstagramToken> found = instagramService.getTokenForUser(testUser);
+        assertTrue(found.isPresent());
+        assertEquals(plaintext, found.get().getAccessToken());
     }
 
     @Test

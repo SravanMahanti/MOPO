@@ -68,6 +68,9 @@ public class User {
     @Column(length = 255)
     private String providerId;
 
+    /** True once the user has confirmed their email via the verification link (Phase 1). */
+    private boolean emailVerified = false;
+
     public User() {
         this.totalPoints = 0;
         this.fanLevel = "Newcomer";
@@ -205,5 +208,8 @@ public class User {
 
     public String getProviderId() { return providerId; }
     public void setProviderId(String providerId) { this.providerId = providerId; }
+
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
 }
 

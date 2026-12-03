@@ -15,6 +15,7 @@ public class UserDto {
     private String favoriteGenres;
     private Integer totalPoints;
     private String fanLevel;
+    private boolean emailVerified;
 
     public static UserDto from(User user) {
         UserDto dto = new UserDto();
@@ -28,6 +29,7 @@ public class UserDto {
         dto.favoriteGenres = user.getFavoriteGenres();
         dto.totalPoints = user.getTotalPoints();
         dto.fanLevel = user.getFanLevel();
+        dto.emailVerified = user.isEmailVerified();
         return dto;
     }
 
@@ -51,4 +53,6 @@ public class UserDto {
     public void setTotalPoints(Integer totalPoints) { this.totalPoints = totalPoints; }
     public String getFanLevel() { return fanLevel; }
     public void setFanLevel(String fanLevel) { this.fanLevel = fanLevel; }
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
 }

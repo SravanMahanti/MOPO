@@ -98,12 +98,15 @@ class SecurityConfigTest {
         User b2bUser = new User("Studio Admin", "studio@test.com", passwordEncoder.encode("password"), UserRole.B2B_USER, "Warner Bros");
         userRepository.save(b2bUser);
 
+        // Phase 2, WS3: the B2B Thymeleaf dashboard is deleted, so a B2B
+        // form login now lands on the Next.js app (default frontend URL
+        // in the test profile is https://app.mopo.com).
         mockMvc.perform(post("/login")
                         .with(csrf())
                         .param("username", "studio@test.com")
                         .param("password", "password"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/b2b/dashboard"));
+                .andExpect(redirectedUrl("https://app.mopo.com/b2b/dashboard"));
     }
 
     @Test

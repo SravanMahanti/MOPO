@@ -1,24 +1,25 @@
 import { create } from "zustand";
-import { persist } from "zustand/middleware";
 import type { User } from "@/lib/types";
 
+/**
+ * Phase 1: the auth token lives ONLY in an HttpOnly cookie set by the backend
+ * — never in localStorage (XSS could steal it) and never in this store.
+ * This store keeps just the current user (in memory only): a page reload
+ * re-hydrates it from GET /api/v1/auth/me via rehydrateSession() in lib/api.
+ */
 interface AuthState {
   user: User | null;
-  token: string | null;
   isAuthenticated: boolean;
-  setAuth: (user: User, token: string) => void;
+  setAuth: (user: User) => void;
+  /** Update the stored user without touching the session (e.g. profile edit). */
+  setUser: (user: User) => void;
   clearAuth: () => void;
 }
 
-export const useAuthStore = create<AuthState>()(
-  persist(
-    (set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
-      setAuth: (user, token) => set({ user, token, isAuthenticated: true }),
-      clearAuth: () => set({ user: null, token: null, isAuthenticated: false }),
-    }),
-    { name: "mopo-auth" }
-  )
-);
+export const useAuthStore = create<AuthState>()((set) => ({
+  user: null,
+  isAuthenticated: false,
+  setAuth: (user) => set({ user, isAuthenticated: true }),
+  setUser: (user) => set({ user }),
+  clearAuth: () => set({ user: null, isAuthenticated: false }),
+}));

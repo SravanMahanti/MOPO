@@ -145,7 +145,7 @@ export default function AuthorizePage() {
   // Revoke mutation
   const { mutate: revoke } = useMutation({
     mutationFn: async (authId: string) => {
-      await api.post(`/api/v1/piracy-protection/authorizations/${authId}/revoke`);
+      await api.delete(`/api/v1/piracy-protection/authorize/${authId}`);
     },
     onSuccess: () => {
       refetchAuths();

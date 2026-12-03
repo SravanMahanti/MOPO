@@ -1,5 +1,9 @@
 # MOPO — Project Context (Auto-generated)
 
+> **Phase 2 scope freeze (2026-11-30): the B2C fan portal and the Flutter app are
+> frozen — no new features, compile-only. All product effort goes to B2B
+> (supercuts + piracy). Do not add B2C/mobile features in Phase 2.**
+
 ## What It Is
 MOPO is a dual-portal movie promotion and analytics platform:
 - **B2B Portal** — for film studios: AI supercut creation, piracy detection, deal valuation, marketing brief generation, campaign management, box office analytics, revenue waterfall projections
@@ -13,7 +17,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Spring Boot 3.2, Java 17
 - Spring Data JPA + Hibernate (`validate` mode — no accidental DDL)
 - PostgreSQL 16 (prod), H2 (tests)
-- Flyway migrations V1–V17
+- Flyway migrations V1–V35 (V35: PiracyWatch v1 tables, Phase 2 piracy monitoring)
 - Dual Spring Security: form login (Thymeleaf) + stateless JWT for `/api/**`
 - Maven 3, SpringDoc OpenAPI / Swagger UI
 
@@ -23,12 +27,20 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - Radix UI headless primitives
 - Zustand (auth state) + TanStack React Query v5
 - Framer Motion, Recharts
-- Legacy Thymeleaf + Bootstrap 4 still used for some B2B routes (being phased out)
+- Legacy Thymeleaf remains only for login/register/landing, the Instagram
+  OAuth status page, and the frozen B2C pages — all B2B Thymeleaf pages
+  were deleted in Phase 2, WS3 (Dec 1, 2026); B2B now lives in Next.js
 
 ### External Integrations
 - **AI**: Google Gemini `gemini-2.0-flash` (primary), Claude `claude-sonnet-4-20250514` (fallback), heuristics (final fallback)
 - **Audio/Video**: OpenAI Whisper (transcription), FFmpeg (scene detection, supercut assembly)
-- **Piracy**: SerpAPI (Google search)
+- **Piracy**: SerpAPI (Google search); PiracyWatch v1 (Dec 1, 2026) — per-film
+  monitoring at `/api/v1/piracy-watch` + Next.js page `/b2b/piracy-protection/watch`:
+  register a film (title + alternate titles + identifiers), web re-check via
+  SerpAPI with leak keywords, findings with heuristic confidence + review
+  workflow (NEW/CONFIRMED/FALSE_POSITIVE/REMOVED), one alert per high-confidence
+  finding (EMAIL_STUB — no mail provider yet), manual leak reports, public
+  t.me channels stored as sources but NOT read (no Telegram credential exists)
 - **Social**: Twitter/X API v2, Instagram Graph API (OAuth + Reel publishing)
 - **Movie Data**: TMDB (bulk import 2 AM, delta sync 6 AM), OMDB (fallback)
 - **Payments**: Stripe (4-tier subscriptions + webhooks)
@@ -62,7 +74,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 > **IMPORTANT:** The `mopo-mobile/` inside the MOPO monorepo is an abandoned Expo/React Native scaffold (mostly empty dirs). The **real mobile app** is the separate Flutter project at `/Users/sravanmahanti/IdeaProjects/mopo-mobile/` (repo: `github.com/SravanMahanti/mopo-mobile`). All mobile work goes there.
 
 ### Backend Package Layout (`com.mopo/`)
-- `controller/` — 21 web controllers + `api/v1/` with 17 REST controllers
+- `controller/` — 20 web controllers + `api/v1/` with 25 REST controllers
 - `entity/` — 54 JPA entities
 - `repository/` — 47 Spring Data repositories
 - `service/` — 40+ business logic services
@@ -110,7 +122,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 | **AI Scene Vibes** | ✅ React to scenes in real-time → emotion heatmap + AI Director Alignment Score |
 
 ## Known Gaps / Active Work Areas
-- **Thymeleaf → Next.js migration** partially done; some B2B routes still SSR'd via Thymeleaf
+- **Thymeleaf → Next.js migration (B2B) done Dec 1, 2026 (Phase 2, WS3)** — all B2B Thymeleaf controllers/templates deleted; B2B pages are Next.js + `/api/v1/**` JSON. Remaining Thymeleaf: login/register/landing, Instagram OAuth status page, frozen B2C pages. Form-login B2B redirect and Instagram OAuth redirects now point at the Next.js app (`mopo.web.frontend-url`, default https://app.mopo.com).
 - **Flutter mobile app exists** at separate repo (`github.com/SravanMahanti/mopo-mobile`) — 49 Dart files, 27 screens, fully scaffolded with API client, auth, routing, theme. Needs sync with latest desktop UI changes.
 - **FFmpeg** must be installed server-side (no bundled binary)
 - **Instagram publishing** requires Meta Business app approval (dev-only OAuth currently)
@@ -127,7 +139,7 @@ Core value: AI-driven film marketing and monetization intelligence, combining Go
 - **Demo seeding**: `CommandLineRunner` seeds demo users/movies on startup (env: `MOPO_DEMO_SEED_DATA=true`)
 
 ## Scale
-56 entities · 49 repositories · 45+ services · 45+ REST endpoints · 20 migrations · 35+ Next.js pages · 31 Flutter screens · 40+ test classes
+65 entities · 58 repositories · 56 services · 25 REST controllers · 26 migrations · 35+ Next.js pages · 31 Flutter screens · 40+ test classes
 
 ## Build & Run
 
@@ -169,7 +181,7 @@ MOPO_DEMO_SEED_DATA=true    # optional
 ### Project Roles (Confirmed)
 | Project | Repo | Role | Tech |
 |---|---|---|---|
-| **mopo-creator-kit-mvp** | MOPO monorepo | Spring Boot **backend** — REST API (`/api/v1/**`) + legacy Thymeleaf UI (being phased out) | Java 17 / Spring Boot 3.2 / Port 8081 |
+| **mopo-creator-kit-mvp** | MOPO monorepo | Spring Boot **backend** — REST API (`/api/v1/**`) + Thymeleaf only for auth/Instagram-status/B2C (B2B Thymeleaf deleted Dec 1, 2026) | Java 17 / Spring Boot 3.2 / Port 8081 |
 | **mopo-web** | MOPO monorepo | **Desktop frontend** — primary modern UI, consumes backend REST API via JWT | Next.js 16 / React 19 / Port 3000 |
 | **mopo-mobile** | **Separate repo** (`github.com/SravanMahanti/mopo-mobile`) | **Mobile app** — fully built Flutter app (49 files, 27 screens), consumes same REST API | Flutter / Dart |
 | ~~mopo-mobile (monorepo)~~ | MOPO monorepo | ~~Abandoned Expo/RN scaffold~~ — **DO NOT USE** | — |
@@ -188,7 +200,7 @@ MOPO_DEMO_SEED_DATA=true    # optional
 - Mobile UI work happens in **mopo-mobile** (Flutter) at `/Users/sravanmahanti/IdeaProjects/mopo-mobile/`
 - Backend API endpoints added in **mopo-creator-kit-mvp** as needed
 - Both frontends consume the same REST API (`/api/v1/**`) via JWT
-- Thymeleaf templates are legacy — no new work there
+- Thymeleaf templates are legacy — no new work there; B2B Thymeleaf was deleted in Phase 2, WS3
 - The Expo/RN `mopo-mobile/` inside the MOPO monorepo is abandoned — ignore it
 
 ---

@@ -47,26 +47,26 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
 
   const { data, isLoading } = useQuery({
     queryKey: ["campaign-detail", id],
-    queryFn: () => api.get<ApiResponse<any>>(`/api/v1/campaigns/${id}`),
+    queryFn: () => api.get<ApiResponse<any>>(`/api/v1/b2b/campaigns/${id}`),
   });
 
   const { data: analyticsData } = useQuery({
     queryKey: ["campaign-analytics", id],
-    queryFn: () => api.get<ApiResponse<any>>(`/api/v1/campaigns/${id}/analytics`),
+    queryFn: () => api.get<ApiResponse<any>>(`/api/v1/b2b/campaigns/${id}/analytics`),
   });
 
   const activateMutation = useMutation({
-    mutationFn: () => api.post(`/api/v1/campaigns/${id}/activate`),
+    mutationFn: () => api.post(`/api/v1/b2b/campaigns/${id}/activate`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign-detail", id] }),
   });
 
   const endMutation = useMutation({
-    mutationFn: () => api.post(`/api/v1/campaigns/${id}/end`),
+    mutationFn: () => api.post(`/api/v1/b2b/campaigns/${id}/end`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign-detail", id] }),
   });
 
   const selectWinnersMutation = useMutation({
-    mutationFn: () => api.post(`/api/v1/campaigns/${id}/select-winners`),
+    mutationFn: () => api.post(`/api/v1/b2b/campaigns/${id}/select-winners`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign-detail", id] }),
   });
 

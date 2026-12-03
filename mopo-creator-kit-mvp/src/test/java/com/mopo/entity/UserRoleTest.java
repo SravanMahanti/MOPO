@@ -19,9 +19,15 @@ class UserRoleTest {
     }
 
     @Test
+    void testAdminRoleExists() {
+        assertNotNull(UserRole.ADMIN);
+        assertEquals("ADMIN", UserRole.ADMIN.name());
+    }
+
+    @Test
     void testEnumValues() {
         UserRole[] roles = UserRole.values();
-        assertEquals(2, roles.length);
+        assertEquals(3, roles.length);
     }
 
     @Test

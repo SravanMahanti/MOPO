@@ -12,6 +12,7 @@ import com.mopo.repository.MovieRepository;
 import com.mopo.service.BoxOfficeService;
 import com.mopo.service.MovieTalkService;
 import com.mopo.service.PiracyDetectionService;
+import com.mopo.service.TierGateService;
 import com.mopo.service.TmdbService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,7 @@ public class AnalyticsApiController {
     private final PiracyDetectionService piracyDetectionService;
     private final MovieTalkService movieTalkService;
     private final TmdbService tmdbService;
+    private final TierGateService tierGateService;
     private final UserRepository userRepository;
     private final PromotionRepository promotionRepository;
     private final FanActivityRepository fanActivityRepository;
@@ -42,6 +44,7 @@ public class AnalyticsApiController {
                                   PiracyDetectionService piracyDetectionService,
                                   MovieTalkService movieTalkService,
                                   TmdbService tmdbService,
+                                  TierGateService tierGateService,
                                   UserRepository userRepository,
                                   PromotionRepository promotionRepository,
                                   FanActivityRepository fanActivityRepository,
@@ -50,6 +53,7 @@ public class AnalyticsApiController {
         this.piracyDetectionService = piracyDetectionService;
         this.movieTalkService = movieTalkService;
         this.tmdbService = tmdbService;
+        this.tierGateService = tierGateService;
         this.userRepository = userRepository;
         this.promotionRepository = promotionRepository;
         this.fanActivityRepository = fanActivityRepository;
@@ -59,11 +63,12 @@ public class AnalyticsApiController {
     @GetMapping("/dashboard")
     @Operation(summary = "Get B2B dashboard stats")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(Authentication authentication) {
+        // PRO-only (plan flag advanced_analytics): must run before the try
+        // block — the catch below would turn the gate's 402 into a 500.
+        // The gate also answers 401 when there is no authenticated user,
+        // replacing the manual check that used to be here.
+        tierGateService.requireAdvancedAnalytics(authentication);
         try {
-            if (authentication == null || !authentication.isAuthenticated()) {
-                return ResponseEntity.status(401)
-                        .body(ApiResponse.error("Authentication required"));
-            }
             User user = userRepository.findByEmail(authentication.getName()).orElseThrow();
 
             Map<String, Object> dashboard = new HashMap<>();
@@ -225,9 +230,13 @@ public class AnalyticsApiController {
 
     @PostMapping("/movies/import")
     @Operation(summary = "Import a movie from TMDB by its TMDB ID")
-    public ResponseEntity<ApiResponse<MovieDto>> importMovieFromTmdb(@RequestParam Integer tmdbId) {
+    public ResponseEntity<ApiResponse<MovieDto>> importMovieFromTmdb(@RequestBody ImportMovieRequest request) {
         try {
-            Optional<Movie> imported = tmdbService.importMovie(tmdbId);
+            if (request == null || request.getTmdbId() == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("tmdbId is required"));
+            }
+            Optional<Movie> imported = tmdbService.importMovie(request.getTmdbId());
             if (imported.isPresent()) {
                 return ResponseEntity.ok(ApiResponse.ok(MovieDto.from(imported.get()),
                         "Movie imported successfully from TMDB."));
@@ -238,5 +247,45 @@ public class AnalyticsApiController {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Import failed: " + e.getMessage()));
         }
+    }
+
+    @PostMapping("/movies/{movieId}/refresh-tmdb")
+    @Operation(summary = "Refresh a movie's metadata from TMDB")
+    public ResponseEntity<ApiResponse<MovieDto>> refreshMovieFromTmdb(@PathVariable Long movieId) {
+        try {
+            Optional<Movie> movieOpt = movieRepository.findById(movieId);
+            if (movieOpt.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            Movie movie = movieOpt.get();
+            if (movie.getTmdbId() == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("This movie has no TMDB ID. Import it from TMDB first."));
+            }
+            Optional<Movie> refreshed = tmdbService.refreshMovieFromTmdb(movie);
+            if (refreshed.isPresent()) {
+                return ResponseEntity.ok(ApiResponse.ok(MovieDto.from(refreshed.get()),
+                        "Movie metadata refreshed from TMDB."));
+            }
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to refresh from TMDB."));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Refresh failed: " + e.getMessage()));
+        }
+    }
+
+    /**
+     * JSON bodies for the TMDB endpoints (Phase 2, WS3). The Next.js
+     * movies page sends JSON; the old @RequestParam import returned 400
+     * for every call from the page. refresh-tmdb is new: the Thymeleaf
+     * analytics controller was the only caller before, and it is deleted
+     * by this migration.
+     */
+    public static class ImportMovieRequest {
+        private Integer tmdbId;
+
+        public Integer getTmdbId() { return tmdbId; }
+        public void setTmdbId(Integer tmdbId) { this.tmdbId = tmdbId; }
     }
 }

@@ -72,12 +72,18 @@ public class SupercutApiController {
     @PostMapping
     @Operation(summary = "Create a new supercut")
     public ResponseEntity<ApiResponse<SupercutDto>> createSupercut(
-            @RequestParam String title,
-            @RequestParam String videoUrl,
-            @RequestParam Integer startTime,
-            @RequestParam Integer endTime,
-            @RequestParam(required = false) Long promotionId) {
+            @RequestBody CreateSupercutRequest request) {
         try {
+            if (request == null || request.getTitle() == null || request.getTitle().isBlank()) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("title is required"));
+            }
+            String videoUrl = request.getSourceVideoUrl();
+            Integer startTime = request.getStartTimeSeconds();
+            Integer endTime = request.getEndTimeSeconds();
+            if (videoUrl == null || videoUrl.isBlank() || startTime == null || endTime == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("sourceVideoUrl, startTimeSeconds and endTimeSeconds are required"));
+            }
             if (startTime >= endTime) {
                 return ResponseEntity.badRequest()
                         .body(ApiResponse.error("Start time must be less than end time"));
@@ -90,11 +96,11 @@ public class SupercutApiController {
             }
 
             Promotion promotion = null;
-            if (promotionId != null) {
-                promotion = promotionRepository.findById(promotionId).orElse(null);
+            if (request.getPromotionId() != null) {
+                promotion = promotionRepository.findById(request.getPromotionId()).orElse(null);
             }
 
-            Supercut supercut = supercutService.createSupercut(title, videoUrl, startTime, endTime, promotion);
+            Supercut supercut = supercutService.createSupercut(request.getTitle(), videoUrl, startTime, endTime, promotion);
             Supercut processed = supercutService.processSupercut(supercut.getId());
 
             return ResponseEntity.ok(ApiResponse.ok(SupercutDto.from(processed), "Supercut created and processed."));
@@ -150,17 +156,82 @@ public class SupercutApiController {
         }
     }
 
+    @GetMapping("/{id}/video")
+    @Operation(summary = "Stream a supercut's processed MP4 (local renders are filesystem paths, not URLs)")
+    public ResponseEntity<org.springframework.core.io.Resource> streamProcessedVideo(@PathVariable Long id) {
+        org.springframework.core.io.Resource resource = supercutService.getProcessedVideoResource(id)
+                .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType("video/mp4"))
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"supercut-" + id + ".mp4\"")
+                .body(resource);
+    }
+
     @PostMapping("/analyze")
     @Operation(summary = "AI-powered video analysis for clip suggestions")
     public ResponseEntity<ApiResponse<List<ClipSuggestion>>> analyzeVideo(
-            @RequestParam String videoUrl,
-            @RequestParam(required = false) Long promotionId) {
+            @RequestBody AnalyzeRequest request,
+            Authentication authentication) {
         try {
-            List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(videoUrl, promotionId);
+            // Metered per user: the cap is enforced inside the service before
+            // any provider call is spent, so a capped user gets 429 here.
+            User user = userRepository.findByEmail(authentication.getName()).orElse(null);
+            if (user == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("User not found"));
+            }
+            if (request == null || request.getVideoUrl() == null || request.getVideoUrl().isBlank()) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("videoUrl is required"));
+            }
+            List<ClipSuggestion> suggestions = smartSupercutService.analyzeAndSuggest(
+                    request.getVideoUrl(), request.getPromotionId(), user);
             return ResponseEntity.ok(ApiResponse.ok(suggestions));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            // Metering cap (429) — must propagate, not become a 500.
+            throw e;
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Video analysis failed: " + e.getMessage()));
         }
+    }
+
+    /**
+     * JSON body for POST /api/v1/supercuts (Phase 2, WS3). Field names match
+     * what the Next.js create page sends (sourceVideoUrl / startTimeSeconds /
+     * endTimeSeconds); the old @RequestParam names (videoUrl / startTime /
+     * endTime) are accepted as aliases so older callers keep working.
+     */
+    public static class CreateSupercutRequest {
+        private String title;
+        @com.fasterxml.jackson.annotation.JsonAlias("videoUrl")
+        private String sourceVideoUrl;
+        @com.fasterxml.jackson.annotation.JsonAlias("startTime")
+        private Integer startTimeSeconds;
+        @com.fasterxml.jackson.annotation.JsonAlias("endTime")
+        private Integer endTimeSeconds;
+        private Long promotionId;
+
+        public String getTitle() { return title; }
+        public void setTitle(String title) { this.title = title; }
+        public String getSourceVideoUrl() { return sourceVideoUrl; }
+        public void setSourceVideoUrl(String sourceVideoUrl) { this.sourceVideoUrl = sourceVideoUrl; }
+        public Integer getStartTimeSeconds() { return startTimeSeconds; }
+        public void setStartTimeSeconds(Integer startTimeSeconds) { this.startTimeSeconds = startTimeSeconds; }
+        public Integer getEndTimeSeconds() { return endTimeSeconds; }
+        public void setEndTimeSeconds(Integer endTimeSeconds) { this.endTimeSeconds = endTimeSeconds; }
+        public Long getPromotionId() { return promotionId; }
+        public void setPromotionId(Long promotionId) { this.promotionId = promotionId; }
+    }
+
+    /** JSON body for POST /api/v1/supercuts/analyze (Phase 2, WS3). */
+    public static class AnalyzeRequest {
+        private String videoUrl;
+        private Long promotionId;
+
+        public String getVideoUrl() { return videoUrl; }
+        public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
+        public Long getPromotionId() { return promotionId; }
+        public void setPromotionId(Long promotionId) { this.promotionId = promotionId; }
     }
 }

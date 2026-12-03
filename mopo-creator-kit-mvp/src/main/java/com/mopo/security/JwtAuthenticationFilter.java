@@ -19,6 +19,9 @@ import java.util.Arrays;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    /** The single auth transport (Phase 1): HttpOnly cookie. Bearer tokens are not accepted. */
+    public static final String ACCESS_COOKIE_NAME = "mopo_token";
+
     private final JwtTokenProvider tokenProvider;
     private final UserDetailsService userDetailsService;
 
@@ -33,7 +36,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String token = resolveToken(request);
 
-            if (token != null && tokenProvider.validateToken(token)) {
+            // Only access tokens authenticate a request. Refresh tokens (7-day, long-lived)
+            // must never work as access tokens — they are only accepted by /auth/refresh.
+            if (token != null && tokenProvider.validateToken(token) && tokenProvider.isAccessToken(token)) {
                 String username = tokenProvider.getUsernameFromToken(token);
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
@@ -50,13 +55,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     private String resolveToken(HttpServletRequest request) {
-        String bearer = request.getHeader("Authorization");
-        if (bearer != null && bearer.startsWith("Bearer ")) {
-            return bearer.substring(7);
-        }
         if (request.getCookies() != null) {
             return Arrays.stream(request.getCookies())
-                    .filter(c -> "mopo_token".equals(c.getName()))
+                    .filter(c -> ACCESS_COOKIE_NAME.equals(c.getName()))
                     .map(Cookie::getValue)
                     .findFirst()
                     .orElse(null);

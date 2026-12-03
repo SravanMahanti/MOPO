@@ -12,6 +12,7 @@ import {
   Settings, Zap, Eye, Lock, Activity, Heart, Link2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { logout } from "@/lib/api";
 import { B2BThemeToggle } from "./b2b-theme-toggle";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
@@ -70,7 +71,7 @@ export function B2BSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set(["Protect"]));
   const pathname = usePathname();
-  const { user, clearAuth } = useAuthStore();
+  const { user } = useAuthStore();
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
 
@@ -198,7 +199,7 @@ export function B2BSidebar() {
                 <p className="text-xs text-[var(--mopo-muted)] truncate">{user.companyName || "Studio"}</p>
               </div>
             )}
-            <button onClick={clearAuth} className="text-[var(--mopo-muted)] hover:text-red-400 transition-colors" title="Logout">
+            <button onClick={() => void logout()} className="text-[var(--mopo-muted)] hover:text-red-400 transition-colors" title="Logout">
               <LogOut className="h-4 w-4" />
             </button>
           </div>

@@ -6,7 +6,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public class AuthResponse {
     private String token;
     private String refreshToken;
-    private String tokenType = "Bearer";
+    /** Phase 1: tokens travel in HttpOnly cookies, not in the body or an Authorization header. */
+    private String tokenType = "Cookie";
     private long expiresIn;
     private UserDto user;
 

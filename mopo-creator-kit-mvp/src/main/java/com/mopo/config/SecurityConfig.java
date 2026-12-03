@@ -4,6 +4,8 @@ import com.mopo.security.JwtAuthenticationFilter;
 import com.mopo.service.CustomUserDetailsService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -17,6 +19,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,11 +35,19 @@ public class SecurityConfig {
 
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final Environment environment;
 
     public SecurityConfig(CustomUserDetailsService userDetailsService,
-                          JwtAuthenticationFilter jwtAuthenticationFilter) {
+                          JwtAuthenticationFilter jwtAuthenticationFilter,
+                          Environment environment) {
         this.userDetailsService = userDetailsService;
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.environment = environment;
+    }
+
+    /** Swagger/OpenAPI is public only on the dev profile; in prod it requires authentication. */
+    private boolean isSwaggerPublic() {
+        return environment.acceptsProfiles(Profiles.of("dev"));
     }
 
     @Bean
@@ -45,7 +56,13 @@ public class SecurityConfig {
         http
             .securityMatcher("/api/**")
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            .csrf(AbstractHttpConfigurer::disable)
+            // Phase 1: single auth transport is the HttpOnly cookie, so the API chain
+            // needs CSRF protection. CookieCsrfTokenRepository issues a readable
+            // XSRF-TOKEN cookie; the web client sends it back as X-XSRF-TOKEN.
+            // Login/register/refresh are covered too (login CSRF); the frontend
+            // fetches a token first via GET /api/v1/auth/csrf.
+            .csrf(csrf -> csrf
+                    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
@@ -63,9 +80,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/reviews").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/comments").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/movies/*/similar").permitAll()
-                // Public analytics endpoints (B2B dashboard & AI page movie dropdowns)
-                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/dashboard").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/analytics/movies/search").permitAll()
+                // NOTE (Phase 0): /api/v1/analytics/dashboard, /api/v1/analytics/movies/search,
+                // /api/v1/gamification/stats, /api/v1/social/watchlist|favorites|my-activity and
+                // /api/v1/notifications are user-specific and now require authentication.
+                // They fall through to the authenticated() catch-all below.
                 // Film Health Score — public read for movie detail pages
                 .requestMatchers(HttpMethod.GET, "/api/v1/film-health/**").permitAll()
                 // Studio Bridge — public fan-facing posts and signal counts
@@ -77,17 +95,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/community/theories").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/leaderboard").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/gamification/rewards").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/gamification/stats").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
-                // B2C social — feed/watchlist/favorites readable without auth (controllers handle null principal)
+                // B2C social — feed is public; watchlist/favorites/my-activity require auth (Phase 0)
                 .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/watchlist").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/favorites").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/social/my-activity").permitAll()
-                // Notifications — readable without auth (returns empty for anonymous)
-                .requestMatchers(HttpMethod.GET, "/api/v1/notifications").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/notifications/count").permitAll()
+                // Notifications require auth (Phase 0) — see the authenticated() catch-all below
                 .requestMatchers("/api/**").authenticated()
             )
             .exceptionHandling(ex -> ex
@@ -116,15 +128,23 @@ public class SecurityConfig {
                     new AntPathRequestMatcher("/login")
                 )
             )
-            .authorizeHttpRequests(authz -> authz
-                .requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll()
-                .requestMatchers("/webhooks/**").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers("/admin/**").hasRole("ADMIN")
-                .requestMatchers("/b2b/**").hasRole("B2B_USER")
-                .requestMatchers("/b2c/**").hasRole("B2C_USER")
-                .anyRequest().authenticated()
-            )
+            .authorizeHttpRequests(authz -> {
+                authz.requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll();
+                authz.requestMatchers("/webhooks/**").permitAll();
+                // Actuator health/info are public so the platform health check works;
+                // every other actuator endpoint requires authentication.
+                authz.requestMatchers("/actuator/health", "/actuator/info").permitAll();
+                // Swagger/OpenAPI: public on dev only; authenticated in every other profile.
+                if (isSwaggerPublic()) {
+                    authz.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();
+                } else {
+                    authz.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").authenticated();
+                }
+                authz.requestMatchers("/admin/**").hasRole("ADMIN");
+                authz.requestMatchers("/b2b/**").hasRole("B2B_USER");
+                authz.requestMatchers("/b2c/**").hasRole("B2C_USER");
+                authz.anyRequest().authenticated();
+            })
             .formLogin(form -> form
                 .loginPage("/login")
                 .successHandler(authenticationSuccessHandler())
@@ -161,16 +181,22 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationSuccessHandler authenticationSuccessHandler() {
+        // Phase 2, WS3: the B2B Thymeleaf pages are deleted, so a B2B (or
+        // ADMIN) form login now lands on the Next.js app instead of the
+        // deleted /b2b/dashboard. B2C still has its Thymeleaf dashboard,
+        // so B2C users keep the in-app redirect. The frontend URL is
+        // configurable (mopo.web.frontend-url) for local dev.
+        String frontendUrl = environment.getProperty("mopo.web.frontend-url", "https://app.mopo.com");
         return (request, response, authentication) -> {
             var authorities = authentication.getAuthorities();
             String redirectUrl = "/";
 
             for (var authority : authorities) {
                 if (authority.getAuthority().equals("ROLE_ADMIN")) {
-                    redirectUrl = "/b2b/dashboard";
+                    redirectUrl = frontendUrl + "/b2b/dashboard";
                     break;
                 } else if (authority.getAuthority().equals("ROLE_B2B_USER")) {
-                    redirectUrl = "/b2b/dashboard";
+                    redirectUrl = frontendUrl + "/b2b/dashboard";
                     break;
                 } else if (authority.getAuthority().equals("ROLE_B2C_USER")) {
                     redirectUrl = "/b2c/dashboard";

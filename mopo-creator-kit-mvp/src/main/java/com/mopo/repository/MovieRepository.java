@@ -36,6 +36,9 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     boolean existsByTmdbId(Integer tmdbId);
 
+    /** All movies whose TMDB id is in the given set — one query per page of imports, not one per movie. */
+    List<Movie> findAllByTmdbIdIn(java.util.Collection<Integer> tmdbIds);
+
     Optional<Movie> findFirstByTmdbIdOrderByIdAsc(Integer tmdbId);
 
     Optional<Movie> findByImdbId(String imdbId);
