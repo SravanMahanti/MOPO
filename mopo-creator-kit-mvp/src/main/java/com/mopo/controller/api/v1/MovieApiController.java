@@ -6,6 +6,7 @@ import com.mopo.dto.api.PagedResponse;
 import com.mopo.entity.*;
 import com.mopo.repository.*;
 import com.mopo.service.FanSocialService;
+import com.mopo.service.MovieExtrasService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.data.domain.Page;
@@ -30,17 +31,20 @@ public class MovieApiController {
     private final FanFavoriteRepository fanFavoriteRepository;
     private final FanWatchlistRepository fanWatchlistRepository;
     private final FanSocialService fanSocialService;
+    private final MovieExtrasService extrasService;
 
     public MovieApiController(MovieRepository movieRepository,
                               UserRepository userRepository,
                               FanFavoriteRepository fanFavoriteRepository,
                               FanWatchlistRepository fanWatchlistRepository,
-                              FanSocialService fanSocialService) {
+                              FanSocialService fanSocialService,
+                              MovieExtrasService extrasService) {
         this.movieRepository = movieRepository;
         this.userRepository = userRepository;
         this.fanFavoriteRepository = fanFavoriteRepository;
         this.fanWatchlistRepository = fanWatchlistRepository;
         this.fanSocialService = fanSocialService;
+        this.extrasService = extrasService;
     }
 
     @GetMapping
@@ -116,11 +120,14 @@ public class MovieApiController {
                 rm.put("userName", r.getUser().getName());
                 rm.put("rating", r.getRating());
                 rm.put("reviewText", r.getReviewText());
+                rm.put("spoiler", r.isSpoiler());
+                rm.put("helpfulCount", extrasService.getHelpfulCount(r.getId()));
                 rm.put("createdAt", r.getCreatedAt() != null ? r.getCreatedAt().toString() : null);
                 return rm;
             }).toList();
             data.put("reviews", reviewList);
             data.put("reviewCount", reviews.size());
+            data.put("ratingCount", reviews.size());
             data.put("averageRating", fanSocialService.getAverageRating(id));
 
             List<FanComment> comments = fanSocialService.getMovieComments(id);
@@ -130,6 +137,7 @@ public class MovieApiController {
                 cm.put("userId", c.getUser().getId());
                 cm.put("userName", c.getUser().getName());
                 cm.put("commentText", c.getCommentText());
+                cm.put("spoiler", c.isSpoiler());
                 cm.put("createdAt", c.getCreatedAt() != null ? c.getCreatedAt().toString() : null);
                 return cm;
             }).toList();
@@ -207,12 +215,14 @@ public class MovieApiController {
 
             Integer rating = (Integer) request.get("rating");
             String reviewText = (String) request.get("reviewText");
+            Boolean spoiler = request.get("spoiler") != null
+                    ? Boolean.parseBoolean(request.get("spoiler").toString()) : null;
 
             if (rating == null || rating < 1 || rating > 10) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Rating must be between 1 and 10"));
             }
 
-            MovieReview review = fanSocialService.submitReview(user, id, rating, reviewText);
+            MovieReview review = fanSocialService.submitReview(user, id, rating, reviewText, spoiler);
             Double avgRating = fanSocialService.getAverageRating(id);
             long count = fanSocialService.getReviewCount(id);
 
@@ -232,7 +242,7 @@ public class MovieApiController {
     @Operation(summary = "Add a comment to a movie")
     public ResponseEntity<ApiResponse<Map<String, Object>>> addComment(
             @PathVariable Long id,
-            @RequestBody Map<String, String> request,
+            @RequestBody Map<String, Object> request,
             Authentication authentication) {
         try {
             User user = getUser(authentication);
@@ -240,23 +250,88 @@ public class MovieApiController {
                 return ResponseEntity.status(401).body(ApiResponse.error("Not authenticated"));
             }
 
-            String commentText = request.get("commentText");
+            String commentText = request.get("commentText") != null
+                    ? request.get("commentText").toString() : null;
             if (commentText == null || commentText.trim().isEmpty()) {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Comment text is required"));
             }
+            Boolean spoiler = null;
+            if (request.get("spoiler") != null) {
+                spoiler = Boolean.parseBoolean(request.get("spoiler").toString());
+            }
 
-            FanComment comment = fanSocialService.addMovieComment(user, id, commentText.trim());
+            FanComment comment = fanSocialService.addMovieComment(user, id, commentText.trim(), spoiler);
 
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("commentId", comment.getId());
             data.put("userName", user.getName());
             data.put("commentText", comment.getCommentText());
+            data.put("spoiler", comment.isSpoiler());
             data.put("createdAt", comment.getCreatedAt().toString());
 
             return ResponseEntity.ok(ApiResponse.ok(data));
         } catch (Exception e) {
             return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Failed to add comment: " + e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/rating")
+    @Operation(summary = "Average star rating for a movie (IMDb item 4, small core)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getRating(
+            @PathVariable Long id, Authentication authentication) {
+        try {
+            if (movieRepository.findById(id).isEmpty()) {
+                return ResponseEntity.status(404).body(ApiResponse.error("Movie not found"));
+            }
+            Double average = fanSocialService.getAverageRating(id);
+            long voteCount = fanSocialService.getReviewCount(id);
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("average", average != null ? average : 0);
+            data.put("voteCount", voteCount);
+            User user = getUser(authentication);
+            Integer myRating = null;
+            if (user != null) {
+                myRating = fanSocialService.getUserReviewForMovie(user.getId(), id)
+                        .map(MovieReview::getRating).orElse(null);
+            }
+            data.put("myRating", myRating);
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to get rating: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/rating")
+    @Operation(summary = "Rate a movie 1-10 (creates or updates the caller's rating)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> submitRating(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+        try {
+            User user = getUser(authentication);
+            if (user == null) {
+                return ResponseEntity.status(401).body(ApiResponse.error("Not authenticated"));
+            }
+            Integer stars = request != null ? (Integer) request.get("stars") : null;
+            if (stars == null || stars < 1 || stars > 10) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("stars must be between 1 and 10"));
+            }
+            MovieReview review = fanSocialService.submitRating(user, id, stars);
+            Double avgRating = fanSocialService.getAverageRating(id);
+            long count = fanSocialService.getReviewCount(id);
+
+            Map<String, Object> data = new LinkedHashMap<>();
+            data.put("myRating", review.getRating());
+            data.put("averageRating", avgRating != null ? avgRating : 0);
+            data.put("average", avgRating != null ? avgRating : 0);
+            data.put("voteCount", count);
+            data.put("reviewCount", count);
+            return ResponseEntity.ok(ApiResponse.ok(data));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Failed to submit rating: " + e.getMessage()));
         }
     }
 

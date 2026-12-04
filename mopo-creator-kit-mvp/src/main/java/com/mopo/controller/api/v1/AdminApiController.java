@@ -2,11 +2,14 @@ package com.mopo.controller.api.v1;
 
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.entity.ActorMagicLink;
+import com.mopo.entity.MovieQuote;
+import com.mopo.entity.MovieTrivia;
 import com.mopo.entity.User;
 import com.mopo.entity.UserRole;
 import com.mopo.repository.ActorMagicLinkRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.MovieDataPipelineService;
+import com.mopo.service.MovieExtrasService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.slf4j.Logger;
@@ -30,6 +33,7 @@ public class AdminApiController {
     private final MovieDataPipelineService movieDataPipelineService;
     private final UserRepository userRepository;
     private final ActorMagicLinkRepository magicLinkRepository;
+    private final MovieExtrasService extrasService;
 
     /** Magic links live 7 days and are single-use. */
     private static final int MAGIC_LINK_DAYS = 7;
@@ -39,10 +43,12 @@ public class AdminApiController {
 
     public AdminApiController(MovieDataPipelineService movieDataPipelineService,
                              UserRepository userRepository,
-                             ActorMagicLinkRepository magicLinkRepository) {
+                             ActorMagicLinkRepository magicLinkRepository,
+                             MovieExtrasService extrasService) {
         this.movieDataPipelineService = movieDataPipelineService;
         this.userRepository = userRepository;
         this.magicLinkRepository = magicLinkRepository;
+        this.extrasService = extrasService;
     }
 
     /**
@@ -254,6 +260,59 @@ public class AdminApiController {
         result.put("expiresAt", link.getExpiresAt());
         result.put("singleUse", true);
         return ResponseEntity.ok(ApiResponse.ok(result, "Magic link created. Send it only to the actor's verified contact."));
+    }
+
+    /**
+     * Approve one submitted trivia fact (IMDb item 1). Only approved
+     * facts appear on the movie page.
+     */
+    @PostMapping("/trivia/{id}/approve")
+    @Operation(summary = "Approve a trivia fact (ADMIN only)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> approveTrivia(
+            @PathVariable Long id,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        try {
+            MovieTrivia trivia = extrasService.approveTrivia(id);
+            Map<String, Object> result = new HashMap<>();
+            result.put("id", trivia.getId());
+            result.put("movieId", trivia.getMovie().getId());
+            result.put("fact", trivia.getFact());
+            result.put("approved", true);
+            return ResponseEntity.ok(ApiResponse.ok(result, "Trivia approved."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(404).body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    /**
+     * Approve one submitted quote (IMDb item 2). Only approved quotes
+     * appear on the movie page.
+     */
+    @PostMapping("/quotes/{id}/approve")
+    @Operation(summary = "Approve a quote (ADMIN only)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> approveQuote(
+            @PathVariable Long id,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        try {
+            MovieQuote quote = extrasService.approveQuote(id);
+            Map<String, Object> result = new HashMap<>();
+            result.put("id", quote.getId());
+            result.put("movieId", quote.getMovie().getId());
+            result.put("quote", quote.getQuote());
+            result.put("character", quote.getCharacter());
+            result.put("approved", true);
+            return ResponseEntity.ok(ApiResponse.ok(result, "Quote approved."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(404).body(ApiResponse.error(e.getMessage()));
+        }
     }
 
     /**

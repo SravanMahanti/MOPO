@@ -90,6 +90,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/comments").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/content").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/videos").permitAll()
+                // IMDb small additions (Dec 4): trivia, quotes, box office, star ratings
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/trivia").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/quotes").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/box-office").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/rating").permitAll()
+                // IMDb item 6: person pages (cast filmography)
+                .requestMatchers(HttpMethod.GET, "/api/v1/people").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/movies/*/similar").permitAll()
                 // NOTE (Phase 0): /api/v1/analytics/dashboard, /api/v1/analytics/movies/search,
                 // /api/v1/gamification/stats, /api/v1/social/watchlist|favorites|my-activity and

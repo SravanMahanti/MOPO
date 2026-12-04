@@ -29,6 +29,10 @@ public class FanComment {
     @Column(nullable = false, length = 1000)
     private String commentText;
 
+    /** IMDb item 5: marks the comment as containing spoilers. */
+    @Column(nullable = false)
+    private boolean spoiler = false;
+
     private LocalDateTime createdAt;
 
     public FanComment() {
@@ -63,6 +67,9 @@ public class FanComment {
 
     public String getCommentText() { return commentText; }
     public void setCommentText(String commentText) { this.commentText = commentText; }
+
+    public boolean isSpoiler() { return spoiler; }
+    public void setSpoiler(boolean spoiler) { this.spoiler = spoiler; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

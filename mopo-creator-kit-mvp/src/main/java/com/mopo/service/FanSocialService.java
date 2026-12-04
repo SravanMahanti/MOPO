@@ -43,6 +43,16 @@ public class FanSocialService {
 
     @Transactional
     public MovieReview submitReview(User user, Long movieId, Integer rating, String reviewText) {
+        return submitReview(user, movieId, rating, reviewText, null);
+    }
+
+    /**
+     * IMDb item 5: {@code spoiler} is tri-state — null leaves the stored
+     * flag alone (a rating-only update must not clear a spoiler flag),
+     * true/false sets it.
+     */
+    @Transactional
+    public MovieReview submitReview(User user, Long movieId, Integer rating, String reviewText, Boolean spoiler) {
         Movie movie = movieRepository.findById(movieId)
                 .orElseThrow(() -> new IllegalArgumentException("Movie not found"));
 
@@ -54,9 +64,15 @@ public class FanSocialService {
             review = existing.get();
             review.setRating(rating);
             review.setReviewText(reviewText);
+            if (spoiler != null) {
+                review.setSpoiler(spoiler);
+            }
             review.setUpdatedAt(LocalDateTime.now());
         } else {
             review = new MovieReview(user, movie, rating, reviewText);
+            if (spoiler != null) {
+                review.setSpoiler(spoiler);
+            }
             fanActivityRepository.save(new FanActivity(user, movie, "REVIEW"));
             isNew = true;
         }
@@ -66,6 +82,19 @@ public class FanSocialService {
             gamificationService.awardPointsForReview(user, movieId);
         }
         return saved;
+    }
+
+    /**
+     * IMDb item 4 (star ratings small core): rate 1–10 without writing
+     * review text. Reuses the one-review-per-user upsert, so a movie's
+     * average always counts each user once; existing review text is kept.
+     */
+    @Transactional
+    public MovieReview submitRating(User user, Long movieId, Integer stars) {
+        Optional<MovieReview> existing = movieReviewRepository.findByUserIdAndMovieId(user.getId(), movieId);
+        String keepText = existing.map(MovieReview::getReviewText).orElse(null);
+        Boolean keepSpoiler = existing.map(MovieReview::isSpoiler).orElse(null);
+        return submitReview(user, movieId, stars, keepText, keepSpoiler);
     }
 
     public List<MovieReview> getMovieReviews(Long movieId) {
@@ -92,10 +121,19 @@ public class FanSocialService {
 
     @Transactional
     public FanComment addMovieComment(User user, Long movieId, String commentText) {
+        return addMovieComment(user, movieId, commentText, null);
+    }
+
+    /** IMDb item 5: {@code spoiler} null leaves the flag at its default (false for a new comment). */
+    @Transactional
+    public FanComment addMovieComment(User user, Long movieId, String commentText, Boolean spoiler) {
         Movie movie = movieRepository.findById(movieId)
                 .orElseThrow(() -> new IllegalArgumentException("Movie not found"));
 
         FanComment comment = new FanComment(user, movie, commentText);
+        if (spoiler != null) {
+            comment.setSpoiler(spoiler);
+        }
         fanActivityRepository.save(new FanActivity(user, movie, "COMMENT"));
         FanComment saved = fanCommentRepository.save(comment);
         gamificationService.awardPointsForComment(user, movieId);

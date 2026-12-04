@@ -28,6 +28,10 @@ public class MovieReview {
     @Column(length = 2000)
     private String reviewText;
 
+    /** IMDb item 5: marks the review as containing spoilers. */
+    @Column(nullable = false)
+    private boolean spoiler = false;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 
@@ -59,6 +63,9 @@ public class MovieReview {
 
     public String getReviewText() { return reviewText; }
     public void setReviewText(String reviewText) { this.reviewText = reviewText; }
+
+    public boolean isSpoiler() { return spoiler; }
+    public void setSpoiler(boolean spoiler) { this.spoiler = spoiler; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
