@@ -16,6 +16,26 @@ public class Promotion {
     @Column(nullable = false)
     private long viewCount = 0;
 
+    /**
+     * P3: the movie this promotion is tied to (nullable — a studio may
+     * promote itself / a slate with no single movie). When set, the
+     * promotion appears on that movie's page as well as in the feed.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "movie_id")
+    private Movie movie;
+
+    /** P3: what kind of promotion this is (nullable for legacy rows). */
+    @Enumerated(EnumType.STRING)
+    private PromotionType type;
+
+    /**
+     * P3: only published promotions appear on the public feed or a movie
+     * page. Drafts (false, the default) are visible only to their owner.
+     */
+    @Column(nullable = false)
+    private boolean published = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "owner_id")
     private User owner;
@@ -90,5 +110,14 @@ public class Promotion {
 
     public User getOwner() { return owner; }
     public void setOwner(User owner) { this.owner = owner; }
+
+    public Movie getMovie() { return movie; }
+    public void setMovie(Movie movie) { this.movie = movie; }
+
+    public PromotionType getType() { return type; }
+    public void setType(PromotionType type) { this.type = type; }
+
+    public boolean isPublished() { return published; }
+    public void setPublished(boolean published) { this.published = published; }
 }
 

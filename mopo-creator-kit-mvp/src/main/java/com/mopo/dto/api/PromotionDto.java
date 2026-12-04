@@ -13,6 +13,10 @@ public class PromotionDto {
     private long viewCount;
     private Long ownerId;
     private String ownerName;
+    private Long movieId;
+    private String movieTitle;
+    private String type;
+    private boolean published;
 
     public static PromotionDto from(Promotion promotion) {
         PromotionDto dto = new PromotionDto();
@@ -22,6 +26,14 @@ public class PromotionDto {
         dto.imageUrl = promotion.getImageUrl();
         dto.videoUrl = promotion.getVideoUrl();
         dto.viewCount = promotion.getViewCount();
+        dto.published = promotion.isPublished();
+        if (promotion.getType() != null) {
+            dto.type = promotion.getType().name();
+        }
+        if (promotion.getMovie() != null) {
+            dto.movieId = promotion.getMovie().getId();
+            dto.movieTitle = promotion.getMovie().getTitle();
+        }
         if (promotion.getOwner() != null) {
             dto.ownerId = promotion.getOwner().getId();
             dto.ownerName = promotion.getOwner().getName();
@@ -45,4 +57,12 @@ public class PromotionDto {
     public void setOwnerId(Long ownerId) { this.ownerId = ownerId; }
     public String getOwnerName() { return ownerName; }
     public void setOwnerName(String ownerName) { this.ownerName = ownerName; }
+    public Long getMovieId() { return movieId; }
+    public void setMovieId(Long movieId) { this.movieId = movieId; }
+    public String getMovieTitle() { return movieTitle; }
+    public void setMovieTitle(String movieTitle) { this.movieTitle = movieTitle; }
+    public String getType() { return type; }
+    public void setType(String type) { this.type = type; }
+    public boolean isPublished() { return published; }
+    public void setPublished(boolean published) { this.published = published; }
 }

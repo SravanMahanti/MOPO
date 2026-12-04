@@ -2,8 +2,11 @@ package com.mopo.controller.api.v1;
 
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.dto.api.PromotionDto;
+import com.mopo.entity.Movie;
 import com.mopo.entity.Promotion;
+import com.mopo.entity.PromotionType;
 import com.mopo.entity.User;
+import com.mopo.repository.MovieRepository;
 import com.mopo.repository.PromotionRepository;
 import com.mopo.repository.UserRepository;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,11 +26,14 @@ public class PromotionApiController {
 
     private final PromotionRepository promotionRepository;
     private final UserRepository userRepository;
+    private final MovieRepository movieRepository;
 
     public PromotionApiController(PromotionRepository promotionRepository,
-                                  UserRepository userRepository) {
+                                  UserRepository userRepository,
+                                  MovieRepository movieRepository) {
         this.promotionRepository = promotionRepository;
         this.userRepository = userRepository;
+        this.movieRepository = movieRepository;
     }
 
     @GetMapping
@@ -46,13 +52,31 @@ public class PromotionApiController {
     }
 
     @GetMapping("/public")
-    @Operation(summary = "List the newest public promotions (no login required)")
-    public ResponseEntity<ApiResponse<List<PromotionDto>>> listPublicPromotions() {
+    @Operation(summary = "List the newest published public promotions (no login required)")
+    public ResponseEntity<ApiResponse<List<PromotionDto>>> listPublicPromotions(
+            @RequestParam(required = false) Long movieId,
+            @RequestParam(required = false) String type) {
         try {
-            List<PromotionDto> promotions = promotionRepository.findTop20ByOrderByIdDesc().stream()
+            List<Promotion> promotions;
+            if (movieId != null) {
+                // P3: promotions tied to one movie — the movie page's feed.
+                promotions = promotionRepository.findTop20ByPublishedTrueAndMovieIdOrderByIdDesc(movieId);
+            } else if (type != null && !type.isBlank()) {
+                PromotionType promotionType;
+                try {
+                    promotionType = PromotionType.valueOf(type.trim().toUpperCase());
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest().body(ApiResponse.error("Unknown promotion type: " + type));
+                }
+                promotions = promotionRepository.findTop20ByPublishedTrueAndTypeOrderByIdDesc(promotionType);
+            } else {
+                // P3: drafts (published=false) never appear on the public feed.
+                promotions = promotionRepository.findTop20ByPublishedTrueOrderByIdDesc();
+            }
+            List<PromotionDto> dtos = promotions.stream()
                     .map(PromotionDto::from)
                     .collect(Collectors.toList());
-            return ResponseEntity.ok(ApiResponse.ok(promotions));
+            return ResponseEntity.ok(ApiResponse.ok(dtos));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to list public promotions: " + e.getMessage()));
@@ -91,8 +115,11 @@ public class PromotionApiController {
             Promotion promotion = new Promotion(form.getTitle(), form.getDescription(),
                     form.getImageUrl(), form.getVideoUrl());
             promotion.setOwner(user);
+            applyP3Fields(promotion, form);
             Promotion saved = promotionRepository.save(promotion);
             return ResponseEntity.ok(ApiResponse.ok(PromotionDto.from(saved), "Promotion created successfully."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to create promotion: " + e.getMessage()));
@@ -121,9 +148,12 @@ public class PromotionApiController {
             promotion.setDescription(form.getDescription());
             promotion.setImageUrl(form.getImageUrl());
             promotion.setVideoUrl(form.getVideoUrl());
+            applyP3Fields(promotion, form);
             Promotion updated = promotionRepository.save(promotion);
 
             return ResponseEntity.ok(ApiResponse.ok(PromotionDto.from(updated), "Promotion updated successfully."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to update promotion: " + e.getMessage()));
@@ -151,6 +181,31 @@ public class PromotionApiController {
     }
 
     /**
+     * P3: applies the movie link, type, and publish flag from the form.
+     * Unknown movieId / type is a 400 (thrown as IllegalArgumentException
+     * and mapped by the caller's catch). On update, absent fields leave
+     * the stored values alone; sending published=false un-publishes.
+     */
+    private void applyP3Fields(Promotion promotion, PromotionForm form) {
+        if (form.getMovieId() != null) {
+            Movie movie = movieRepository.findById(form.getMovieId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Movie not found: " + form.getMovieId()));
+            promotion.setMovie(movie);
+        }
+        if (form.getType() != null && !form.getType().isBlank()) {
+            try {
+                promotion.setType(PromotionType.valueOf(form.getType().trim().toUpperCase()));
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Unknown promotion type: " + form.getType());
+            }
+        }
+        if (form.getPublished() != null) {
+            promotion.setPublished(form.getPublished());
+        }
+    }
+
+    /**
      * JSON body for POST / PUT /api/v1/promotions (Phase 2, WS3). Field
      * names match the Next.js promotions form; the old @RequestParam
      * contract returned 400 for every JSON call from the page.
@@ -160,6 +215,12 @@ public class PromotionApiController {
         private String description;
         private String imageUrl;
         private String videoUrl;
+        /** P3: movie this promotion is tied to (optional). */
+        private Long movieId;
+        /** P3: PromotionType name (optional). */
+        private String type;
+        /** P3: publish flag — drafts stay off the public feed. */
+        private Boolean published;
 
         public String getTitle() { return title; }
         public void setTitle(String title) { this.title = title; }
@@ -169,5 +230,11 @@ public class PromotionApiController {
         public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
         public String getVideoUrl() { return videoUrl; }
         public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
+        public Long getMovieId() { return movieId; }
+        public void setMovieId(Long movieId) { this.movieId = movieId; }
+        public String getType() { return type; }
+        public void setType(String type) { this.type = type; }
+        public Boolean getPublished() { return published; }
+        public void setPublished(Boolean published) { this.published = published; }
     }
 }

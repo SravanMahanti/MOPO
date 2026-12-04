@@ -172,16 +172,21 @@ public class DemoDataSeeder implements CommandLineRunner {
                     "The Wildfire is back! Get exclusive premiere tickets for the biggest blockbuster of 2024.",
                     "https://m.media-amazon.com/images/M/MV5BNjgyYjI1YjgtYzY1My00MGVlLWI4NmEtYmRiZDZjNTliYjI4XkEyXkFqcGc@._V1_.jpg");
             p1.setOwner(studio);
+            // P3: seed data is demo content, so it ships published (as
+            // before P3, when every promotion showed on the public feed).
+            p1.setPublished(true);
             promotionRepository.save(p1);
 
             Promotion p2 = new Promotion("Sci-Fi Adventure",
                     "Join the contest to win merchandise from the movie.", "/img/martian.svg");
             p2.setOwner(studio);
+            p2.setPublished(true);
             promotionRepository.save(p2);
 
             Promotion p3 = new Promotion("Indra",
                     "Get a 2-for-1 ticket offer for the opening weekend.", "/img/indra.jpeg");
             p3.setOwner(studio);
+            p3.setPublished(true);
             promotionRepository.save(p3);
         }
     }
