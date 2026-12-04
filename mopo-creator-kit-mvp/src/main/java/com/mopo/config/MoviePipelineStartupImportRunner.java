@@ -15,9 +15,10 @@ import org.springframework.stereotype.Component;
  * 1. ALWAYS imports when the movie table is empty (fresh DB recovery)
  * 2. Imports on startup when explicitly enabled via config flag
  * 3. Skips if DB already has movies and flag is off
- * 4. ALWAYS imports the full Telugu catalogue the first time it runs
- *    (when no movie with original_language "te" exists yet), then never
- *    again — the Telugu import is a one-time backfill, not a recurring job.
+ * 4. Imports the full Telugu catalogue in the BACKGROUND while it is
+ *    incomplete, then never again once it is complete — the Telugu import
+ *    is a one-time backfill, not a recurring job. A partial import resumes
+ *    via TMDB-id dedupe instead of starting over.
  *
  * This ensures that after a DB rebuild, movies auto-populate from TMDB
  * without any manual intervention — as long as TMDB_API_KEY is set.
@@ -48,11 +49,6 @@ public class MoviePipelineStartupImportRunner implements ApplicationRunner {
         }
 
         long movieCount = movieRepository.count();
-        // Capture the Telugu count BEFORE the bulk import runs: on a fresh
-        // DB the bulk import itself may import a stray Telugu film, which
-        // would otherwise make the check below think the Telugu catalogue
-        // is already present.
-        long teluguCount = movieRepository.countByOriginalLanguage("te");
 
         if (movieCount == 0) {
             log.info("Movie table is empty — auto-importing from TMDB to populate fresh database…");
@@ -64,11 +60,19 @@ public class MoviePipelineStartupImportRunner implements ApplicationRunner {
             log.info("Skipping startup import: DB already has {} movies. Set MOPO_MOVIE_PIPELINE_RUN_IMPORT_ON_STARTUP=true to force.", movieCount);
         }
 
-        if (teluguCount == 0) {
-            log.info("No Telugu movies in the catalogue yet — importing all Telugu films from TMDB…");
-            runTeluguImport();
+        if (!pipelineService.isTeluguImportComplete()) {
+            // Run the Telugu import in the background: it pages through
+            // ~207 discover pages (about 4,140 films) and takes many
+            // minutes, which must NOT block startup — Render kills the
+            // app if the health check doesn't pass in time. The import
+            // dedupes by TMDB id, so it resumes a partial import instead
+            // of starting over.
+            log.info("Telugu catalogue incomplete — importing all Telugu films from TMDB in the background…");
+            Thread teluguImportThread = new Thread(this::runTeluguImport, "telugu-import");
+            teluguImportThread.setDaemon(true);
+            teluguImportThread.start();
         } else {
-            log.info("Telugu catalogue already present ({} Telugu movies) — skipping Telugu import.", teluguCount);
+            log.info("Telugu catalogue already complete — skipping Telugu import.");
         }
     }
 
