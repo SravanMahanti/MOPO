@@ -296,8 +296,12 @@ public class CampaignApiController {
             User user = getRequiredUser(authentication);
             String submissionUrl = request.get("submissionUrl");
             String submissionText = request.get("submissionText");
+            String videoUrl = request.get("videoUrl");
+            String platform = request.get("platform");
+            String hashtag = request.get("hashtag");
 
-            CampaignEntry entry = campaignService.submitFanArt(id, user, submissionUrl, submissionText);
+            CampaignEntry entry = campaignService.submitFanArt(id, user, submissionUrl,
+                    submissionText, videoUrl, platform, hashtag);
             int totalEntries = campaignService.getUserEntryCount(id, user.getId());
             long artCount = campaignService.getFanArtCount(id, user.getId());
 
@@ -306,6 +310,9 @@ public class CampaignApiController {
             data.put("totalEntries", totalEntries);
             data.put("actionType", "SUBMIT_FAN_ART");
             data.put("submissionCount", artCount);
+            if (entry.getVideoUrl() != null) {
+                data.put("videoUrl", entry.getVideoUrl());
+            }
 
             return ResponseEntity.ok(ApiResponse.ok(data));
         } catch (IllegalStateException | IllegalArgumentException e) {

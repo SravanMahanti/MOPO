@@ -18,17 +18,20 @@ public class CampaignService {
     private final CampaignEntryActionRepository entryActionRepository;
     private final CampaignWinnerRepository winnerRepository;
     private final UserRepository userRepository;
+    private final QuizAnswerRepository quizAnswerRepository;
 
     public CampaignService(CampaignRepository campaignRepository,
                            CampaignEntryRepository entryRepository,
                            CampaignEntryActionRepository entryActionRepository,
                            CampaignWinnerRepository winnerRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository,
+                           QuizAnswerRepository quizAnswerRepository) {
         this.campaignRepository = campaignRepository;
         this.entryRepository = entryRepository;
         this.entryActionRepository = entryActionRepository;
         this.winnerRepository = winnerRepository;
         this.userRepository = userRepository;
+        this.quizAnswerRepository = quizAnswerRepository;
     }
 
     // ──── Campaign CRUD (Studio side) ────
@@ -210,18 +213,53 @@ public class CampaignService {
 
     @Transactional
     public CampaignEntry submitFanArt(Long campaignId, User user, String submissionUrl, String submissionText) {
+        return submitFanArt(campaignId, user, submissionUrl, submissionText, null, null, null);
+    }
+
+    /**
+     * P2b: fan-art / UGC submission, now also accepting a video link
+     * (Instagram Reel / YouTube Short). The video stays on its platform;
+     * MOPO stores only the link. At least one of URL, text, or video link
+     * is required; a video link must be a YouTube or Instagram URL.
+     */
+    @Transactional
+    public CampaignEntry submitFanArt(Long campaignId, User user, String submissionUrl,
+                                      String submissionText, String videoUrl,
+                                      String platform, String hashtag) {
         Campaign campaign = validateLiveCampaign(campaignId);
         CampaignEntryAction action = validateActionEnabled(campaignId, EntryActionType.SUBMIT_FAN_ART);
 
-        if ((submissionUrl == null || submissionUrl.isBlank())
-                && (submissionText == null || submissionText.isBlank())) {
-            throw new IllegalArgumentException("Please provide a URL or description for your submission");
+        boolean hasUrl = submissionUrl != null && !submissionUrl.isBlank();
+        boolean hasText = submissionText != null && !submissionText.isBlank();
+        boolean hasVideo = videoUrl != null && !videoUrl.isBlank();
+        if (!hasUrl && !hasText && !hasVideo) {
+            throw new IllegalArgumentException("Please provide a URL, description, or video link for your submission");
+        }
+        if (hasVideo && !isVideoLink(videoUrl)) {
+            throw new IllegalArgumentException("Video link must be a YouTube or Instagram link");
         }
 
         CampaignEntry entry = new CampaignEntry(campaign, user, EntryActionType.SUBMIT_FAN_ART, action.getEntriesAwarded());
         entry.setSubmissionUrl(submissionUrl);
         entry.setSubmissionText(submissionText);
+        entry.setVideoUrl(hasVideo ? videoUrl.trim() : null);
+        entry.setPlatform(platform != null && !platform.isBlank() ? platform.trim() : null);
+        entry.setHashtag(hashtag != null && !hashtag.isBlank() ? hashtag.trim() : null);
         return entryRepository.save(entry);
+    }
+
+    /** YouTube (youtube.com / youtu.be) or Instagram link only — no other hosts. */
+    static boolean isVideoLink(String url) {
+        try {
+            String host = new java.net.URI(url.trim()).getHost();
+            if (host == null) return false;
+            host = host.toLowerCase(Locale.ROOT);
+            return host.equals("youtube.com") || host.endsWith(".youtube.com")
+                    || host.equals("youtu.be")
+                    || host.equals("instagram.com") || host.endsWith(".instagram.com");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private Campaign validateLiveCampaign(Long campaignId) {
@@ -326,6 +364,28 @@ public class CampaignService {
                     User user = userRepository.findById(e.getKey()).orElse(null);
                     if (user != null) {
                         winners.add(new CampaignWinner(campaign, user, e.getValue(), i + 1));
+                    }
+                }
+            }
+            case HIGHEST_SCORE -> {
+                // P2b: top quiz scorers win; ties break by total entries,
+                // then by user id for determinism. Users who never took
+                // the quiz score 0 and rank below anyone who did.
+                List<Long> ranked = participantUserIds.stream()
+                        .sorted(Comparator
+                                .comparingLong((Long uid) -> quizAnswerRepository
+                                        .sumPointsByCampaignAndUser(campaignId, uid)).reversed()
+                                .thenComparing(Comparator
+                                        .comparingInt((Long uid) -> entryRepository
+                                                .sumEntriesByCampaignAndUser(campaignId, uid)).reversed())
+                                .thenComparingLong(uid -> uid))
+                        .limit(winnerCount)
+                        .toList();
+                for (int i = 0; i < ranked.size(); i++) {
+                    User user = userRepository.findById(ranked.get(i)).orElse(null);
+                    if (user != null) {
+                        int entries = entryRepository.sumEntriesByCampaignAndUser(campaignId, user.getId());
+                        winners.add(new CampaignWinner(campaign, user, entries, i + 1));
                     }
                 }
             }
@@ -476,6 +536,7 @@ public class CampaignService {
             case RANDOM_DRAW -> "Random Draw";
             case MOST_ENTRIES -> "Most Entries";
             case STUDIO_PICKS -> "Studio Picks";
+            case HIGHEST_SCORE -> "Highest Quiz Score";
         };
     }
 

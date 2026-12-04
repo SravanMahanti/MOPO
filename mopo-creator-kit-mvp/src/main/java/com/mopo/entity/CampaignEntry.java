@@ -44,6 +44,18 @@ public class CampaignEntry {
     @Column(length = 2000)
     private String submissionText;
 
+    /** P2b: UGC video link (Reel/Short) — the video stays on its platform, MOPO stores only the link. */
+    @Column(length = 500)
+    private String videoUrl;
+
+    /** P2b: platform of the video link, e.g. INSTAGRAM | YOUTUBE. */
+    @Column(length = 50)
+    private String platform;
+
+    /** P2b: challenge hashtag, e.g. #ItluArjunaOn12th. */
+    @Column(length = 100)
+    private String hashtag;
+
     public CampaignEntry() {
         this.enteredAt = LocalDateTime.now();
     }
@@ -88,4 +100,13 @@ public class CampaignEntry {
 
     public String getSubmissionText() { return submissionText; }
     public void setSubmissionText(String submissionText) { this.submissionText = submissionText; }
+
+    public String getVideoUrl() { return videoUrl; }
+    public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
+
+    public String getPlatform() { return platform; }
+    public void setPlatform(String platform) { this.platform = platform; }
+
+    public String getHashtag() { return hashtag; }
+    public void setHashtag(String hashtag) { this.hashtag = hashtag; }
 }

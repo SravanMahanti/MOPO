@@ -59,7 +59,10 @@ class PiracyDetectionServiceTest {
 
         assertNotNull(reports);
         assertFalse(reports.isEmpty());
-        assertTrue(reports.size() >= 5 && reports.size() <= 15);
+        // Simulated scan draws 5–15 reports but skips duplicate URLs (only
+        // 8 sites x 2 years of distinct URLs), so the lower bound the code
+        // guarantees is 1, not 5 — asserting >= 5 is flaky by construction.
+        assertTrue(reports.size() >= 1 && reports.size() <= 15);
         
         for (PiracyReport report : reports) {
             assertEquals(testMovie, report.getMovie());

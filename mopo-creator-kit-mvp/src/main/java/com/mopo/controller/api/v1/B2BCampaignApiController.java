@@ -2,11 +2,13 @@ package com.mopo.controller.api.v1;
 
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.dto.api.CampaignDto;
+import com.mopo.dto.api.QuizQuestionForm;
 import com.mopo.entity.*;
 import com.mopo.repository.MovieRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.CampaignAnalyticsService;
 import com.mopo.service.CampaignService;
+import com.mopo.service.QuizService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -30,15 +32,18 @@ public class B2BCampaignApiController {
     private final CampaignAnalyticsService analyticsService;
     private final UserRepository userRepository;
     private final MovieRepository movieRepository;
+    private final QuizService quizService;
 
     public B2BCampaignApiController(CampaignService campaignService,
                                     CampaignAnalyticsService analyticsService,
                                     UserRepository userRepository,
-                                    MovieRepository movieRepository) {
+                                    MovieRepository movieRepository,
+                                    QuizService quizService) {
         this.campaignService = campaignService;
         this.analyticsService = analyticsService;
         this.userRepository = userRepository;
         this.movieRepository = movieRepository;
+        this.quizService = quizService;
     }
 
     @GetMapping
@@ -139,6 +144,11 @@ public class B2BCampaignApiController {
             }
 
             Campaign created = campaignService.createCampaign(campaign, actions);
+
+            // P2b: optional quiz questions supplied with the create call.
+            if (request.getQuestions() != null && !request.getQuestions().isEmpty()) {
+                quizService.addQuestions(created.getId(), request.getQuestions());
+            }
             return ResponseEntity.ok(ApiResponse.ok(CampaignDto.from(created), "Campaign created successfully."));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
@@ -252,6 +262,8 @@ public class B2BCampaignApiController {
         private String startDate;
         private String endDate;
         private List<String> entryActions;
+        /** P2b: optional quiz questions supplied with the create call. */
+        private List<QuizQuestionForm> questions;
 
         public String getTitle() { return title; }
         public void setTitle(String title) { this.title = title; }
@@ -279,5 +291,7 @@ public class B2BCampaignApiController {
         public void setEndDate(String endDate) { this.endDate = endDate; }
         public List<String> getEntryActions() { return entryActions; }
         public void setEntryActions(List<String> entryActions) { this.entryActions = entryActions; }
+        public List<QuizQuestionForm> getQuestions() { return questions; }
+        public void setQuestions(List<QuizQuestionForm> questions) { this.questions = questions; }
     }
 }
