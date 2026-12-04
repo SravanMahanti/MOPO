@@ -80,7 +80,7 @@ export default function WatchlistPage() {
           icon={Bookmark}
           title="Your watchlist is empty"
           description="Browse movies and add them to your watchlist to keep track of what you want to watch."
-          action={{ label: "Discover Movies", onClick: () => window.location.href = "/discover" }}
+          action={{ label: "Discover Movies", onClick: () => window.location.href = "/b2c/discover" }}
         />
       ) : (
         <AnimatePresence>

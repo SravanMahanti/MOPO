@@ -7,7 +7,7 @@ import {
   Search, Film, Star, Play, ChevronRight, SlidersHorizontal, X, Loader2,
 } from "lucide-react";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { publicGet } from "@/lib/api";
 import type { ApiResponse, PagedResponse, Movie } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -124,11 +124,17 @@ export default function DiscoverPage() {
   const sortApi =
     sortBy === "releaseDate" ? "newest" : sortBy === "tmdbRating" ? "rating" : "popular";
 
+  // Public reads use plain fetch (publicGet), never the api client: the api
+  // client turns ANY 401/403 into a hard redirect to /auth/login, and an
+  // anonymous visitor opening Discover must never be bounced to login.
+  // A failed fetch resolves to null and the page shows its empty state.
   const { data: featured, isLoading: featuredLoading } = useQuery({
     queryKey: ["featured-movie"],
     queryFn: () =>
-      api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
-        params: { page: 0, size: 1, sort: "popular" },
+      publicGet<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
+        page: 0,
+        size: 1,
+        sort: "popular",
       }),
   });
 
@@ -140,16 +146,30 @@ export default function DiscoverPage() {
     isFetchingNextPage,
   } = useInfiniteQuery({
     queryKey: ["discover-movies", search, selectedGenre, sortBy],
-    queryFn: ({ pageParam = 0 }) =>
-      api.get<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
-        params: {
-          page: pageParam,
-          size: 18,
-          sort: sortApi,
-          genre: genreParam,
-          q: search.trim() || undefined,
-        },
-      }),
+    queryFn: async ({ pageParam = 0 }) => {
+      const data = await publicGet<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
+        page: pageParam,
+        size: 18,
+        sort: sortApi,
+        genre: genreParam,
+        q: search.trim() || undefined,
+      });
+      // Empty page shape keeps getNextPageParam safe when the fetch fails.
+      return (
+        data ?? {
+          success: false,
+          data: {
+            items: [],
+            page: pageParam,
+            size: 18,
+            totalItems: 0,
+            totalPages: 0,
+            hasNext: false,
+            hasPrevious: false,
+          },
+        }
+      );
+    },
     getNextPageParam: (lastPage) =>
       lastPage.data.hasNext ? lastPage.data.page + 1 : undefined,
     initialPageParam: 0,

@@ -3,11 +3,13 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
+import Link from "next/link";
 import {
   Film, Clock, TrendingUp, Calendar, Search, Share2,
   Award, Zap, Download, ChevronRight
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -169,6 +171,7 @@ export default function StatsPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedMovie, setSelectedMovie] = useState<string>("");
   const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   const { data, isLoading } = useQuery({
     queryKey: ["watch-stats"],
@@ -187,7 +190,7 @@ export default function StatsPage() {
 
   const stats = data;
 
-  if (isLoading || !stats) {
+  if (isLoading) {
     return (
       <div className="space-y-8">
         <Skeleton className="h-32 w-full" />
@@ -196,6 +199,30 @@ export default function StatsPage() {
             <Skeleton key={i} className="h-64 w-full" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  // No error branch here before meant a failed fetch (e.g. an anonymous
+  // visitor, since watch stats need an account) showed skeletons forever.
+  if (!stats) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <TrendingUp className="h-16 w-16 text-[var(--mopo-muted)] mb-4" />
+        <h2 className="text-xl font-bold">Watch stats not available</h2>
+        <p className="mt-2 text-[var(--mopo-text-secondary)]">
+          {user
+            ? "Your watch stats couldn't be loaded right now."
+            : "Watch stats belong to an account — sign in to see yours."}
+        </p>
+        {!user && (
+          <Link
+            href="/auth/login"
+            className="mt-4 inline-flex h-10 items-center rounded-full bg-[var(--mopo-primary)] px-5 text-sm font-semibold text-white"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     );
   }

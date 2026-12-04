@@ -51,7 +51,7 @@ export default function FavoritesPage() {
           icon={Heart}
           title="No favorites yet"
           description="Mark movies as favorites to build your personal collection."
-          action={{ label: "Discover Movies", onClick: () => window.location.href = "/discover" }}
+          action={{ label: "Discover Movies", onClick: () => window.location.href = "/b2c/discover" }}
         />
       ) : (
         <AnimatePresence>

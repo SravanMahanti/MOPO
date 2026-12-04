@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, publicGet } from "@/lib/api";
 import type { ApiResponse, PagedResponse, Movie } from "@/lib/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,30 +90,75 @@ export default function MovieDetailPage() {
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
   const [commentText, setCommentText] = useState("");
+  // Gentle inline note when a signed-out visitor tries an account action.
+  // Never a full-page bounce to /auth/login — only the Studios entry may
+  // send someone to login.
+  const [authHint, setAuthHint] = useState<{ where: "actions" | "review" | "comment"; text: string } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
+  // Share copies the movie's link. (It had no handler before — a button
+  // that did nothing.)
+  const shareMovie = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard unavailable (old browser / permissions) — still show the
+      // link so the visitor can copy it by hand.
+      window.prompt("Copy this link:", url);
+      return;
+    }
+    setLinkCopied(true);
+    window.setTimeout(() => setLinkCopied(false), 2000);
+  };
+
+  /** Account actions need a signed-in user. Returns false (and shows the
+   * inline note) when signed out, so the caller never fires the API. */
+  const requireSignIn = (where: "actions" | "review" | "comment", text: string): boolean => {
+    if (user) return true;
+    setAuthHint({ where, text });
+    return false;
+  };
+
+  // Public reads use plain fetch (publicGet), never the api client: the api
+  // client turns ANY 401/403 into a hard redirect to /auth/login, and an
+  // anonymous visitor opening a movie detail page was bounced to login by
+  // the similar-movies 401 alone. Public reads must never bounce anyone.
+  // Reviews/comments/similar degrade to empty sections when unavailable
+  // (the backend 302s those to /login for anonymous visitors); only the
+  // movie itself retries, because without it there is no page.
   const { data: movieData, isLoading } = useQuery({
     queryKey: ["movie", id],
-    queryFn: () => api.get<ApiResponse<Movie>>(`/api/v1/movies/${id}`),
+    queryFn: async () => {
+      const data = await publicGet<ApiResponse<Movie>>(`/api/v1/movies/${id}`);
+      if (!data) throw new Error("Movie could not be loaded");
+      return data;
+    },
+    retry: 1,
   });
 
   const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
     queryKey: ["movie-reviews", id],
     queryFn: () =>
-      api.get<ApiResponse<PagedResponse<Review>>>(`/api/v1/movies/${id}/reviews`, {
-        params: { page: 0, size: 20 },
+      publicGet<ApiResponse<PagedResponse<Review>>>(`/api/v1/movies/${id}/reviews`, {
+        page: 0,
+        size: 20,
       }),
   });
 
   const { data: commentsData } = useQuery({
     queryKey: ["movie-comments", id],
     queryFn: () =>
-      api.get<ApiResponse<Comment[]>>(`/api/v1/movies/${id}/comments`),
+      publicGet<ApiResponse<Comment[]>>(`/api/v1/movies/${id}/comments`),
   });
 
   const { data: similarData } = useQuery({
     queryKey: ["similar-movies", id],
     queryFn: () =>
-      api.get<ApiResponse<Movie[]>>(`/api/v1/movies/${id}/similar`),
+      // The public similar endpoint. /api/v1/movies/:id/similar is NOT
+      // public (401 for anonymous visitors) — that 401 is what bounced the
+      // whole detail page to /auth/login.
+      publicGet<ApiResponse<Movie[]>>(`/api/v1/recommendations/movies/${id}/similar`),
   });
 
   const favoriteMutation = useMutation({
@@ -241,7 +286,10 @@ export default function MovieDetailPage() {
                 </div>
                 <div className="flex gap-3 mt-5">
                   <Button
-                    onClick={() => watchlistMutation.mutate()}
+                    onClick={() =>
+                      requireSignIn("actions", "Sign in to save movies to your watchlist.") &&
+                      watchlistMutation.mutate()
+                    }
                     variant={movie.isInWatchlist ? "default" : "secondary"}
                     loading={watchlistMutation.isPending}
                   >
@@ -249,17 +297,31 @@ export default function MovieDetailPage() {
                     {movie.isInWatchlist ? "In Watchlist" : "Add to Watchlist"}
                   </Button>
                   <Button
-                    onClick={() => favoriteMutation.mutate()}
+                    onClick={() =>
+                      requireSignIn("actions", "Sign in to favorite movies and keep them in one place.") &&
+                      favoriteMutation.mutate()
+                    }
                     variant={movie.isFavorited ? "default" : "secondary"}
                     loading={favoriteMutation.isPending}
                   >
                     <Heart className={`h-4 w-4 ${movie.isFavorited ? "fill-current" : ""}`} />
                     {movie.isFavorited ? "Favorited" : "Favorite"}
                   </Button>
-                  <Button variant="ghost" size="icon">
+                  <Button variant="ghost" size="icon" onClick={shareMovie} aria-label="Copy link to this movie">
                     <Share2 className="h-4 w-4" />
                   </Button>
+                  {linkCopied && (
+                    <span className="self-center text-xs font-medium text-[var(--mopo-accent)]">Link copied</span>
+                  )}
                 </div>
+                {authHint?.where === "actions" && (
+                  <p className="mt-3 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/60 px-3 py-2 text-sm text-[var(--mopo-text-secondary)]">
+                    {authHint.text}{" "}
+                    <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
+                      Sign in
+                    </Link>
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -341,7 +403,10 @@ export default function MovieDetailPage() {
               <div className="mt-3 flex justify-end">
                 <motion.div whileHover={reviewRating && reviewText.trim() ? { scale: 1.05 } : {}}>
                   <Button
-                    onClick={() => reviewMutation.mutate()}
+                    onClick={() =>
+                      requireSignIn("review", "Sign in to post a review — it will show under your name.") &&
+                      reviewMutation.mutate()
+                    }
                     disabled={!reviewRating || !reviewText.trim()}
                     loading={reviewMutation.isPending}
                     className="gap-2"
@@ -350,6 +415,14 @@ export default function MovieDetailPage() {
                   </Button>
                 </motion.div>
               </div>
+              {authHint?.where === "review" && (
+                <p className="mt-3 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/60 px-3 py-2 text-sm text-[var(--mopo-text-secondary)]">
+                  {authHint.text}{" "}
+                  <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
+                    Sign in
+                  </Link>
+                </p>
+              )}
             </div>
 
             {/* Review List */}
@@ -413,14 +486,19 @@ export default function MovieDetailPage() {
                   value={commentText}
                   onChange={(e) => setCommentText(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && commentText.trim()) commentMutation.mutate();
+                    if (e.key === "Enter" && commentText.trim())
+                      requireSignIn("comment", "Sign in to join the discussion.") &&
+                      commentMutation.mutate();
                   }}
                   className="bg-[var(--mopo-input-bg)]/60"
                 />
                 <motion.div whileHover={commentText.trim() ? { scale: 1.05 } : {}}>
                   <Button
                     size="icon"
-                    onClick={() => commentMutation.mutate()}
+                    onClick={() =>
+                      requireSignIn("comment", "Sign in to join the discussion.") &&
+                      commentMutation.mutate()
+                    }
                     disabled={!commentText.trim()}
                     loading={commentMutation.isPending}
                   >
@@ -429,6 +507,14 @@ export default function MovieDetailPage() {
                 </motion.div>
               </div>
             </div>
+            {authHint?.where === "comment" && (
+              <p className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/60 px-3 py-2 text-sm text-[var(--mopo-text-secondary)]">
+                {authHint.text}{" "}
+                <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
+                  Sign in
+                </Link>
+              </p>
+            )}
             {comments.length === 0 ? (
               <div className="text-center py-8">
                 <MessageCircle className="h-10 w-10 text-[var(--mopo-muted)]/30 mx-auto mb-2" />
@@ -476,7 +562,7 @@ export default function MovieDetailPage() {
           </h2>
           <div className="flex gap-4 overflow-x-auto pb-4">
             {similar.map((m) => (
-              <Link key={m.id} href={`/movies/${m.id}`} className="flex-shrink-0 w-[140px] group">
+              <Link key={m.id} href={`/b2c/movies/${m.id}`} className="flex-shrink-0 w-[140px] group">
                 <div className="relative aspect-[2/3] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--mopo-input-bg)]">
                   {m.posterUrl ? (
                     <img

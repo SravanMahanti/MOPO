@@ -74,8 +74,16 @@ async function tryRefresh(): Promise<boolean> {
 
 function sessionExpired(): Error {
   if (typeof window !== "undefined") {
-    useAuthStore.getState().clearAuth();
-    window.location.href = "/auth/login";
+    // Only bounce to login when there WAS a session that expired. An
+    // anonymous visitor hitting a 401 has no session to expire — sending
+    // them to /auth/login is the "every button takes me to login" bug.
+    // (After a reload the store is empty until rehydrateSession runs, so a
+    // signed-in user whose cookie already expired simply stays anonymous
+    // here and can sign in from the nav — no hard bounce either way.)
+    if (useAuthStore.getState().isAuthenticated) {
+      useAuthStore.getState().clearAuth();
+      window.location.href = "/auth/login";
+    }
   }
   return new Error("Session expired. Please log in again.");
 }
@@ -175,6 +183,48 @@ class ApiClient {
 }
 
 export const api = new ApiClient(API_BASE);
+
+/**
+ * Public read: plain fetch with NO login redirect, for public pages only.
+ * Returns the parsed JSON body on success, or null on ANY failure
+ * (non-2xx, redirect to a login page, non-JSON body, network error,
+ * timeout). Never redirects and never throws — public pages treat null as
+ * "unavailable / empty" and keep rendering. Anonymous visitors must never
+ * be bounced to /auth/login by a public read.
+ *
+ * Default timeout is generous (240s) because the free backend can take
+ * ~2 minutes to wake from a cold start.
+ */
+export async function publicGet<T>(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined>,
+  timeoutMs = 240_000
+): Promise<T | null> {
+  let url = `${API_BASE}${path}`;
+  if (params) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined) qs.set(key, String(value));
+    });
+    const q = qs.toString();
+    if (q) url += `?${q}`;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { credentials: "include", signal: controller.signal });
+    // A redirect (e.g. the backend 302-ing an anonymous read to /login)
+    // or a non-JSON body (login HTML) means "not available publicly".
+    if (!res.ok || res.redirected) return null;
+    const ct = res.headers.get("content-type") ?? "";
+    if (!ct.includes("application/json")) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Log out server-side (revokes the refresh token so it can't be reused)

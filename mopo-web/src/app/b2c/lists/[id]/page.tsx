@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import {
   Heart, Share2, Edit2, Trash2, Plus, Film, User, Eye,
@@ -113,7 +114,7 @@ export default function ListDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list-detail", id] }),
   });
 
-  if (isLoading || !list) {
+  if (isLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-40 w-full rounded-lg" />
@@ -122,6 +123,30 @@ export default function ListDetailPage() {
             <Skeleton key={i} className="aspect-[2/3] rounded-lg" />
           ))}
         </div>
+      </div>
+    );
+  }
+
+  // No error branch here before meant a failed fetch (e.g. an anonymous
+  // visitor, since lists need an account) showed skeletons forever.
+  if (!list) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center">
+        <Film className="h-16 w-16 text-[var(--mopo-muted)] mb-4" />
+        <h2 className="text-xl font-bold">List not available</h2>
+        <p className="mt-2 text-[var(--mopo-text-secondary)]">
+          {user
+            ? "This list couldn't be loaded. It may have been deleted."
+            : "Lists belong to an account — sign in to view this list."}
+        </p>
+        {!user && (
+          <Link
+            href="/auth/login"
+            className="mt-4 inline-flex h-10 items-center rounded-full bg-[var(--mopo-primary)] px-5 text-sm font-semibold text-white"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     );
   }
