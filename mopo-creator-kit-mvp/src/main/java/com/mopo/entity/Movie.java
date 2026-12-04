@@ -17,28 +17,30 @@ public class Movie {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    
+
     private String title;
-    
+
     @Column(length = 2000)
     private String description;
-    
+
     private String posterUrl;
     private String trailerUrl;
     private String genre;
     private String language;
+    /** TMDB original language, ISO 639-1 code (e.g. "te" for Telugu). */
+    private String originalLanguage;
     private String director;
     private String producer;
-    
+
     @Column(name = "movie_cast", length = 1000)
     private String cast;
-    
+
     private LocalDate releaseDate;
     private Integer runtimeMinutes;
     private String certification; // U, UA, A etc.
-    
+
     private BigDecimal budget;
-    
+
     private String bannerUrl;
 
     private Integer tmdbId;
@@ -117,6 +119,14 @@ public class Movie {
 
     public void setLanguage(String language) {
         this.language = language;
+    }
+
+    public String getOriginalLanguage() {
+        return originalLanguage;
+    }
+
+    public void setOriginalLanguage(String originalLanguage) {
+        this.originalLanguage = originalLanguage;
     }
 
     public String getDirector() {
