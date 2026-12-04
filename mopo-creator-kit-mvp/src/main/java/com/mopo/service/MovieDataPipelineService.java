@@ -631,13 +631,6 @@ public class MovieDataPipelineService {
     static class TmdbCrewMember {
         public String name;
         public String job;
-        public Integer order;
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    static class TmdbCrewMember2 {
-        public String name;
-        public String job;
         public String department;
     }
 
