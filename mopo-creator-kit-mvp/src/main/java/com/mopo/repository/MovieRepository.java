@@ -11,7 +11,7 @@ import java.util.Optional;
 
 @Repository
 public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecificationExecutor<Movie> {
-    
+
     Optional<Movie> findByTitle(String title);
 
     /** At least one row with this exact title (safe when duplicates exist in legacy data). */
@@ -19,16 +19,19 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     /** First match when duplicates exist. */
     Optional<Movie> findFirstByTitleOrderByIdAsc(String title);
-    
+
     List<Movie> findByTitleContainingIgnoreCase(String title);
-    
+
     List<Movie> findByLanguage(String language);
-    
+
+    /** Number of movies whose TMDB original language is the given ISO 639-1 code (e.g. "te"). */
+    long countByOriginalLanguage(String originalLanguage);
+
     List<Movie> findByGenreContainingIgnoreCase(String genre);
-    
+
     @Query("SELECT m FROM Movie m ORDER BY m.releaseDate DESC")
     List<Movie> findAllOrderByReleaseDateDesc();
-    
+
     @Query("SELECT m FROM Movie m WHERE m.releaseDate <= CURRENT_DATE ORDER BY m.releaseDate DESC")
     List<Movie> findReleasedMovies();
 
@@ -43,7 +46,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     Optional<Movie> findByImdbId(String imdbId);
 
-    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%')) AND m.id <> :excludeId")
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT(%, :genre, %)) AND m.id <> :excludeId")
     List<Movie> findByGenreContainingAndIdNot(@Param("genre") String genre, @Param("excludeId") Long excludeId);
 
     @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId")
