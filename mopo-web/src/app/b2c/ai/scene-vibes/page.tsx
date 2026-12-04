@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Heart, Search } from "lucide-react";
 import { api } from "@/lib/api";
 import { fetchAllMoviesForSelect } from "@/lib/movies-list";
+import Link from "next/link";
+import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 interface SelectMovie {
@@ -57,6 +59,8 @@ export default function SceneVibesPage() {
   const [selectedMovieId, setSelectedMovieId] = useState<string>("");
   const [currentTimestamp, setCurrentTimestamp] = useState(0);
   const [reactions, setReactions] = useState<SceneReaction[]>([]);
+  const { isAuthenticated } = useAuthStore();
+  const [authNote, setAuthNote] = useState<string | null>(null);
 
   // Movies list
   const moviesQuery = useQuery({
@@ -173,6 +177,11 @@ export default function SceneVibesPage() {
   const duration = selectedMovie?.durationMinutes || 120;
 
   const handleEmotionClick = (apiEmotion: string) => {
+    if (!isAuthenticated) {
+      setAuthNote("Sign in to record your reaction.");
+      return;
+    }
+    setAuthNote(null);
     recordReactionMutation.mutate(apiEmotion);
   };
 
@@ -290,6 +299,14 @@ export default function SceneVibesPage() {
                     ))}
                   </div>
                 </div>
+                {authNote && (
+                  <p className="text-sm text-[var(--mopo-text-secondary)] mt-3">
+                    {authNote}{" "}
+                    <Link href="/auth/login" className="text-[var(--mopo-primary)] underline">
+                      Sign in
+                    </Link>
+                  </p>
+                )}
 
                 {/* Recorded reactions list */}
                 {reactions.length > 0 && (
@@ -419,6 +436,29 @@ export default function SceneVibesPage() {
               </CardContent>
             </Card>
           )}
+
+          {/* A movie is picked but no scene data loaded (e.g. signed out) —
+              explain instead of leaving a blank space. */}
+          {selectedMovieId &&
+            !heatmapQuery.isLoading &&
+            !alignmentQuery.isLoading &&
+            !(heatmapQuery.data && heatmapQuery.data.segments.length > 0) &&
+            !alignmentQuery.data && (
+              <Card className="border-[var(--mopo-border)]">
+                <CardContent className="pt-6">
+                  <p className="text-sm text-[var(--mopo-text-secondary)]">
+                    {isAuthenticated
+                      ? "Scene reactions aren't available for this movie yet."
+                      : "Sign in to see the scene heatmap and director alignment for this movie."}{" "}
+                    {!isAuthenticated && (
+                      <Link href="/auth/login" className="text-[var(--mopo-primary)] underline">
+                        Sign in
+                      </Link>
+                    )}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
         </motion.div>
       )}
     </div>

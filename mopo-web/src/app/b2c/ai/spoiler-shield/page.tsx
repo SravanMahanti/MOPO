@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Shield, AlertTriangle, CheckCircle, Search, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { fetchAllMoviesForSelect } from "@/lib/movies-list";
+import Link from "next/link";
+import { useAuthStore } from "@/stores/auth-store";
 import type { ApiResponse, Movie } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +76,8 @@ export default function SpoilerShieldPage() {
   const [checkText, setCheckText] = useState("");
   const [selectedMovie, setSelectedMovie] = useState<string>("");
   const [selectedReviewMovie, setSelectedReviewMovie] = useState<string>("");
+  const { isAuthenticated } = useAuthStore();
+  const [authNote, setAuthNote] = useState<string | null>(null);
 
   // Spoiler check mutation
   const checkSpoilerMutation = useMutation({
@@ -132,6 +136,11 @@ export default function SpoilerShieldPage() {
   });
 
   const handleCheckSpoiler = () => {
+    if (!isAuthenticated) {
+      setAuthNote("Sign in to check for spoilers.");
+      return;
+    }
+    setAuthNote(null);
     if (checkText.trim() && selectedMovie) {
       checkSpoilerMutation.mutate();
     }
@@ -263,6 +272,14 @@ export default function SpoilerShieldPage() {
                   </>
                 )}
               </Button>
+              {authNote && (
+                <p className="text-sm text-[var(--mopo-text-secondary)] mt-3">
+                  {authNote}{" "}
+                  <Link href="/auth/login" className="text-[var(--mopo-primary)] underline">
+                    Sign in
+                  </Link>
+                </p>
+              )}
             </CardContent>
           </Card>
 

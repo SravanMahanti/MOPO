@@ -10,6 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Brain, Film, ChevronDown, Sparkles, ArrowDown } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse } from "@/lib/types";
+import Link from "next/link";
+import { useAuthStore } from "@/stores/auth-store";
 import { cn } from "@/lib/utils";
 
 interface Movie {
@@ -98,6 +100,8 @@ export default function MoodJourneyPage() {
   const [moodInput, setMoodInput] = useState("");
   const [selectedMood, setSelectedMood] = useState<string>("");
   const [historyExpanded, setHistoryExpanded] = useState(false);
+  const { isAuthenticated } = useAuthStore();
+  const [authNote, setAuthNote] = useState<string | null>(null);
 
   // Fetch mood journey
   const generateJourneyMutation = useMutation({
@@ -121,11 +125,21 @@ export default function MoodJourneyPage() {
   });
 
   const handleQuickMood = (mood: string) => {
+    if (!isAuthenticated) {
+      setAuthNote("Sign in to generate your film journey.");
+      return;
+    }
+    setAuthNote(null);
     setSelectedMood(mood);
     generateJourneyMutation.mutate(mood);
   };
 
   const handleSubmit = () => {
+    if (!isAuthenticated) {
+      setAuthNote("Sign in to generate your film journey.");
+      return;
+    }
+    setAuthNote(null);
     if (moodInput.trim()) {
       generateJourneyMutation.mutate(moodInput);
     }
@@ -208,6 +222,14 @@ export default function MoodJourneyPage() {
               </>
             )}
           </Button>
+          {authNote && (
+            <p className="text-sm text-[var(--mopo-text-secondary)]">
+              {authNote}{" "}
+              <Link href="/auth/login" className="text-[var(--mopo-primary)] underline">
+                Sign in
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
 
