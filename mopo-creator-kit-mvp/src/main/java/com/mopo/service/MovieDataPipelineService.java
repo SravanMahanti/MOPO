@@ -203,6 +203,44 @@ public class MovieDataPipelineService {
     }
 
     /**
+     * True when the Telugu catalogue is (essentially) fully imported: the
+     * number of movies with original language "te" is at least 99% of TMDB's
+     * current Telugu discover total. The 1% tolerance covers the odd film
+     * whose detail call permanently fails (removed from TMDB, etc.) so a
+     * handful of failures can't make every deploy re-run the whole import.
+     * Returns false (not complete) when the TMDB total can't be determined,
+     * so the import runs and dedupes — the safe default.
+     */
+    public boolean isTeluguImportComplete() {
+        Integer total = fetchTeluguTotalCount();
+        if (total == null || total <= 0) {
+            return false;
+        }
+        long have = movieRepository.countByOriginalLanguage("te");
+        return have >= Math.round(total * 0.99);
+    }
+
+    /**
+     * One cheap discover call (page 1 only) just to read TMDB's current
+     * Telugu total — no movies are imported here.
+     */
+    private Integer fetchTeluguTotalCount() {
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/discover/movie")
+                    .queryParam("api_key", apiKey)
+                    .queryParam("with_original_language", "te")
+                    .queryParam("include_adult", false)
+                    .queryParam("page", 1)
+                    .toUriString();
+            TmdbMovieListResponse response = tmdbClient.get(url, TmdbMovieListResponse.class);
+            return response != null ? response.totalResults : null;
+        } catch (RestClientException e) {
+            logger.warn("Could not fetch Telugu discover total: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Import movies from a specific TMDB endpoint for a region.
      * Paginates through results and avoids duplicates by tracking TMDB IDs.
      */
@@ -534,6 +572,8 @@ public class MovieDataPipelineService {
         public Integer page;
         @JsonProperty("total_pages")
         public Integer totalPages;
+        @JsonProperty("total_results")
+        public Integer totalResults;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
