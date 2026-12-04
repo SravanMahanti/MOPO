@@ -134,10 +134,19 @@ public class CampaignApiController {
     @Operation(summary = "Enter a campaign with a specific action")
     public ResponseEntity<ApiResponse<Map<String, Object>>> enterCampaign(
             @PathVariable Long id,
-            @RequestParam String actionType,
+            @RequestParam(required = false) String actionType,
+            @RequestBody(required = false) Map<String, String> body,
             Authentication authentication) {
         try {
             User user = getRequiredUser(authentication);
+            // The B2C page sends actionType in the JSON body; the query param
+            // stays supported for backward compatibility.
+            if (actionType == null && body != null) {
+                actionType = body.get("actionType");
+            }
+            if (actionType == null || actionType.isBlank()) {
+                throw new IllegalArgumentException("actionType is required");
+            }
             EntryActionType action = EntryActionType.valueOf(actionType);
             CampaignEntry entry = campaignService.enterCampaign(id, user, action);
             int totalEntries = campaignService.getUserEntryCount(id, user.getId());
