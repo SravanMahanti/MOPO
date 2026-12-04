@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
+import MovieVideosSection from "@/components/movie-videos";
 
 interface Review {
   id: number;
@@ -396,6 +397,11 @@ export default function MovieDetailPage() {
           </div>
         </motion.div>
       )}
+
+      {/* Videos & interviews (P2) — TMDB official videos + producer-pasted
+          content, merged and deduped. Renders only when the movie has
+          videos; public section, no login bounce. */}
+      <MovieVideosSection movieId={id} />
 
       {/* Cast */}
       {castList.length > 0 && (

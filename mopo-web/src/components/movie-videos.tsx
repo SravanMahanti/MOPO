@@ -1,0 +1,376 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { motion } from "framer-motion";
+import { Play, Video, ExternalLink, BadgeCheck, Instagram } from "lucide-react";
+import { publicGet } from "@/lib/api";
+import type { ApiResponse } from "@/lib/types";
+
+/**
+ * P2 — "Videos & interviews" on the movie detail page.
+ *
+ * Merges two public sources (both fetched with publicGet, so an anonymous
+ * visitor is never bounced to login):
+ *   - TMDB official videos: GET /api/v1/movies/{id}/videos
+ *   - Producer-pasted content: GET /api/v1/movies/{id}/content
+ * Dedupes by youtubeKey (the MovieContent version wins when it carries
+ * extra metadata). The section renders ONLY when there is at least one
+ * video — otherwise it returns null (clean empty state, no placeholder
+ * cards). MOPO never hosts, re-streams, or re-uploads video: YouTube
+ * plays inline in the card via the iframe embed, Instagram renders via
+ * Meta's tokenless oEmbed HTML, and both link out to the source.
+ */
+
+interface TmdbVideo {
+  key: string;
+  name: string;
+  type: string;
+  official: boolean;
+  publishedAt?: string | null;
+  site: string;
+}
+
+interface MovieContent {
+  id: number;
+  movieId: number;
+  movieTitle?: string;
+  type: string;
+  platform: string;
+  title: string;
+  url: string;
+  youtubeKey?: string | null;
+  source?: string | null;
+  durationSeconds?: number | null;
+  verifiedActor?: boolean;
+  createdAt?: string;
+}
+
+type UnifiedItem =
+  | {
+      kind: "youtube";
+      key: string;
+      title: string;
+      typeLabel: string;
+      source?: string | null;
+      official: boolean;
+      durationSeconds?: number | null;
+      verifiedActor: boolean;
+    }
+  | {
+      kind: "instagram";
+      url: string;
+      title: string;
+      typeLabel: string;
+      source?: string | null;
+      verifiedActor: boolean;
+    };
+
+function formatDuration(seconds?: number | null): string | null {
+  if (seconds == null || seconds <= 0) return null;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/** "Behind the Scenes" -> "BTS", "TRAILER" -> "Trailer", anything else as-is. */
+function typeLabel(raw: string): string {
+  const normalized = raw.replace(/_/g, " ").toLowerCase();
+  if (normalized === "behind the scenes") return "BTS";
+  if (normalized === "tv appearance") return "TV";
+  if (normalized === "instagram post") return "Post";
+  if (normalized === "instagram reel") return "Reel";
+  return normalized.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function mergeItems(
+  tmdbVideos: TmdbVideo[],
+  content: MovieContent[],
+): UnifiedItem[] {
+  const items: UnifiedItem[] = [];
+  const seenKeys = new Set<string>();
+
+  // Producer-pasted content first (newest first from the backend).
+  for (const c of content) {
+    if (c.platform === "INSTAGRAM") {
+      items.push({
+        kind: "instagram",
+        url: c.url,
+        title: c.title,
+        typeLabel: typeLabel(c.type),
+        source: c.source,
+        verifiedActor: c.verifiedActor ?? false,
+      });
+      continue;
+    }
+    if (!c.youtubeKey) continue;
+    seenKeys.add(c.youtubeKey);
+    items.push({
+      kind: "youtube",
+      key: c.youtubeKey,
+      title: c.title,
+      typeLabel: typeLabel(c.type),
+      source: c.source,
+      official: false,
+      durationSeconds: c.durationSeconds,
+      verifiedActor: c.verifiedActor ?? false,
+    });
+  }
+
+  // TMDB official videos, skipping any key already covered by content.
+  for (const v of tmdbVideos) {
+    if (!v.key || seenKeys.has(v.key)) continue;
+    seenKeys.add(v.key);
+    items.push({
+      kind: "youtube",
+      key: v.key,
+      title: v.name,
+      typeLabel: typeLabel(v.type),
+      source: undefined,
+      official: v.official,
+      durationSeconds: undefined,
+      verifiedActor: false,
+    });
+  }
+
+  return items;
+}
+
+function TypeBadge({ label }: { label: string }) {
+  return (
+    <span className="rounded-full bg-[var(--mopo-primary)]/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--mopo-primary)]">
+      {label}
+    </span>
+  );
+}
+
+function YouTubeCard({
+  item,
+  playing,
+  onPlay,
+}: {
+  item: Extract<UnifiedItem, { kind: "youtube" }>;
+  playing: boolean;
+  onPlay: () => void;
+}) {
+  const duration = formatDuration(item.durationSeconds);
+  return (
+    <article className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)]">
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
+        {playing ? (
+          <iframe
+            src={`https://www.youtube.com/embed/${item.key}?autoplay=1`}
+            title={item.title}
+            className="h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        ) : (
+          <>
+            <img
+              src={`https://i.ytimg.com/vi/${item.key}/hqdefault.jpg`}
+              alt={item.title}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+            <button
+              type="button"
+              onClick={onPlay}
+              aria-label={`Play ${item.title}`}
+              className="absolute inset-0 flex items-center justify-center bg-black/30 transition-colors hover:bg-black/10"
+            >
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--mopo-primary)] text-white shadow-lg">
+                <Play className="ml-0.5 h-5 w-5 fill-current" />
+              </span>
+            </button>
+            {duration && (
+              <span className="absolute bottom-2 right-2 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">
+                {duration}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TypeBadge label={item.typeLabel} />
+          {item.official && (
+            <span className="rounded-full bg-[var(--mopo-accent)]/15 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[var(--mopo-accent)]">
+              Official
+            </span>
+          )}
+          {item.verifiedActor && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--mopo-accent)]/15 px-2 py-0.5 text-[11px] font-bold text-[var(--mopo-accent)]">
+              <BadgeCheck className="h-3 w-3" /> Verified actor
+            </span>
+          )}
+        </div>
+        <a
+          href={`https://www.youtube.com/watch?v=${item.key}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="line-clamp-2 min-w-0 text-sm font-semibold leading-snug hover:text-[var(--mopo-primary)] hover:underline"
+        >
+          {item.title}
+        </a>
+        <div className="mt-auto flex min-w-0 items-center justify-between gap-2 text-xs text-[var(--mopo-muted)]">
+          <span className="min-w-0 truncate">{item.source ?? (item.official ? "Official" : "YouTube")}</span>
+          <a
+            href={`https://www.youtube.com/watch?v=${item.key}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-1 font-semibold text-[var(--mopo-primary)] hover:underline"
+          >
+            Watch on YouTube <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/**
+ * Instagram card via Meta's tokenless oEmbed (no token since June 15,
+ * 2026; CORS-enabled; up to 1,000 req/hour). The endpoint no longer
+ * returns author/thumbnail fields, so no preview card is built — the
+ * returned embed HTML itself is rendered, with Instagram's embed.js
+ * doing the work. Only public /p/, /reel/, /tv/ posts (the backend
+ * enforces this on create). If oEmbed fails, fall back to a plain
+ * "View on Instagram" link card — never a broken embed.
+ */
+function InstagramCard({ item }: { item: Extract<UnifiedItem, { kind: "instagram" }> }) {
+  const [html, setHtml] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      `https://graph.facebook.com/v25.0/instagram_oembed?url=${encodeURIComponent(item.url)}`,
+    )
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`oEmbed ${res.status}`))))
+      .then((data: { html?: string }) => {
+        if (cancelled || !data.html) {
+          if (!cancelled) setFailed(true);
+          return;
+        }
+        setHtml(data.html);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.url]);
+
+  // Load Instagram's embed.js once, then process the injected blockquote.
+  useEffect(() => {
+    if (!html) return;
+    const process = () => {
+      (window as unknown as { instgrm?: { Embeds: { process: () => void } } }).instgrm?.Embeds?.process();
+    };
+    if (typeof document !== "undefined" && !document.querySelector('script[src="https://www.instagram.com/embed.js"]')) {
+      const script = document.createElement("script");
+      script.src = "https://www.instagram.com/embed.js";
+      script.async = true;
+      script.onload = process;
+      document.body.appendChild(script);
+    } else {
+      process();
+    }
+  }, [html]);
+
+  if (failed || !html) {
+    if (!html && !failed) return null; // still loading — don't flash a broken card
+    return (
+      <article className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] p-4">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <TypeBadge label={item.typeLabel} />
+          {item.verifiedActor && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--mopo-accent)]/15 px-2 py-0.5 text-[11px] font-bold text-[var(--mopo-accent)]">
+              <BadgeCheck className="h-3 w-3" /> Verified actor
+            </span>
+          )}
+        </div>
+        <p className="mt-3 line-clamp-2 text-sm font-semibold leading-snug">{item.title}</p>
+        <a
+          href={item.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-auto inline-flex items-center gap-1.5 pt-3 text-sm font-semibold text-[var(--mopo-primary)] hover:underline"
+        >
+          <Instagram className="h-4 w-4" /> View on Instagram <ExternalLink className="h-3 w-3" />
+        </a>
+      </article>
+    );
+  }
+
+  return (
+    <article className="min-w-0 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)]">
+      <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+        <TypeBadge label={item.typeLabel} />
+        {item.verifiedActor && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--mopo-accent)]/15 px-2 py-0.5 text-[11px] font-bold text-[var(--mopo-accent)]">
+            <BadgeCheck className="h-3 w-3" /> Verified actor
+          </span>
+        )}
+      </div>
+      {/* Instagram's embed HTML (blockquote + script hook). The iframe it
+          builds plays inline in the card; the embed links out to Instagram. */}
+      <div ref={containerRef} className="min-w-0 [&_blockquote]:m-0 [&_blockquote]:min-w-0 [&_iframe]:max-w-full" dangerouslySetInnerHTML={{ __html: html }} />
+    </article>
+  );
+}
+
+export default function MovieVideosSection({ movieId }: { movieId: string }) {
+  const [playingKey, setPlayingKey] = useState<string | null>(null);
+
+  // Public reads only — publicGet never redirects to login and returns
+  // null on any failure, which degrades to "no videos" here.
+  const { data: videosData } = useQuery({
+    queryKey: ["movie-videos", movieId],
+    queryFn: () => publicGet<ApiResponse<TmdbVideo[]>>(`/api/v1/movies/${movieId}/videos`),
+  });
+  const { data: contentData } = useQuery({
+    queryKey: ["movie-content", movieId],
+    queryFn: () => publicGet<ApiResponse<MovieContent[]>>(`/api/v1/movies/${movieId}/content`),
+  });
+
+  const items = mergeItems(videosData?.data ?? [], contentData?.data ?? []);
+
+  // Section only exists when the movie has videos/content. While the
+  // queries are still in flight with no data yet, render nothing (no
+  // placeholder cards, no broken section).
+  if (items.length === 0) return null;
+
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.25 }}
+      aria-label="Videos and interviews"
+    >
+      <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
+        <Video className="h-5 w-5 text-[var(--mopo-primary)]" /> Videos &amp; interviews
+      </h2>
+      {/* Single column on phones (390px/360px), 2-up on small tablets,
+          3-up on desktop. Grid (not a sideways scroller) — no horizontal
+          overflow at any width. */}
+      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+        {items.map((item) =>
+          item.kind === "youtube" ? (
+            <YouTubeCard
+              key={`yt-${item.key}`}
+              item={item}
+              playing={playingKey === item.key}
+              onPlay={() => setPlayingKey(item.key)}
+            />
+          ) : (
+            <InstagramCard key={`ig-${item.url}`} item={item} />
+          ),
+        )}
+      </div>
+    </motion.section>
+  );
+}
