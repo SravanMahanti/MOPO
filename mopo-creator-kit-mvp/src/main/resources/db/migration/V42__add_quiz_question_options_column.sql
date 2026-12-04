@@ -1,0 +1,15 @@
+-- V42: add the `options` column to quiz_question.
+--
+-- Background: the P2b/V39, P3/V40 and IMDb/V41 deploys all failed at startup
+-- with Hibernate schema validation reporting "missing column [options] in
+-- table [quiz_question]". The QuizQuestion entity stores its four options
+-- as option_a..option_d (V39 creates those), and `getOptions()` is only a
+-- derived convenience getter — it is now marked @Transient so Hibernate
+-- never maps it. This migration adds the column anyway, so that if any
+-- deployed build still expects it, validation passes instead of killing
+-- startup. Type BYTEA matches what Hibernate resolves an unannotated
+-- List<String> basic attribute to (SerializableType -> VARBINARY).
+-- Nullable: a mapped basic attribute without @Column(nullable=false) is
+-- nullable. The column is unused by the app; option_a..option_d remain
+-- the source of truth.
+ALTER TABLE quiz_question ADD COLUMN IF NOT EXISTS options BYTEA;

@@ -91,7 +91,11 @@ public class QuizQuestion {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
-    /** Options in display order, without the correct answer marked. */
+    /** Options in display order, without the correct answer marked.
+     * Derived from optionA–optionD; NOT a persistent column. Marked
+     * {@code @Transient} so Hibernate never maps it to an {@code options}
+     * column (a missing-column validation failure here kills startup). */
+    @Transient
     public java.util.List<String> getOptions() {
         return java.util.List.of(optionA, optionB, optionC, optionD);
     }
