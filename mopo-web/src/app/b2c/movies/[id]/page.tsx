@@ -35,6 +35,19 @@ interface Comment {
   likeCount: number;
 }
 
+// Shape of GET /api/v1/movies/:id. The backend returns a detail bundle,
+// NOT a bare Movie: data = { movie, reviews, reviewCount, averageRating,
+// comments, isFavorited, isInWatchlist, userReview }. The Movie itself is
+// nested at data.movie, and the signed-in user's favorite/watchlist flags
+// live on the bundle (the backend puts them there, not on the Movie DTO).
+// Reading data as the Movie left every field undefined, so the hero
+// rendered with no title and no backdrop image.
+interface MovieDetailBundle {
+  movie?: Movie;
+  isFavorited?: boolean;
+  isInWatchlist?: boolean;
+}
+
 function StarRating({
   rating,
   onRate,
@@ -130,7 +143,11 @@ export default function MovieDetailPage() {
   const { data: movieData, isLoading } = useQuery({
     queryKey: ["movie", id],
     queryFn: async () => {
-      const data = await publicGet<ApiResponse<Movie>>(`/api/v1/movies/${id}`);
+      // The single-movie endpoint returns a detail bundle (see
+      // MovieDetailBundle), not a bare Movie.
+      const data = await publicGet<ApiResponse<MovieDetailBundle | Movie>>(
+        `/api/v1/movies/${id}`,
+      );
       if (!data) throw new Error("Movie could not be loaded");
       return data;
     },
@@ -193,7 +210,24 @@ export default function MovieDetailPage() {
     },
   });
 
-  const movie = movieData?.data;
+  // Unwrap the detail bundle: the Movie is nested at data.movie (a bare
+  // Movie is accepted too, defensively). Merge the bundle-level
+  // favorite/watchlist flags onto it — the backend puts them on the bundle,
+  // not on the Movie DTO — so the buttons show the right state.
+  const detailBundle = movieData?.data as MovieDetailBundle | Movie | undefined;
+  const nestedMovie = (detailBundle as MovieDetailBundle | undefined)?.movie;
+  const baseMovie: Movie | undefined = nestedMovie ?? (detailBundle as Movie | undefined);
+  const movie: Movie | undefined = baseMovie
+    ? {
+        ...baseMovie,
+        isFavorited:
+          (detailBundle as MovieDetailBundle | undefined)?.isFavorited ??
+          baseMovie.isFavorited,
+        isInWatchlist:
+          (detailBundle as MovieDetailBundle | undefined)?.isInWatchlist ??
+          baseMovie.isInWatchlist,
+      }
+    : undefined;
   const reviews = reviewsData?.data?.items ?? [];
   const comments = commentsData?.data ?? [];
   const similar = similarData?.data ?? [];
@@ -253,7 +287,7 @@ export default function MovieDetailPage() {
                   <p className="text-[var(--mopo-accent)] text-sm font-semibold mb-1">{movie.tagline}</p>
                 )}
                 <h1 className="text-3xl md:text-5xl font-extrabold text-white tracking-tight">
-                  {movie.title}
+                  {movie.title || "Untitled movie"}
                 </h1>
                 <div className="flex flex-wrap gap-3 mt-3">
                   {movie.tmdbRating && (
