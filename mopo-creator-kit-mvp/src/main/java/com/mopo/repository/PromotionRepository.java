@@ -20,6 +20,9 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
     Optional<Promotion> findByIdAndOwnerId(Long id, Long ownerId);
     long countByOwnerId(Long ownerId);
 
+    /** Public feed: the newest promotions across all studios. */
+    List<Promotion> findTop20ByOrderByIdDesc();
+
     @Query("SELECT COALESCE(SUM(p.viewCount), 0) FROM Promotion p WHERE p.owner.id = :ownerId")
     long sumViewCountsByOwnerId(Long ownerId);
 }

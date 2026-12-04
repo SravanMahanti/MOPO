@@ -45,6 +45,20 @@ public class PromotionApiController {
         }
     }
 
+    @GetMapping("/public")
+    @Operation(summary = "List the newest public promotions (no login required)")
+    public ResponseEntity<ApiResponse<List<PromotionDto>>> listPublicPromotions() {
+        try {
+            List<PromotionDto> promotions = promotionRepository.findTop20ByOrderByIdDesc().stream()
+                    .map(PromotionDto::from)
+                    .collect(Collectors.toList());
+            return ResponseEntity.ok(ApiResponse.ok(promotions));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(ApiResponse.error("Failed to list public promotions: " + e.getMessage()));
+        }
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Get promotion detail")
     public ResponseEntity<ApiResponse<PromotionDto>> getPromotion(
