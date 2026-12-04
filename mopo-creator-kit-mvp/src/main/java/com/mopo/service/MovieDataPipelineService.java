@@ -60,6 +60,9 @@ public class MovieDataPipelineService {
         REGIONS.put("NG", new RegionConfig("NG", "en-NG", "Nigeria (Nollywood)"));
     }
 
+    /** Telugu catalogue: original language code + display language for TMDB calls. */
+    private static final RegionConfig TELUGU_REGION = new RegionConfig("IN", "te-IN", "Telugu");
+
     public MovieDataPipelineService(RestTemplate restTemplate, MovieRepository movieRepository,
                                     TmdbSyncCursorRepository cursorRepository) {
         this.restTemplate = restTemplate;
@@ -108,6 +111,95 @@ public class MovieDataPipelineService {
 
         logger.info("Bulk import complete. Total new movies imported: {}", totalImported);
         return totalImported;
+    }
+
+    /**
+     * Import every Telugu-language film from TMDB via {@code /discover/movie}
+     * with {@code with_original_language=te}, paging through ALL result
+     * pages (up to TMDBs 500-page cap — deliberately NOT capped at
+     * {@link #importMaxPages}). New films only: TMDB ids already in the DB
+     * are skipped using the same batched dedupe as the region import, so
+     * re-running is safe. Each new film is imported in its own transaction
+     * (via {@link #importMovieFromTmdb}), so a crash or failed page resumes
+     * mid-stream on the next run instead of rolling everything back.
+     * Returns the count of newly imported movies.
+     */
+    public int importAllTeluguMovies() {
+        if (!isConfigured()) {
+            logger.warn("TMDB API key not configured; cannot import Telugu movies");
+            return 0;
+        }
+
+        int imported = 0;
+        Set<Integer> alreadyImported = new HashSet<>();
+        int page = 1;
+        int totalPages = Integer.MAX_VALUE;
+
+        while (page <= totalPages && page <= 500) {
+            TmdbMovieListResponse response;
+            try {
+                String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/discover/movie")
+                        .queryParam("api_key", apiKey)
+                        .queryParam("with_original_language", "te")
+                        .queryParam("language", TELUGU_REGION.languageCode)
+                        .queryParam("sort_by", "popularity.desc")
+                        .queryParam("include_adult", false)
+                        .queryParam("page", page)
+                        .toUriString();
+
+                response = tmdbClient.get(url, TmdbMovieListResponse.class);
+            } catch (RestClientException e) {
+                logger.error("Failed to fetch Telugu discover page {}: {} — stopping Telugu import " +
+                        "({} imported so far; re-runs resume via dedupe)", page, e.getMessage(), imported);
+                break;
+            }
+
+            if (response == null || response.results == null || response.results.isEmpty()) {
+                logger.debug("No results for Telugu discover page {}", page);
+                break;
+            }
+
+            if (response.totalPages != null) {
+                totalPages = response.totalPages;
+            }
+
+            // One batched existence check for the whole page (same pattern as the region import).
+            List<Integer> pageIds = response.results.stream()
+                    .map(item -> item.id)
+                    .filter(id -> id != null && id > 0)
+                    .collect(Collectors.toList());
+            Set<Integer> existingIds = movieRepository.findAllByTmdbIdIn(pageIds).stream()
+                    .map(Movie::getTmdbId)
+                    .filter(id -> id != null)
+                    .collect(Collectors.toSet());
+
+            for (TmdbMovieListItem item : response.results) {
+                if (item.id == null || item.id <= 0) {
+                    continue;
+                }
+
+                // Skip ids already imported in this session or already in the DB.
+                if (alreadyImported.contains(item.id) || existingIds.contains(item.id)) {
+                    alreadyImported.add(item.id);
+                    continue;
+                }
+
+                // Import the movie (full details + credits, one call per film).
+                Optional<Movie> importedMovie = importMovieFromTmdb(item.id, TELUGU_REGION);
+                if (importedMovie.isPresent()) {
+                    imported++;
+                    alreadyImported.add(item.id);
+                }
+            }
+
+            if (page % 10 == 0) {
+                logger.info("Telugu import progress: page {}/{} — {} new movies so far", page, totalPages, imported);
+            }
+            page++;
+        }
+
+        logger.info("Telugu import complete. Imported {} new Telugu movies", imported);
+        return imported;
     }
 
     /**
@@ -231,13 +323,13 @@ public class MovieDataPipelineService {
 
     /**
      * Fetch and update movies that have changed since the last update, using
-     * TMDB's {@code /movie/changes} endpoint with a persisted cursor
+     * TMDBs {@code /movie/changes} endpoint with a persisted cursor
      * ({@link TmdbSyncCursor}). Pages through all results in the change
      * window, refreshes each changed movie id that exists locally (unknown
      * ids are skipped — the changes feed is not used to import the whole
      * catalogue), and persists the cursor only after each page succeeds, so
      * a crash or a failed page resumes mid-stream instead of skipping
-     * changes. A failed page (after {@link TmdbClient}'s retries) stops the
+     * changes. A failed page (after {@link TmdbClient}s retries) stops the
      * run; the cursor still points at the last good page.
      */
     @Transactional
@@ -324,7 +416,7 @@ public class MovieDataPipelineService {
     }
 
     /**
-     * Refresh a movie's data from TMDB.
+     * Refresh a movies data from TMDB.
      */
     @Transactional
     public Optional<Movie> refreshMovieFromTmdb(int tmdbId) {
@@ -368,6 +460,7 @@ public class MovieDataPipelineService {
         movie.setTitle(detail.title);
         movie.setDescription(detail.overview);
         movie.setTagline(detail.tagline);
+        movie.setOriginalLanguage(detail.originalLanguage);
 
         if (detail.posterPath != null) {
             movie.setPosterUrl(imageBaseUrl + "/w500" + detail.posterPath);
@@ -471,6 +564,8 @@ public class MovieDataPipelineService {
         public String title;
         public String overview;
         public String tagline;
+        @JsonProperty("original_language")
+        public String originalLanguage;
         @JsonProperty("release_date")
         public String releaseDate;
         @JsonProperty("poster_path")
@@ -534,6 +629,13 @@ public class MovieDataPipelineService {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     static class TmdbCrewMember {
+        public String name;
+        public String job;
+        public Integer order;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbCrewMember2 {
         public String name;
         public String job;
         public String department;
