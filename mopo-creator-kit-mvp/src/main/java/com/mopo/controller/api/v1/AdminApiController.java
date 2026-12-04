@@ -69,6 +69,43 @@ public class AdminApiController {
     }
 
     /**
+     * Manually trigger the full Telugu catalogue import from TMDB.
+     * Imports every Telugu-language film (all discover result pages);
+     * TMDB ids already in the DB are skipped, so re-running is safe.
+     * Requires ADMIN role.
+     *
+     * @return Count of newly imported movies
+     */
+    @PostMapping("/import-telugu-movies")
+    @Operation(summary = "Trigger full Telugu catalogue import from TMDB (ADMIN only)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importTeluguMovies(Authentication authentication) {
+        // Verify admin access
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+
+        try {
+            logger.info("Admin initiated manual Telugu movie import");
+            int importedCount = movieDataPipelineService.importAllTeluguMovies();
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("importedCount", importedCount);
+            result.put("status", "success");
+            result.put("message", String.format("Successfully imported %d new Telugu movies from TMDB", importedCount));
+
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        } catch (Exception e) {
+            logger.error("Telugu movie import failed: {}", e.getMessage(), e);
+            Map<String, Object> errorResult = new HashMap<>();
+            errorResult.put("status", "error");
+            errorResult.put("message", "Telugu movie import failed: " + e.getMessage());
+            return ResponseEntity.status(500)
+                    .body(ApiResponse.error(errorResult.toString()));
+        }
+    }
+
+    /**
      * Manually trigger delta update of movies from TMDB.
      * Refreshes data for recently modified movies.
      * Requires ADMIN role.
