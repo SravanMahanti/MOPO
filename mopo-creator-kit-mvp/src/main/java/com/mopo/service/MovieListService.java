@@ -46,6 +46,11 @@ public class MovieListService {
                 .orElseThrow(() -> new IllegalArgumentException("List not found: " + listId));
     }
 
+    /** Items of a list, in position order (empty list when the list has none). */
+    public List<MovieListItem> getListItems(Long listId) {
+        return movieListItemRepository.findByListIdOrderByPosition(listId);
+    }
+
     /**
      * Update a list (only by owner).
      */

@@ -263,6 +263,15 @@ public class MovieListApiController {
         dto.setCreatedAt(list.getCreatedAt());
         dto.setUpdatedAt(list.getUpdatedAt());
 
+        // Items were never set: getListWithItems loads the list only, so
+        // every list endpoint returned items: null. Load them here so a
+        // list shows its movies (empty array when the list has none).
+        List<MovieListItemDto> items = movieListService.getListItems(list.getId()).stream()
+                .map(item -> new MovieListItemDto(
+                        item.getId(), item.getMovieId(), item.getPosition(), item.getNote()))
+                .collect(Collectors.toList());
+        dto.setItems(items);
+
         if (currentUserId != null) {
             dto.setLikedByCurrentUser(movieListService.isLikedByUser(list.getId(), currentUserId));
         }
