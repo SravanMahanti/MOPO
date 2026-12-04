@@ -46,7 +46,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     Optional<Movie> findByImdbId(String imdbId);
 
-    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT(%, :genre, %)) AND m.id <> :excludeId")
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%')) AND m.id <> :excludeId")
     List<Movie> findByGenreContainingAndIdNot(@Param("genre") String genre, @Param("excludeId") Long excludeId);
 
     @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId")
