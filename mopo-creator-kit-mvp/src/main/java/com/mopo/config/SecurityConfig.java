@@ -88,6 +88,8 @@ public class SecurityConfig {
                 // Public movie sub-resources (reviews, comments, similar)
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/reviews").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/comments").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/content").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/movies/*/videos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/recommendations/movies/*/similar").permitAll()
                 // NOTE (Phase 0): /api/v1/analytics/dashboard, /api/v1/analytics/movies/search,
                 // /api/v1/gamification/stats, /api/v1/social/watchlist|favorites|my-activity and

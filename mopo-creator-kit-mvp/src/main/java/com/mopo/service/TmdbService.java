@@ -27,6 +27,7 @@ public class TmdbService {
 
     private final RestTemplate restTemplate;
     private final MovieRepository movieRepository;
+    private final TmdbClient tmdbClient;
 
     /** Cache TMDB search poster URLs by normalized title (avoid repeated API calls on list pages). */
     private final ConcurrentHashMap<String, Optional<String>> posterUrlByTitleCache = new ConcurrentHashMap<>();
@@ -43,10 +44,52 @@ public class TmdbService {
     public TmdbService(RestTemplate restTemplate, MovieRepository movieRepository) {
         this.restTemplate = restTemplate;
         this.movieRepository = movieRepository;
+        this.tmdbClient = new TmdbClient(restTemplate);
     }
 
     public boolean isConfigured() {
         return apiKey != null && !apiKey.isBlank();
+    }
+
+    /**
+     * Official TMDB videos for a movie (P2 GET /api/v1/movies/{movieId}/videos).
+     * YouTube only, official first, then newest first. Never throws: an
+     * unconfigured key, a TMDB failure, or a movie with no videos all come
+     * back as an empty list so the movie page never 500s on this call.
+     */
+    public List<TmdbVideo> getMovieVideos(int tmdbId) {
+        if (!isConfigured()) {
+            return Collections.emptyList();
+        }
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId + "/videos")
+                    .queryParam("api_key", apiKey)
+                    .toUriString();
+
+            TmdbVideosResponse response = tmdbClient.get(url, TmdbVideosResponse.class);
+            if (response == null || response.results == null) {
+                return Collections.emptyList();
+            }
+            return response.results.stream()
+                    .filter(v -> "YouTube".equalsIgnoreCase(v.site))
+                    .sorted(Comparator.comparing((TmdbVideoItem v) -> !Boolean.TRUE.equals(v.official))
+                            .thenComparing(v -> v.publishedAt == null ? "" : v.publishedAt,
+                                    Comparator.reverseOrder()))
+                    .map(v -> {
+                        TmdbVideo video = new TmdbVideo();
+                        video.key = v.key;
+                        video.name = v.name;
+                        video.type = v.type;
+                        video.official = Boolean.TRUE.equals(v.official);
+                        video.publishedAt = v.publishedAt;
+                        video.site = v.site;
+                        return video;
+                    })
+                    .collect(Collectors.toList());
+        } catch (Exception e) {
+            logger.warn("TMDB videos failed for tmdbId {}: {}", tmdbId, e.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     /**
@@ -292,6 +335,23 @@ public class TmdbService {
     // --- TMDB API Response DTOs ---
 
     @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbVideosResponse {
+        public Integer id;
+        public List<TmdbVideoItem> results;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbVideoItem {
+        public String key;
+        public String name;
+        public String type;
+        public String site;
+        public Boolean official;
+        @JsonProperty("published_at")
+        public String publishedAt;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
     static class TmdbSearchResponse {
         public List<TmdbSearchItem> results;
         @JsonProperty("total_results")
@@ -379,6 +439,23 @@ public class TmdbService {
     }
 
     // --- Public result DTOs ---
+
+    /** One TMDB video, YouTube only (see {@link #getMovieVideos(int)}). */
+    public static class TmdbVideo {
+        public String key;
+        public String name;
+        public String type;
+        public boolean official;
+        public String publishedAt;
+        public String site;
+
+        public String getKey() { return key; }
+        public String getName() { return name; }
+        public String getType() { return type; }
+        public boolean isOfficial() { return official; }
+        public String getPublishedAt() { return publishedAt; }
+        public String getSite() { return site; }
+    }
 
     public static class TmdbSearchResult {
         public Integer tmdbId;
