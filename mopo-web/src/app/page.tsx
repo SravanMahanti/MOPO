@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Play, Info, Star, Bell, BellRing, Megaphone, Clapperboard, ArrowRight } from "lucide-react";
+import { Play, Info, Star, Bell, BellRing, Megaphone, Clapperboard, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
 import { fetchHeroMovie, fetchTeluguBuckets, formatReleaseDate, type TeluguBuckets } from "@/lib/telugu-movies";
@@ -94,7 +95,10 @@ function MovieRowSkeleton({ count = 6 }: { count?: number }) {
 
 export default function HomePage() {
   const [buckets, setBuckets] = useState<TeluguBuckets | null>(null);
-  const [hero, setHero] = useState<Movie | null>(null);
+  const [heroSlides, setHeroSlides] = useState<Movie[]>([]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [heroSource, setHeroSource] = useState<"latest" | "recent" | "showcase">("latest");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [reminded, setReminded] = useState<Set<number>>(new Set());
@@ -105,7 +109,20 @@ export default function HomePage() {
       .then(([b, h]) => {
         if (cancelled) return;
         setBuckets(b);
-        setHero(h);
+        // Hero carousel: the newest releases first (up to 7, newest first).
+        // Fall back to recent releases, then to the single RRR showcase
+        // if nothing dated exists.
+        if (b.latest.length > 0) {
+          setHeroSlides(b.latest);
+          setHeroSource("latest");
+        } else if (b.recent.length > 0) {
+          setHeroSlides(b.recent);
+          setHeroSource("recent");
+        } else if (h) {
+          setHeroSlides([h]);
+          setHeroSource("showcase");
+        }
+        setHeroIndex(0);
         setLoadError(b.totalTelugu === 0 && !h);
         setLoading(false);
       })
@@ -118,6 +135,17 @@ export default function HomePage() {
       cancelled = true;
     };
   }, []);
+
+  // Auto-advance the hero carousel every ~5s. Pauses while the visitor
+  // hovers over the hero or focuses its controls, and the countdown
+  // restarts whenever they pick a slide manually.
+  useEffect(() => {
+    if (heroSlides.length <= 1 || heroPaused) return;
+    const t = setTimeout(() => {
+      setHeroIndex((i) => (i + 1) % heroSlides.length);
+    }, 5000);
+    return () => clearTimeout(t);
+  }, [heroSlides.length, heroPaused, heroIndex]);
 
   const toggleRemind = (id: number) => {
     setReminded((prev) => {
@@ -138,86 +166,151 @@ export default function HomePage() {
     }));
   }, [buckets]);
 
+  const hero = heroSlides[heroIndex] ?? null;
   const heroYear = hero?.releaseDate ? hero.releaseDate.slice(0, 4) : "";
   const heroBackdrop = hero?.bannerUrl || hero?.posterUrl;
+  const heroLabel =
+    heroSource === "latest" ? "Latest release" : heroSource === "recent" ? "Recent release" : "Featured";
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-[#F5F1E8]">
       <SiteNav />
 
       {/* ============================ HERO ============================ */}
-      <section className="relative overflow-hidden" aria-label="Featured movie">
+      <section
+        className="relative overflow-hidden"
+        aria-label="Latest releases"
+        aria-roledescription="carousel"
+        onMouseEnter={() => setHeroPaused(true)}
+        onMouseLeave={() => setHeroPaused(false)}
+        onFocus={() => setHeroPaused(true)}
+        onBlur={() => setHeroPaused(false)}
+      >
         <div className="absolute inset-0 bg-gradient-to-br from-[#E50914]/25 via-[#0A0A0A] to-[#0A0A0A]" />
-        {heroBackdrop && (
-          <img
-            src={heroBackdrop}
-            alt=""
-            aria-hidden="true"
-            className="absolute inset-0 h-full w-full object-cover object-top opacity-60"
-          />
-        )}
+        <AnimatePresence>
+          {heroBackdrop && (
+            <motion.img
+              key={hero?.id ?? "none"}
+              src={heroBackdrop}
+              alt=""
+              aria-hidden="true"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.6 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.7 }}
+              className="absolute inset-0 h-full w-full object-cover object-top"
+            />
+          )}
+        </AnimatePresence>
         <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/55 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A]/85 via-[#0A0A0A]/30 to-transparent" />
 
         <div className="relative mx-auto flex min-h-[540px] max-w-7xl flex-col justify-end px-4 pb-10 pt-24 md:min-h-[640px] md:pb-16">
           <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E8B84B]/60 bg-black/50 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-[#E8B84B]">
-            Featured
+            {heroLabel}
           </span>
-          {loading && !hero ? (
-            <div className="mt-4 space-y-3">
-              <Skeleton className="h-14 w-64 md:h-24 md:w-96" />
-              <Skeleton className="h-5 w-72 max-w-full" />
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={hero?.id ?? "loading"}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+            >
+              {loading && !hero ? (
+                <div className="mt-4 space-y-3">
+                  <Skeleton className="h-14 w-64 md:h-24 md:w-96" />
+                  <Skeleton className="h-5 w-72 max-w-full" />
+                </div>
+              ) : (
+                <>
+                  <h1 className="font-display mt-4 text-6xl font-black leading-none tracking-tight md:text-8xl">
+                    {hero?.title ?? "MOPO"}
+                  </h1>
+                  {hero?.tagline && (
+                    <p className="mt-3 text-lg font-medium italic text-[#F5F1E8]/90 md:text-2xl">
+                      {hero.tagline}
+                    </p>
+                  )}
+                  {hero && (
+                    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#F5F1E8]/85">
+                      {hero.tmdbRating ? (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#E8B84B]">
+                          <Star className="h-4 w-4 fill-[#E8B84B]" /> {hero.tmdbRating.toFixed(1)} TMDB
+                        </span>
+                      ) : null}
+                      {heroYear && <span>{heroYear}</span>}
+                      <span>Telugu</span>
+                      {hero.runtimeMinutes ? <span>{Math.floor(hero.runtimeMinutes / 60)}h {hero.runtimeMinutes % 60}m</span> : null}
+                      {hero.genre ? <span>{hero.genre.split(",")[0].trim()}</span> : null}
+                    </p>
+                  )}
+                </>
+              )}
+              <p className="mt-5 max-w-xl text-base font-medium leading-relaxed text-[#F5F1E8] md:text-lg">
+                Track Telugu films. See what&apos;s running. Tell your friends
+                what&apos;s good.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {hero?.trailerUrl ? (
+                  <a
+                    href={hero.trailerUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-11 items-center gap-2 rounded-full bg-[#E50914] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#B30710]"
+                  >
+                    <Play className="h-4 w-4 fill-white" /> Watch trailer
+                  </a>
+                ) : null}
+                {hero ? (
+                  <Link
+                    href={`/b2c/movies/${hero.id}`}
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/20"
+                  >
+                    <Info className="h-4 w-4" /> More info
+                  </Link>
+                ) : null}
+              </div>
+            </motion.div>
+          </AnimatePresence>
+          {heroSlides.length > 1 && (
+            <div className="mt-6 flex items-center gap-2" aria-label="Choose a latest release">
+              {heroSlides.map((m, i) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setHeroIndex(i)}
+                  aria-label={`Show ${m.title}`}
+                  aria-current={i === heroIndex}
+                  className={`h-2 rounded-full transition-all ${
+                    i === heroIndex ? "w-8 bg-[#E50914]" : "w-2 bg-white/40 hover:bg-white/70"
+                  }`}
+                />
+              ))}
             </div>
-          ) : (
-            <>
-              <h1 className="font-display mt-4 text-6xl font-black leading-none tracking-tight md:text-8xl">
-                {hero?.title ?? "MOPO"}
-              </h1>
-              {hero?.tagline && (
-                <p className="mt-3 text-lg font-medium italic text-[#F5F1E8]/90 md:text-2xl">
-                  {hero.tagline}
-                </p>
-              )}
-              {hero && (
-                <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#F5F1E8]/85">
-                  {hero.tmdbRating ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-[#E8B84B]">
-                      <Star className="h-4 w-4 fill-[#E8B84B]" /> {hero.tmdbRating.toFixed(1)} TMDB
-                    </span>
-                  ) : null}
-                  {heroYear && <span>{heroYear}</span>}
-                  <span>Telugu</span>
-                  {hero.runtimeMinutes ? <span>{Math.floor(hero.runtimeMinutes / 60)}h {hero.runtimeMinutes % 60}m</span> : null}
-                  {hero.genre ? <span>{hero.genre.split(",")[0].trim()}</span> : null}
-                </p>
-              )}
-            </>
           )}
-          <p className="mt-5 max-w-xl text-base font-medium leading-relaxed text-[#F5F1E8] md:text-lg">
-            Track Telugu films. See what&apos;s running. Tell your friends
-            what&apos;s good.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            {hero?.trailerUrl ? (
-              <a
-                href={hero.trailerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#E50914] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#B30710]"
-              >
-                <Play className="h-4 w-4 fill-white" /> Watch trailer
-              </a>
-            ) : null}
-            {hero ? (
-              <Link
-                href={`/b2c/movies/${hero.id}`}
-                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/20"
-              >
-                <Info className="h-4 w-4" /> More info
-              </Link>
-            ) : null}
-          </div>
         </div>
+
+        {heroSlides.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
+              aria-label="Previous latest release"
+              className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80 md:left-4"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
+              aria-label="Next latest release"
+              className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80 md:right-4"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
+        )}
       </section>
 
       <main className="mx-auto max-w-7xl px-4">
