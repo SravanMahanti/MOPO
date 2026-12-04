@@ -22,6 +22,9 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     List<Movie> findByTitleContainingIgnoreCase(String title);
 
+    /** Movies whose TMDB cast string contains the given name (verified-actor filmography). */
+    List<Movie> findByCastContainingIgnoreCaseOrderByReleaseDateDesc(String name);
+
     List<Movie> findByLanguage(String language);
 
     /** Number of movies whose TMDB original language is the given ISO 639-1 code (e.g. "te"). */

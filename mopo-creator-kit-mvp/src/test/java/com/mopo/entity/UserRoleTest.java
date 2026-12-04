@@ -25,9 +25,16 @@ class UserRoleTest {
     }
 
     @Test
+    void testVerifiedActorRoleExists() {
+        // P1c: actors verified by MOPO (manual, admin-only) post via magic link.
+        assertNotNull(UserRole.VERIFIED_ACTOR);
+        assertEquals("VERIFIED_ACTOR", UserRole.VERIFIED_ACTOR.name());
+    }
+
+    @Test
     void testEnumValues() {
         UserRole[] roles = UserRole.values();
-        assertEquals(3, roles.length);
+        assertEquals(4, roles.length);
     }
 
     @Test

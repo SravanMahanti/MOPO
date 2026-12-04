@@ -20,6 +20,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.security.web.util.matcher.RegexRequestMatcher;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,8 +62,16 @@ public class SecurityConfig {
             // XSRF-TOKEN cookie; the web client sends it back as X-XSRF-TOKEN.
             // Login/register/refresh are covered too (login CSRF); the frontend
             // fetches a token first via GET /api/v1/auth/csrf.
+            // The plain CsrfTokenRequestAttributeHandler (not Spring Security 6's
+            // default XOR handler) is deliberate: the SPA reads the XSRF-TOKEN
+            // cookie and sends that raw value back as the header. The XOR
+            // handler rejects the raw cookie value (it expects the XOR-masked
+            // token from /auth/csrf), which 403'd every signed-in mutation
+            // (watchlist, favorite, review, lists, campaign enter) in the
+            // browser. With the plain handler the cookie value is valid.
             .csrf(csrf -> csrf
-                    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse()))
+                    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                    .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .logout(AbstractHttpConfigurer::disable)
@@ -100,6 +109,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/promotions/public").permitAll()
                 // Public live events (streams, in-person events, premieres)
                 .requestMatchers(HttpMethod.GET, "/api/v1/live-events", "/api/v1/live-events/**").permitAll()
+                // Verified-actor magic-link posting page (token-authenticated, no login)
+                .requestMatchers("/api/v1/actor-post").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
                 // B2C social — feed is public; watchlist/favorites/my-activity require auth (Phase 0)
                 .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()

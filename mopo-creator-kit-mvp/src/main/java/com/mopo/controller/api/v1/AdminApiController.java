@@ -1,8 +1,10 @@
 package com.mopo.controller.api.v1;
 
 import com.mopo.dto.api.ApiResponse;
+import com.mopo.entity.ActorMagicLink;
 import com.mopo.entity.User;
 import com.mopo.entity.UserRole;
+import com.mopo.repository.ActorMagicLinkRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.MovieDataPipelineService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -13,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -26,11 +29,20 @@ public class AdminApiController {
 
     private final MovieDataPipelineService movieDataPipelineService;
     private final UserRepository userRepository;
+    private final ActorMagicLinkRepository magicLinkRepository;
+
+    /** Magic links live 7 days and are single-use. */
+    private static final int MAGIC_LINK_DAYS = 7;
+
+    /** Frontend page the magic link opens (built by the frontend agent). */
+    private static final String ACTOR_POST_URL = "https://mopo-mu.vercel.app/actor-post?token=";
 
     public AdminApiController(MovieDataPipelineService movieDataPipelineService,
-                             UserRepository userRepository) {
+                             UserRepository userRepository,
+                             ActorMagicLinkRepository magicLinkRepository) {
         this.movieDataPipelineService = movieDataPipelineService;
         this.userRepository = userRepository;
+        this.magicLinkRepository = magicLinkRepository;
     }
 
     /**
@@ -164,6 +176,84 @@ public class AdminApiController {
         }
 
         return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    /**
+     * Mark a user as a MOPO-verified actor (P1c). Verification is manual, by
+     * the MOPO team only — live check from the actor's own public account
+     * plus a TMDB cast match — and is never self-serve. Verifying sets the
+     * {@code verified} flag and the VERIFIED_ACTOR role; un-verifying clears
+     * the flag and returns a VERIFIED_ACTOR to B2C_USER.
+     */
+    @PostMapping("/users/{id}/verify")
+    @Operation(summary = "Verify / un-verify a user as an actor (ADMIN only)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyUser(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, Object> body,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        Optional<User> userOpt = userRepository.findById(id);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean verified = body == null || body.get("verified") == null
+                || Boolean.TRUE.equals(body.get("verified"));
+        User user = userOpt.get();
+        user.setVerified(verified);
+        if (verified) {
+            user.setRole(UserRole.VERIFIED_ACTOR);
+        } else if (user.getRole() == UserRole.VERIFIED_ACTOR) {
+            user.setRole(UserRole.B2C_USER);
+        }
+        userRepository.save(user);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("id", user.getId());
+        result.put("name", user.getName());
+        result.put("email", user.getEmail());
+        result.put("verified", user.isVerified());
+        result.put("role", user.getRole().name());
+        return ResponseEntity.ok(ApiResponse.ok(result,
+                verified ? "User verified as an actor." : "Actor verification removed."));
+    }
+
+    /**
+     * Create a single-use magic link for a verified actor (P1c). The link
+     * goes only to the actor's verified contact (manager email / verified
+     * social DM) and expires after 7 days. The link is returned in this
+     * response only — never written to files or chat.
+     */
+    @PostMapping("/actors/{id}/magic-link")
+    @Operation(summary = "Create a magic posting link for a verified actor (ADMIN only)")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createMagicLink(
+            @PathVariable Long id,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        Optional<User> userOpt = userRepository.findById(id);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        User actor = userOpt.get();
+        if (!actor.isVerified()) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("User is not a verified actor. Verify them first."));
+        }
+        ActorMagicLink link = new ActorMagicLink(actor, LocalDateTime.now().plusDays(MAGIC_LINK_DAYS));
+        magicLinkRepository.save(link);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("actorId", actor.getId());
+        result.put("actorName", actor.getName());
+        result.put("magicLink", ACTOR_POST_URL + link.getToken());
+        result.put("expiresAt", link.getExpiresAt());
+        result.put("singleUse", true);
+        return ResponseEntity.ok(ApiResponse.ok(result, "Magic link created. Send it only to the actor's verified contact."));
     }
 
     /**

@@ -71,6 +71,14 @@ public class User {
     /** True once the user has confirmed their email via the verification link (Phase 1). */
     private boolean emailVerified = false;
 
+    /**
+     * True once MOPO has manually verified this user as a film actor
+     * (live check from their public account + TMDB cast match). Set only
+     * by ADMIN, never self-serve. The public badge says "Verified actor"
+     * (identity, not endorsement).
+     */
+    private boolean verified = false;
+
     public User() {
         this.totalPoints = 0;
         this.fanLevel = "Newcomer";
@@ -211,5 +219,8 @@ public class User {
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
+    public boolean isVerified() { return verified; }
+    public void setVerified(boolean verified) { this.verified = verified; }
 }
 
