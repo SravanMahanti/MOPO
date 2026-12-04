@@ -98,6 +98,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/campaigns", "/api/v1/campaigns/**").permitAll()
                 // Public promotions feed (newest promotions across studios)
                 .requestMatchers(HttpMethod.GET, "/api/v1/promotions/public").permitAll()
+                // Public live events (streams, in-person events, premieres)
+                .requestMatchers(HttpMethod.GET, "/api/v1/live-events", "/api/v1/live-events/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()
                 // B2C social — feed is public; watchlist/favorites/my-activity require auth (Phase 0)
                 .requestMatchers(HttpMethod.GET, "/api/v1/social/feed").permitAll()
