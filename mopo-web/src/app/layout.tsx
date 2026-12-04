@@ -3,8 +3,9 @@ import { Providers } from "./providers";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MOPO — Film Intelligence OS",
-  description: "Protect. Analyze. Promote. Connect. The operating system for film studios and movie fans.",
+  title: "MOPO — Track Telugu films. See what's running.",
+  description:
+    "Track Telugu films. See what's running. Tell your friends what's good. MOPO is where Movie Lovers follow Telugu cinema — and where studios promote their movies.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -12,15 +13,16 @@ export const metadata: Metadata = {
     title: "MOPO",
   },
   openGraph: {
-    title: "MOPO — Film Intelligence OS",
-    description: "Protect. Analyze. Promote. Connect. The operating system for film studios and movie fans.",
+    title: "MOPO — Track Telugu films. See what's running.",
+    description:
+      "Track Telugu films. See what's running. Tell your friends what's good.",
     type: "website",
     siteName: "MOPO",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#c62828",
+  themeColor: "#E50914",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,

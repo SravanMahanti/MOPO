@@ -29,8 +29,8 @@ const POST_TYPES = [
   { value: "BTS", label: "Behind the Scenes", icon: Film, color: "bg-purple-100 text-purple-700 dark:bg-purple-500/20 dark:text-purple-400" },
   { value: "ANNOUNCEMENT", label: "Announcement", icon: Megaphone, color: "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400" },
   { value: "PREVIEW", label: "Exclusive Preview", icon: Eye, color: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400" },
-  { value: "QA", label: "Q&A with Fans", icon: MessageSquare, color: "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400" },
-  { value: "POLL", label: "Fan Poll", icon: BarChart3, color: "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-400" },
+  { value: "QA", label: "Q&A with Movie Lovers", icon: MessageSquare, color: "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400" },
+  { value: "POLL", label: "Movie Lover Poll", icon: BarChart3, color: "bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-400" },
 ];
 
 export default function StudioBridgePage() {
@@ -64,7 +64,7 @@ export default function StudioBridgePage() {
       const movieList = moviesRes.data || [];
       setMovies(movieList);
 
-      // Load fan signals
+      // Load Movie Lover signals
       if (movieList.length > 0) {
         const ids = movieList.slice(0, 20).map((m: Movie) => m.id);
         const signalRes = await api.post<{ data: Record<string, unknown> }>("/api/v1/studio-bridge/signals/dashboard", { movieIds: ids }).catch(() => ({ data: null }));
@@ -134,7 +134,7 @@ export default function StudioBridgePage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-[var(--mopo-text-primary)]">Studio Bridge</h1>
-          <p className="text-[var(--mopo-muted)] mt-1">Connect directly with fans — share behind-the-scenes content, announcements, and see fan signals in real-time.</p>
+          <p className="text-[var(--mopo-muted)] mt-1">Connect directly with Movie Lovers — share behind-the-scenes content, announcements, and see Movie Lover signals in real-time.</p>
         </div>
         <button
           onClick={() => setShowCreate(!showCreate)}
@@ -148,16 +148,16 @@ export default function StudioBridgePage() {
       <FeatureGuide
         featureId="studio-bridge"
         title="What is Studio Bridge?"
-        description="Studio Bridge is MOPO's unique two-way channel between your studio and fans. Post behind-the-scenes content, run polls, share exclusive previews — and see real-time fan signals like sequel requests and hype levels. Fans who have your film in their watchlist get notified of your posts."
+        description="Studio Bridge is MOPO's unique two-way channel between your studio and Movie Lovers. Post behind-the-scenes content, run polls, share exclusive previews — and see real-time Movie Lover signals like sequel requests and hype levels. Movie Lovers who have your film in their watchlist get notified of your posts."
       />
 
-      {/* Fan Signals Dashboard */}
+      {/* Movie Lover Signals Dashboard */}
       {signalData && (
         <div className="rounded-xl border border-[var(--mopo-border)] bg-[var(--mopo-card-bg)] p-5">
           <h2 className="text-sm font-semibold text-[var(--mopo-text-primary)] mb-4 flex items-center gap-2">
             <Users className="h-5 w-5 text-[var(--mopo-primary)]" />
-            Fan Signals Dashboard
-            <span className="ml-2 text-xs font-normal text-[var(--mopo-muted)]">What fans are telling you</span>
+            Movie Lover Signals Dashboard
+            <span className="ml-2 text-xs font-normal text-[var(--mopo-muted)]">What Movie Lovers are telling you</span>
           </h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             {Object.entries(signalData.aggregatedSignals || {}).map(([type, count]) => {
@@ -235,7 +235,7 @@ export default function StudioBridgePage() {
           <div className="flex items-center gap-4">
             <label className="flex items-center gap-2 text-sm text-[var(--mopo-text-secondary)]">
               <input type="checkbox" checked={formExclusive} onChange={e => setFormExclusive(e.target.checked)} className="rounded" />
-              Exclusive (only fans with this film in watchlist)
+              Exclusive (only Movie Lovers with this film in watchlist)
             </label>
             <div className="flex-1" />
             <button onClick={() => setShowCreate(false)} className="px-4 py-2 text-sm text-[var(--mopo-muted)] hover:text-[var(--mopo-text-primary)]">Cancel</button>
@@ -261,7 +261,7 @@ export default function StudioBridgePage() {
         <div className="rounded-xl border border-[var(--mopo-border)] bg-[var(--mopo-card-bg)] p-12 text-center">
           <Link2 className="h-12 w-12 text-[var(--mopo-muted)] mx-auto mb-3" />
           <h3 className="text-lg font-semibold text-[var(--mopo-text-primary)]">No bridge posts yet</h3>
-          <p className="text-sm text-[var(--mopo-muted)] mt-1">Create your first post to start connecting with fans directly.</p>
+          <p className="text-sm text-[var(--mopo-muted)] mt-1">Create your first post to start connecting with Movie Lovers directly.</p>
         </div>
       ) : (
         <div className="space-y-3">

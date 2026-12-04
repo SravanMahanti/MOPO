@@ -1,73 +1,527 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Film, Building2, Users, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { motion } from "framer-motion";
+import { Play, Info, Star, Bell, BellRing, Megaphone, Clapperboard, ArrowRight } from "lucide-react";
+import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
+import { fetchHeroMovie, fetchTeluguBuckets, formatReleaseDate, type TeluguBuckets } from "@/lib/telugu-movies";
+import type { Movie } from "@/lib/types";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export default function LandingPage() {
+/* ------------------------------------------------------------------ */
+/* Sample content — clearly badged. No real promotions or Movie Lover  */
+/* reviews exist yet, so these are labelled samples, never presented   */
+/* as real. Studio names are not invented.                            */
+/* ------------------------------------------------------------------ */
+
+const SAMPLE_REVIEWS = [
+  {
+    movie: "RRR",
+    stars: 5,
+    text: "Three hours that fly by. The interval block alone is worth the ticket — this is why the big screen still matters.",
+  },
+  {
+    movie: "Kalki 2898-AD",
+    stars: 5,
+    text: "A big swing for Telugu cinema. The world-building is on another level, and the climax genuinely lands.",
+  },
+  {
+    movie: "Aakasamlo Oka Tara",
+    stars: 4,
+    text: "Quiet, warm and beautifully shot. Not a loud film — the kind you keep thinking about the next day.",
+  },
+];
+
+function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-        className="text-center space-y-8 max-w-2xl"
-      >
-        <div className="flex items-center justify-center gap-3">
-          <Film className="h-16 w-16 text-[var(--mopo-primary)]" />
-          <span className="text-6xl font-extrabold tracking-tight">
-            MO<span className="text-[var(--mopo-primary)]">PO</span>
+    <h2 className="font-bebas text-4xl tracking-wide text-[#F5F1E8] md:text-5xl">
+      {children}
+    </h2>
+  );
+}
+
+function SectionRule() {
+  return <div className="mt-2 h-1 w-16 rounded-full bg-[#E50914]" />;
+}
+
+function MoviePosterCard({ movie, status }: { movie: Movie; status?: string }) {
+  return (
+    <Link href={`/b2c/movies/${movie.id}`} className="group min-w-0">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#1A1A1A]">
+        {movie.posterUrl ? (
+          <img
+            src={movie.posterUrl}
+            alt={movie.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-3 text-center">
+            <Clapperboard className="h-8 w-8 text-[#A8A29A]" />
+            <span className="text-xs text-[#A8A29A]">Poster coming soon</span>
+          </div>
+        )}
+        {movie.tmdbRating ? (
+          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-xs font-semibold text-[#E8B84B]">
+            <Star className="h-3 w-3 fill-[#E8B84B]" /> {movie.tmdbRating.toFixed(1)}
+          </div>
+        ) : null}
+      </div>
+      <p className="mt-2 truncate text-sm font-semibold text-[#F5F1E8] group-hover:text-[#E50914]">
+        {movie.title}
+      </p>
+      <p className="mt-0.5 truncate text-xs text-[#A8A29A]">
+        {status ?? (movie.releaseDate ? formatReleaseDate(movie.releaseDate) : "Date TBA")}
+      </p>
+    </Link>
+  );
+}
+
+function MovieRowSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i}>
+          <Skeleton className="aspect-[2/3] w-full rounded-xl" />
+          <Skeleton className="mt-2 h-4 w-3/4" />
+          <Skeleton className="mt-1 h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function HomePage() {
+  const [buckets, setBuckets] = useState<TeluguBuckets | null>(null);
+  const [hero, setHero] = useState<Movie | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reminded, setReminded] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchTeluguBuckets(), fetchHeroMovie()])
+      .then(([b, h]) => {
+        if (cancelled) return;
+        setBuckets(b);
+        setHero(h);
+        setLoadError(b.totalTelugu === 0 && !h);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadError(true);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toggleRemind = (id: number) => {
+    setReminded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const samplePromos = useMemo(() => {
+    // Sample promotions use real films from the live catalog so nothing
+    // about the movie is invented; only the promotion itself is a sample.
+    const picks = [...(buckets?.latest ?? []), ...(buckets?.upcoming ?? [])].slice(0, 3);
+    return picks.map((m, i) => ({
+      movie: m,
+      format: ["Trailer cut • 30s teaser", "Poster drop • Behind the scenes", "Song promo • Clip premiere"][i % 3],
+    }));
+  }, [buckets]);
+
+  const heroYear = hero?.releaseDate ? hero.releaseDate.slice(0, 4) : "";
+  const heroBackdrop = hero?.bannerUrl || hero?.posterUrl;
+
+  return (
+    <div className="min-h-screen bg-[#0A0A0A] text-[#F5F1E8]">
+      <SiteNav />
+
+      {/* ============================ HERO ============================ */}
+      <section className="relative overflow-hidden" aria-label="Featured movie">
+        <div className="absolute inset-0 bg-gradient-to-br from-[#E50914]/25 via-[#0A0A0A] to-[#0A0A0A]" />
+        {heroBackdrop && (
+          <img
+            src={heroBackdrop}
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-top opacity-60"
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0A0A0A] via-[#0A0A0A]/55 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0A0A0A]/85 via-[#0A0A0A]/30 to-transparent" />
+
+        <div className="relative mx-auto flex min-h-[540px] max-w-7xl flex-col justify-end px-4 pb-10 pt-24 md:min-h-[640px] md:pb-16">
+          <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#E8B84B]/60 bg-black/50 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-[#E8B84B]">
+            Featured
           </span>
+          {loading && !hero ? (
+            <div className="mt-4 space-y-3">
+              <Skeleton className="h-14 w-64 md:h-24 md:w-96" />
+              <Skeleton className="h-5 w-72 max-w-full" />
+            </div>
+          ) : (
+            <>
+              <h1 className="font-display mt-4 text-6xl font-black leading-none tracking-tight md:text-8xl">
+                {hero?.title ?? "MOPO"}
+              </h1>
+              {hero?.tagline && (
+                <p className="mt-3 text-lg font-medium italic text-[#F5F1E8]/90 md:text-2xl">
+                  {hero.tagline}
+                </p>
+              )}
+              {hero && (
+                <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#F5F1E8]/85">
+                  {hero.tmdbRating ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-[#E8B84B]">
+                      <Star className="h-4 w-4 fill-[#E8B84B]" /> {hero.tmdbRating.toFixed(1)} TMDB
+                    </span>
+                  ) : null}
+                  {heroYear && <span>{heroYear}</span>}
+                  <span>Telugu</span>
+                  {hero.runtimeMinutes ? <span>{Math.floor(hero.runtimeMinutes / 60)}h {hero.runtimeMinutes % 60}m</span> : null}
+                  {hero.genre ? <span>{hero.genre.split(",")[0].trim()}</span> : null}
+                </p>
+              )}
+            </>
+          )}
+          <p className="mt-5 max-w-xl text-base font-medium leading-relaxed text-[#F5F1E8] md:text-lg">
+            Track Telugu films. See what&apos;s running. Tell your friends
+            what&apos;s good.
+          </p>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {hero?.trailerUrl ? (
+              <a
+                href={hero.trailerUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-full bg-[#E50914] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#B30710]"
+              >
+                <Play className="h-4 w-4 fill-white" /> Watch trailer
+              </a>
+            ) : null}
+            {hero ? (
+              <Link
+                href={`/b2c/movies/${hero.id}`}
+                className="inline-flex h-11 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur transition-colors hover:bg-white/20"
+              >
+                <Info className="h-4 w-4" /> More info
+              </Link>
+            ) : null}
+          </div>
         </div>
+      </section>
 
-        <p className="text-xl text-[var(--mopo-text-secondary)] max-w-lg mx-auto">
-          Film Intelligence OS — Protect. Analyze. Promote. Connect.
-        </p>
+      <main className="mx-auto max-w-7xl px-4">
+        {/* ====================== PROMOTIONS ====================== */}
+        <section id="promotions" aria-label="Promotions running" className="scroll-mt-20 py-10 md:py-14">
+          <SectionLabel>Promotions running</SectionLabel>
+          <SectionRule />
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#A8A29A] md:text-base">
+            What studios are promoting right now — the trailers, teasers and
+            drops Movie Lovers are actually watching and sharing.
+          </p>
 
-        <div className="grid gap-4 sm:grid-cols-2 max-w-lg mx-auto pt-4">
-          <Link href="/auth/login?type=b2b">
-            <motion.div
-              whileHover={{ scale: 1.02, y: -4 }}
-              className="rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-gradient-to-b from-[var(--mopo-card-bg-start)] to-[var(--mopo-card-bg-end)] p-6 backdrop-blur-xl text-center space-y-3 cursor-pointer transition-shadow hover:shadow-lg hover:shadow-[var(--mopo-primary)]/10"
+          <div className="mt-6 grid gap-4 lg:grid-cols-3">
+            <Link
+              href="/b2b/promotions"
+              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#E50914] to-[#7A050C] p-6 transition-transform hover:scale-[1.01] lg:col-span-1"
             >
-              <Building2 className="h-10 w-10 mx-auto text-[var(--mopo-accent)]" />
-              <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">Film Studios</h2>
-              <p className="text-sm text-[var(--mopo-text-secondary)]">
-                Analytics, piracy detection, valuations & campaigns
+              <Megaphone className="h-8 w-8 text-white" />
+              <h3 className="font-display mt-4 text-2xl font-extrabold leading-tight text-white md:text-3xl">
+                Promote your movie
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-white/85">
+                Put your trailer, teaser or poster in front of Movie Lovers
+                following Telugu cinema — and see what they actually share.
               </p>
-              <div className="flex items-center justify-center gap-1 text-sm font-medium text-[var(--mopo-primary)]">
-                Enter B2B Portal <ArrowRight className="h-4 w-4" />
-              </div>
-            </motion.div>
-          </Link>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-white">
+                Start a promotion <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </span>
+            </Link>
 
-          <Link href="/auth/login?type=b2c">
-            <motion.div
-              whileHover={{ scale: 1.02, y: -4 }}
-              className="rounded-[var(--radius-xl)] border border-[var(--mopo-border)] bg-gradient-to-b from-[var(--mopo-card-bg-start)] to-[var(--mopo-card-bg-end)] p-6 backdrop-blur-xl text-center space-y-3 cursor-pointer transition-shadow hover:shadow-lg hover:shadow-[var(--mopo-primary)]/10"
+            {loading ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+                {[0, 1].map((i) => (
+                  <div key={i} className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-4">
+                    <Skeleton className="aspect-video w-full rounded-xl" />
+                    <Skeleton className="mt-3 h-5 w-3/4" />
+                    <Skeleton className="mt-2 h-4 w-1/2" />
+                  </div>
+                ))}
+              </div>
+            ) : samplePromos.length > 0 ? (
+              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
+                {samplePromos.map(({ movie, format }) => (
+                  <Link
+                    key={movie.id}
+                    href={`/b2c/movies/${movie.id}`}
+                    className="group overflow-hidden rounded-2xl border border-[#2A2A2A] bg-[#141414] transition-colors hover:border-[#E50914]"
+                  >
+                    <div className="relative aspect-video w-full overflow-hidden bg-[#1A1A1A]">
+                      {movie.bannerUrl || movie.posterUrl ? (
+                        <img
+                          src={movie.bannerUrl || movie.posterUrl}
+                          alt={movie.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center">
+                          <Clapperboard className="h-8 w-8 text-[#A8A29A]" />
+                        </div>
+                      )}
+                      <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#E8B84B]">
+                        Sample promotion
+                      </span>
+                    </div>
+                    <div className="p-4">
+                      <h3 className="font-semibold text-[#F5F1E8] group-hover:text-[#E50914]">
+                        {movie.title}
+                      </h3>
+                      <p className="mt-1 text-sm text-[#A8A29A]">{format}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-6 text-sm text-[#A8A29A] lg:col-span-2">
+                No promotions are running yet — be the first studio to promote
+                a movie to Movie Lovers.
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* ========================= MOVIES ========================= */}
+        <section id="movies" aria-label="Telugu movies" className="scroll-mt-20 py-10 md:py-14">
+          <SectionLabel>Telugu movies</SectionLabel>
+          <SectionRule />
+          <p className="mt-3 text-sm leading-relaxed text-[#A8A29A] md:text-base">
+            {buckets?.totalTelugu
+              ? `${buckets.totalTelugu.toLocaleString("en-IN")} Telugu films — what just released, what came recently, and what's coming next.`
+              : "What just released, what came recently, and what's coming next."}
+          </p>
+
+          {loadError && (
+            <p className="mt-6 rounded-xl border border-[#2A2A2A] bg-[#141414] p-4 text-sm text-[#A8A29A]">
+              The movie catalogue couldn&apos;t be reached just now. Please
+              reload the page — the rest of the site is unaffected.
+            </p>
+          )}
+
+          <div className="mt-8 space-y-10">
+            <div>
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-display text-xl font-extrabold md:text-2xl">Latest</h3>
+                <span className="text-xs font-medium uppercase tracking-wide text-[#A8A29A]">In theaters now · last 30 days</span>
+              </div>
+              <div className="mt-4">
+                {loading ? (
+                  <MovieRowSkeleton count={6} />
+                ) : (buckets?.latest.length ?? 0) > 0 ? (
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                    {buckets!.latest.map((m) => (
+                      <MoviePosterCard key={m.id} movie={m} status="In theaters now" />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#A8A29A]">No Telugu releases in the last 30 days.</p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-baseline justify-between gap-4">
+                <h3 className="font-display text-xl font-extrabold md:text-2xl">Recent</h3>
+                <span className="text-xs font-medium uppercase tracking-wide text-[#A8A29A]">Last 90 days</span>
+              </div>
+              <div className="mt-4">
+                {loading ? (
+                  <MovieRowSkeleton count={6} />
+                ) : (buckets?.recent.length ?? 0) > 0 ? (
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                    {buckets!.recent.map((m) => (
+                      <MoviePosterCard key={m.id} movie={m} />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-[#A8A29A]">No other recent Telugu releases.</p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-10 lg:grid-cols-2">
+              <div>
+                <div className="flex items-baseline justify-between gap-4">
+                  <h3 className="font-display text-xl font-extrabold md:text-2xl">Upcoming</h3>
+                  <span className="text-xs font-medium uppercase tracking-wide text-[#A8A29A]">Releasing soon</span>
+                </div>
+                <div className="mt-4">
+                  {loading ? (
+                    <MovieRowSkeleton count={4} />
+                  ) : (buckets?.upcoming.length ?? 0) > 0 ? (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                      {buckets!.upcoming.map((m) => (
+                        <div key={m.id} className="relative">
+                          <MoviePosterCard
+                            movie={m}
+                            status={`Releasing ${formatReleaseDate(m.releaseDate)}`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => toggleRemind(m.id)}
+                            aria-label={reminded.has(m.id) ? `Remind me off for ${m.title}` : `Remind me about ${m.title}`}
+                            aria-pressed={reminded.has(m.id)}
+                            className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur transition-colors ${
+                              reminded.has(m.id)
+                                ? "bg-[#E8B84B] text-black"
+                                : "bg-black/70 text-white hover:bg-black/90"
+                            }`}
+                          >
+                            {reminded.has(m.id) ? (
+                              <BellRing className="h-4 w-4" />
+                            ) : (
+                              <Bell className="h-4 w-4" />
+                            )}
+                          </button>
+                          {reminded.has(m.id) && (
+                            <span className="absolute left-2 top-2 rounded-full bg-[#E8B84B] px-2 py-0.5 text-[11px] font-semibold text-black">
+                              Reminded ✓
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[#A8A29A]">No upcoming Telugu releases listed yet.</p>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-display text-xl font-extrabold md:text-2xl">Most anticipated</h3>
+                <p className="mt-1 text-xs font-medium uppercase tracking-wide text-[#A8A29A]">
+                  What Movie Lovers are waiting for
+                </p>
+                <ol className="mt-4 divide-y divide-[#2A2A2A] rounded-2xl border border-[#2A2A2A] bg-[#141414]">
+                  {loading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <li key={i} className="flex items-center gap-4 px-4 py-3">
+                        <Skeleton className="h-8 w-8" />
+                        <div className="flex-1">
+                          <Skeleton className="h-4 w-2/3" />
+                          <Skeleton className="mt-1 h-3 w-1/3" />
+                        </div>
+                      </li>
+                    ))
+                  ) : (buckets?.anticipated.length ?? 0) > 0 ? (
+                    buckets!.anticipated.map((m, i) => (
+                      <li key={m.id}>
+                        <Link href={`/b2c/movies/${m.id}`} className="group flex items-center gap-4 px-4 py-3">
+                          <span className="font-bebas w-8 shrink-0 text-center text-4xl leading-none text-[#E8B84B]">
+                            {i + 1}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-semibold text-[#F5F1E8] group-hover:text-[#E50914]">
+                              {m.title}
+                            </span>
+                            <span className="block text-xs text-[#A8A29A]">
+                              Releasing {formatReleaseDate(m.releaseDate)}
+                            </span>
+                          </span>
+                          {m.tmdbRating ? (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[#E8B84B]">
+                              <Star className="h-3.5 w-3.5 fill-[#E8B84B]" /> {m.tmdbRating.toFixed(1)}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="px-4 py-6 text-sm text-[#A8A29A]">
+                      No anticipated releases listed yet.
+                    </li>
+                  )}
+                  {!loading && (buckets?.dateTba.length ?? 0) > 0 && (
+                    <li className="px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-[#A8A29A]">
+                        Date TBA
+                      </p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {buckets!.dateTba.map((m) => (
+                          <Link
+                            key={m.id}
+                            href={`/b2c/movies/${m.id}`}
+                            className="rounded-full border border-[#2A2A2A] bg-[#1A1A1A] px-3 py-1 text-xs font-medium text-[#F5F1E8] transition-colors hover:border-[#E50914]"
+                          >
+                            {m.title}
+                          </Link>
+                        ))}
+                      </div>
+                    </li>
+                  )}
+                </ol>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-8">
+            <Link
+              href="/b2c/discover"
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-[#2A2A2A] bg-[#141414] px-5 text-sm font-semibold text-[#F5F1E8] transition-colors hover:border-[#E50914]"
             >
-              <Users className="h-10 w-10 mx-auto text-[var(--mopo-primary)]" />
-              <h2 className="text-lg font-bold text-[var(--mopo-text-primary)]">Movie Fans</h2>
-              <p className="text-sm text-[var(--mopo-text-secondary)]">
-                Discover movies, join campaigns, earn rewards
-              </p>
-              <div className="flex items-center justify-center gap-1 text-sm font-medium text-[var(--mopo-primary)]">
-                Enter B2C Portal <ArrowRight className="h-4 w-4" />
-              </div>
-            </motion.div>
-          </Link>
-        </div>
+              Browse all movies <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
 
-        <div className="flex items-center justify-center gap-4 pt-4">
-          <Link href="/auth/login">
-            <Button variant="outline" size="lg">Sign in</Button>
-          </Link>
-          <Link href="/auth/register">
-            <Button size="lg">Create Account</Button>
-          </Link>
-        </div>
-      </motion.div>
+        {/* ========================= REVIEWS ========================= */}
+        <section id="reviews" aria-label="Reviews from Movie Lovers" className="scroll-mt-20 py-10 md:py-14">
+          <SectionLabel>What Movie Lovers are saying</SectionLabel>
+          <SectionRule />
+          <p className="mt-3 text-sm leading-relaxed text-[#A8A29A] md:text-base">
+            Reviews from Movie Lovers — what they actually think, not what the
+            trailers promise. <span className="text-[#E8B84B]">Sample reviews below.</span>
+          </p>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {SAMPLE_REVIEWS.map((r) => (
+              <article
+                key={r.movie}
+                className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#E8B84B]" aria-label={`${r.stars} out of 5 stars from Movie Lovers`}>
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`h-4 w-4 ${i < r.stars ? "fill-[#E8B84B]" : "text-[#2A2A2A]"}`}
+                      />
+                    ))}
+                    <span className="ml-1 text-xs font-medium text-[#A8A29A]">Movie Lovers</span>
+                  </span>
+                  <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#E8B84B]">
+                    Sample
+                  </span>
+                </div>
+                <h3 className="mt-3 font-semibold text-[#F5F1E8]">{r.movie}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#A8A29A]">{r.text}</p>
+                <p className="mt-3 text-xs text-[#A8A29A]">— Sample Movie Lover</p>
+              </article>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <SiteFooter />
     </div>
   );
 }

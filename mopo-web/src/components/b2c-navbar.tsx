@@ -17,7 +17,7 @@ import { useAuthStore } from "@/stores/auth-store";
 const navLinks = [
   { label: "Discover", href: "/b2c/discover", icon: Compass, description: "Find movies & recommendations" },
   { label: "AI Studio", href: "/b2c/ai/mood-journey", icon: Brain, description: "Mood Journey, Spoiler Shield & Scene Vibes" },
-  { label: "Community", href: "/b2c/community", icon: Users, description: "Discussions, polls, fan theories & feed" },
+  { label: "Community", href: "/b2c/community", icon: Users, description: "Discussions, polls, Movie Lover theories & feed" },
   { label: "My Movies", href: "/b2c/favorites", icon: Heart, description: "Watchlist, favorites, lists & stats" },
   { label: "Arena", href: "/b2c/campaigns", icon: Swords, description: "Campaigns, leaderboard & rewards" },
 ];
@@ -42,7 +42,7 @@ const arenaSubmenu = [
 ];
 
 const mobileTabLinks = [
-  { label: "Home", href: "/b2c", icon: Home },
+  { label: "Home", href: "/", icon: Home },
   { label: "Discover", href: "/b2c/discover", icon: Compass },
   { label: "AI", href: "/b2c/ai/mood-journey", icon: Brain },
   { label: "Community", href: "/b2c/community", icon: Users },
@@ -56,7 +56,7 @@ export function B2CNavbar() {
   const pathname = usePathname();
   const { user } = useAuthStore();
 
-  const isActive = (href: string) => pathname === href || (href !== "/b2c" && pathname.startsWith(href));
+  const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href));
 
   const isAiActive = ["/b2c/ai/mood-journey", "/b2c/ai/spoiler-shield", "/b2c/ai/scene-vibes"].some(h => isActive(h));
   const isMyMoviesActive = ["/b2c/favorites", "/b2c/watchlist", "/b2c/lists", "/b2c/stats"].some(h => isActive(h));
@@ -82,7 +82,7 @@ export function B2CNavbar() {
       <header className="sticky top-0 z-40 border-b border-[var(--mopo-border)] bg-gradient-to-r from-[var(--mopo-navbar-start)] to-[var(--mopo-navbar-end)] backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
           {/* Brand */}
-          <Link href="/b2c" className="flex items-center gap-2 shrink-0">
+          <Link href="/" className="flex items-center gap-2 shrink-0">
             <Film className="h-7 w-7 text-[var(--mopo-primary)]" />
             <div className="hidden sm:flex flex-col">
               <span className="text-xl font-extrabold tracking-tight leading-none">

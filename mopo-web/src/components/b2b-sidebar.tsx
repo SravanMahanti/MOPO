@@ -43,10 +43,10 @@ const navItems = [
   },
   {
     label: "Promote", icon: Megaphone, children: [
-      { label: "Campaigns", href: "/b2b/campaigns", icon: Trophy, description: "Fan engagement campaigns" },
+      { label: "Campaigns", href: "/b2b/campaigns", icon: Trophy, description: "Movie Lover engagement campaigns" },
       { label: "Promotions", href: "/b2b/promotions", icon: Megaphone, description: "Promotional campaigns" },
       { label: "Marketing Brief", href: "/b2b/ai/marketing-brief", icon: FileText, description: "AI strategy" },
-      { label: "Studio Bridge", href: "/b2b/studio-bridge", icon: Link2, description: "Connect with fans" },
+      { label: "Studio Bridge", href: "/b2b/studio-bridge", icon: Link2, description: "Connect with Movie Lovers" },
     ],
   },
   {

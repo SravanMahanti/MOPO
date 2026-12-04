@@ -206,7 +206,7 @@ export default function ProfilePage() {
           />
           <StatCard
             icon={Star}
-            label="Fan Level"
+            label="Movie Lover Level"
             value={gamification?.fanLevel ?? "Newcomer"}
             iconColor="var(--mopo-primary)"
           />

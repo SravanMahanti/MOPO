@@ -35,7 +35,7 @@ function LoginForm() {
         if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
           router.push(redirect);
         } else {
-          router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+          router.push(isB2B ? "/b2b/dashboard" : "/");
         }
       } else {
         setError(res.error || "Login failed");
@@ -61,7 +61,7 @@ function LoginForm() {
           if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
             router.push(redirect);
           } else {
-            router.push(isB2B ? "/b2b/dashboard" : "/b2c");
+            router.push(isB2B ? "/b2b/dashboard" : "/");
           }
         } else {
           setError(res.error || "Google sign-in failed");

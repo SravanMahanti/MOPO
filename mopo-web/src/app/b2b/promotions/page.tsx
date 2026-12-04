@@ -113,7 +113,7 @@ export default function PromotionsPage() {
           <EmptyState
             icon={Megaphone}
             title="No promotions yet"
-            description="Create promotional content to market your films to fans."
+            description="Create promotional content to market your films to Movie Lovers."
             action={{ label: "Create Promotion", onClick: openCreate }}
           />
         </motion.div>

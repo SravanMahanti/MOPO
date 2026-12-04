@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       </p>
 
       <p className="mt-6 leading-relaxed text-[var(--mopo-text-secondary)]">
-        MOPO is a film intelligence platform for film studios and movie fans.
+        MOPO is a film intelligence platform for film studios and movie Movie Lovers.
         This policy explains, in plain language, what information we collect,
         why we collect it, and what we do with it. We only collect what the
         site needs to work.

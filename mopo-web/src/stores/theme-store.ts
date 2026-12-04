@@ -10,7 +10,7 @@ export interface ThemeOption {
 }
 
 export const themes: ThemeOption[] = [
-  { id: "dark-red", name: "Dark Red", preview: "linear-gradient(135deg, #c62828, #ffd166)" },
+  { id: "dark-red", name: "Bold Premiere", preview: "linear-gradient(135deg, #E50914, #E8B84B)" },
   { id: "dark-blue", name: "Ocean Night", preview: "linear-gradient(135deg, #1565c0, #64b5f6)" },
   { id: "dark-purple", name: "Midnight Violet", preview: "linear-gradient(135deg, #7c4dff, #ea80fc)" },
   { id: "light", name: "Light", preview: "linear-gradient(135deg, #d32f2f, #ff9800)" },

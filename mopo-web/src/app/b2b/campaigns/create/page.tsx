@@ -115,13 +115,13 @@ export default function CampaignCreatePage() {
           <Trophy className="mr-2 inline h-8 w-8 text-[var(--mopo-accent)]" />
           New Campaign
         </h1>
-        <p className="mt-1 text-[var(--mopo-text-secondary)]">Create a fan engagement campaign or contest.</p>
+        <p className="mt-1 text-[var(--mopo-text-secondary)]">Create a Movie Lover engagement campaign or contest.</p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Campaign Details</CardTitle>
-          <CardDescription>Title and type are required. Entry actions decide how fans enter.</CardDescription>
+          <CardDescription>Title and type are required. Entry actions decide how Movie Lovers enter.</CardDescription>
         </CardHeader>
         <CardContent>
           <form

@@ -74,7 +74,7 @@ export default function CampaignsPage() {
             <Trophy className="mr-2 inline h-8 w-8 text-[var(--mopo-accent)]" />
             Campaigns
           </h1>
-          <p className="mt-1 text-[var(--mopo-text-secondary)]">Manage fan engagement campaigns and contests.</p>
+          <p className="mt-1 text-[var(--mopo-text-secondary)]">Manage Movie Lover engagement campaigns and contests.</p>
         </div>
         <Button onClick={() => router.push("/b2b/campaigns/create")}>
           <Plus className="h-4 w-4" />
@@ -93,7 +93,7 @@ export default function CampaignsPage() {
           <EmptyState
             icon={Trophy}
             title="No campaigns yet"
-            description="Create your first campaign to engage fans with contests, sweepstakes, and more."
+            description="Create your first campaign to engage Movie Lovers with contests, sweepstakes, and more."
             action={{ label: "Create Campaign", onClick: () => router.push("/b2b/campaigns/create") }}
           />
         </motion.div>

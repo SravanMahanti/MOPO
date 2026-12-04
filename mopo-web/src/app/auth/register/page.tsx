@@ -32,7 +32,7 @@ export default function RegisterPage() {
         const res = await api.post<ApiResponse<AuthResponse>>("/api/v1/auth/google", { idToken });
         if (res.success && res.data) {
           setAuth(res.data.user);
-          router.push("/b2c");
+          router.push("/");
         } else {
           setError(res.error || "Google sign-up failed");
         }
@@ -59,7 +59,7 @@ export default function RegisterPage() {
       });
       if (res.success && res.data) {
         setAuth(res.data.user);
-        router.push(res.data.user.role === "B2C_USER" ? "/b2c" : "/b2b/dashboard");
+        router.push(res.data.user.role === "B2C_USER" ? "/" : "/b2b/dashboard");
       } else {
         setError(res.error || "Registration failed");
       }
@@ -101,7 +101,7 @@ export default function RegisterPage() {
                   type === t ? "bg-[var(--mopo-primary)] text-white" : "text-[var(--mopo-text-secondary)] hover:text-white"
                 )}
               >
-                {t === "B2C" ? "Fan" : "Studio"}
+                {t === "B2C" ? "Movie Lover" : "Studio"}
               </button>
             ))}
           </div>
@@ -148,7 +148,7 @@ export default function RegisterPage() {
             disabled={googleLoading || loading}
           />
           <p className="text-center text-xs text-[var(--mopo-text-secondary)]">
-            Google creates a <strong>fan (B2C)</strong> account. For a studio account, use email registration above.
+            Google creates a <strong>Movie Lover (B2C)</strong> account. For a studio account, use email registration above.
           </p>
           {googleLoading && (
             <p className="text-center text-xs text-[var(--mopo-text-secondary)]">Completing sign-up…</p>

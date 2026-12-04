@@ -31,7 +31,7 @@ function apiList<T>(data: unknown): T[] {
 const tabs: { id: Tab; label: string; icon: typeof BarChart3 }[] = [
   { id: "polls", label: "Polls", icon: BarChart3 },
   { id: "discussions", label: "Discussions", icon: MessageSquare },
-  { id: "theories", label: "Fan Theories", icon: Lightbulb },
+  { id: "theories", label: "Movie Lover Theories", icon: Lightbulb },
 ];
 
 function CreateModal({
@@ -203,7 +203,7 @@ export default function CommunityPage() {
         <div>
           <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">Community</h1>
           <p className="text-[var(--mopo-text-secondary)] mt-2">
-            Share opinions, discuss films, and explore fan theories
+            Share opinions, discuss films, and explore Movie Lover theories
           </p>
         </div>
         <Button

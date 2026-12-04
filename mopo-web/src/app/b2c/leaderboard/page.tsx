@@ -23,7 +23,7 @@ interface LeaderboardEntry {
 }
 
 function entryDisplayName(e: LeaderboardEntry) {
-  return e.userName ?? e.name ?? "Fan";
+  return e.userName ?? e.name ?? "Movie Lover";
 }
 
 const podiumColors = ["#ffd700", "#c0c0c0", "#cd7f32"];
@@ -52,7 +52,7 @@ export default function LeaderboardPage() {
           Leaderboard
         </h1>
         <p className="text-[var(--mopo-text-secondary)] mt-2 text-lg">
-          Top fans ranked by points and engagement
+          Top Movie Lovers ranked by points and engagement
         </p>
       </div>
 

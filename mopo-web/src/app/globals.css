@@ -1,10 +1,13 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600;700&family=Bebas+Neue&family=Noto+Sans+Telugu:wght@400;600;700&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:is([data-theme="dark-red"] *, [data-theme="dark-blue"] *, [data-theme="dark-purple"] *, [data-theme="ocean"] *));
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Archivo', 'Inter', system-ui, sans-serif;
+  --font-bebas: 'Bebas Neue', 'Archivo', sans-serif;
+  --font-telugu: 'Noto Sans Telugu', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
   --color-primary: var(--mopo-primary);
   --color-accent: var(--mopo-accent);
@@ -29,31 +32,32 @@
   --radius-2xl: 24px;
 }
 
-/* Theme 1: Dark Red (Default) */
+/* Option D — "Bold Premiere" (default theme). Near-black base, bold red
+   primary, warm gold secondary. This is the MOPO brand look site-wide. */
 [data-theme="dark-red"], :root {
-  --mopo-primary: #c62828;
+  --mopo-primary: #E50914;
   --mopo-dark: #000000;
-  --mopo-accent: #ffd166;
-  --mopo-muted: #9aa2b6;
-  --mopo-bg-start: #0f1724;
-  --mopo-bg-end: #071029;
-  --mopo-navbar-start: #000000;
-  --mopo-navbar-end: #0b1230;
-  --mopo-card-bg-start: rgba(255, 255, 255, 0.03);
-  --mopo-card-bg-end: rgba(255, 255, 255, 0.01);
-  --mopo-text-primary: #e6eef8;
-  --mopo-text-secondary: #9aa2b6;
-  --mopo-border: rgba(255, 255, 255, 0.1);
-  --mopo-btn-hover: #e46e61;
-  --mopo-modal-bg: #1a1a2e;
-  --mopo-input-bg: rgba(255, 255, 255, 0.1);
-  --mopo-dropdown-bg: #1a1a2e;
+  --mopo-accent: #E8B84B;
+  --mopo-muted: #A8A29A;
+  --mopo-bg-start: #0A0A0A;
+  --mopo-bg-end: #0A0A0A;
+  --mopo-navbar-start: #0A0A0A;
+  --mopo-navbar-end: #0A0A0A;
+  --mopo-card-bg-start: #1A1A1A;
+  --mopo-card-bg-end: #141414;
+  --mopo-text-primary: #F5F1E8;
+  --mopo-text-secondary: #A8A29A;
+  --mopo-border: #2A2A2A;
+  --mopo-btn-hover: #B30710;
+  --mopo-modal-bg: #141414;
+  --mopo-input-bg: #1A1A1A;
+  --mopo-dropdown-bg: #141414;
   --mopo-shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
   --mopo-shadow-md: 0 4px 12px 0 rgba(0, 0, 0, 0.5);
   --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
-/* Theme 2: Dark Blue */
+/* Theme 2: Dark Blue (kept as a user-selectable alternate) */
 [data-theme="dark-blue"] {
   --mopo-primary: #1565c0;
   --mopo-accent: #64b5f6;
@@ -76,7 +80,7 @@
   --mopo-shadow-lg: 0 10px 25px 0 rgba(0, 0, 0, 0.6);
 }
 
-/* Theme 3: Dark Purple */
+/* Theme 3: Dark Purple (kept as a user-selectable alternate) */
 [data-theme="dark-purple"] {
   --mopo-primary: #7c4dff;
   --mopo-accent: #ea80fc;
@@ -122,7 +126,7 @@
   --mopo-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 
-/* Theme 5: Ocean */
+/* Theme 5: Ocean (kept as a user-selectable alternate) */
 [data-theme="ocean"] {
   --mopo-primary: #00897b;
   --mopo-accent: #4dd0e1;
@@ -146,11 +150,29 @@
 }
 
 body {
-  background: linear-gradient(180deg, var(--mopo-bg-start), var(--mopo-bg-end));
+  background: var(--mopo-bg-start);
   color: var(--mopo-text-primary);
   min-height: 100vh;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Option D display type */
+.font-display {
+  font-family: var(--font-display);
+}
+.font-bebas {
+  font-family: var(--font-bebas);
+  letter-spacing: 0.05em;
+}
+
+/* Hide scrollbars on horizontal scrollers while keeping them scrollable */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Scrollbar styling */
