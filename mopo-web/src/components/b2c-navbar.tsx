@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
   Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
@@ -53,8 +53,21 @@ export function B2CNavbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [hoveredMenu, setHoveredMenu] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const pathname = usePathname();
+  const router = useRouter();
   const { user } = useAuthStore();
+
+  // Header search was dead (bare input, no submit handler): Enter did
+  // nothing. Same behaviour as the homepage nav (site-nav.tsx) — go to
+  // Discover with ?q=, where the in-page search filters live.
+  const submitSearch = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const q = query.trim();
+    setMenuOpen(false);
+    setSearchOpen(false);
+    router.push(q ? `/b2c/discover?q=${encodeURIComponent(q)}` : "/b2c/discover");
+  };
 
   const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(href));
 
@@ -162,13 +175,16 @@ export function B2CNavbar() {
 
           {/* Search */}
           <div className={cn("hidden md:flex items-center", searchOpen && "!flex")}>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mopo-muted)]" />
+            <form onSubmit={submitSearch} role="search" className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mopo-muted)]" />
               <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search movies..."
+                aria-label="Search movies"
                 className="h-9 w-60 rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] pl-9 pr-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)]"
               />
-            </div>
+            </form>
           </div>
 
           {/* Right actions */}
@@ -218,6 +234,19 @@ export function B2CNavbar() {
         {/* Mobile menu */}
         {menuOpen && (
           <nav className="md:hidden border-t border-[var(--mopo-border)] px-4 py-3 space-y-1">
+            {/* Mobile search — the hamburger menu had no search at all,
+                and the header search icon only reveals the desktop input.
+                Full-width form, same submit as desktop. */}
+            <form onSubmit={submitSearch} role="search" className="relative pb-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mopo-muted)]" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search movies..."
+                aria-label="Search movies"
+                className="h-10 w-full rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] pl-9 pr-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)]"
+              />
+            </form>
             {navLinks.map((link) => {
               const submenu = getSubmenu(link.label);
               return (
