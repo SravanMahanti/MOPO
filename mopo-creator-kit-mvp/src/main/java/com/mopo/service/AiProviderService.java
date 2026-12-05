@@ -11,8 +11,8 @@ import java.util.Optional;
 
 /**
  * Provides unified AI provider abstraction with 3-tier fallback strategy.
- * CHEAP tier: Gemini 2.0 Flash (cheapest, ~$0.075/M input tokens)
- * MEDIUM tier: Gemini 2.0 Flash (balanced cost/quality)
+ * CHEAP tier: Gemini 3.8 Flash (free tier, ~$0.75/M input tokens)
+ * MEDIUM tier: Gemini 3.8 Flash (balanced cost/quality)
  * EXPENSIVE tier: Claude Sonnet (highest quality)
  *
  * Each tier can be configured independently to use different providers/models.

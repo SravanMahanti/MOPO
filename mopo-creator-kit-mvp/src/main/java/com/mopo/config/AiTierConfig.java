@@ -18,7 +18,7 @@ public class AiTierConfig {
 
     public static class TierConfig {
         private String provider = "gemini";
-        private String model = "gemini-2.0-flash";
+        private String model = "gemini-3.8-flash";
 
         public String getProvider() {
             return provider;

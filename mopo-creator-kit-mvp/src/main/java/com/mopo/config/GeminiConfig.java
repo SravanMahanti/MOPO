@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Configuration;
 public class GeminiConfig {
 
     private String apiKey;
-    private String model = "gemini-2.0-flash";
+    private String model = "gemini-3.8-flash";
     private String apiUrl = "https://generativelanguage.googleapis.com/v1beta";
     private int maxTokens = 2048;
     private boolean enabled = false;
