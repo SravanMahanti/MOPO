@@ -23,16 +23,16 @@ public class QuizQuestion {
     @Column(length = 1000, nullable = false)
     private String question;
 
-    @Column(length = 500, nullable = false)
+    @Column(name = "option_a", length = 500, nullable = false)
     private String optionA;
 
-    @Column(length = 500, nullable = false)
+    @Column(name = "option_b", length = 500, nullable = false)
     private String optionB;
 
-    @Column(length = 500, nullable = false)
+    @Column(name = "option_c", length = 500, nullable = false)
     private String optionC;
 
-    @Column(length = 500, nullable = false)
+    @Column(name = "option_d", length = 500, nullable = false)
     private String optionD;
 
     @Column(nullable = false)
