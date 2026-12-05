@@ -11,12 +11,15 @@ const nextConfig: NextConfig = {
   // cookie cannot travel between them, and every login is rejected (403).
   // Local dev is unaffected: frontend and backend share host "localhost",
   // so cookies already work there.
+  // Backend moved to the US (Oregon) Dec 5, 2026: Google's Gemini API
+  // rejects calls from Render's Singapore egress IPs, so the backend now
+  // runs at mopo-backend-us.onrender.com. Old Singapore service kept as-is.
   async rewrites() {
     if (process.env.VERCEL !== "1") return [];
     return [
       {
         source: "/api/:path*",
-        destination: "https://mopo-backend.onrender.com/api/:path*",
+        destination: "https://mopo-backend-us.onrender.com/api/:path*",
       },
     ];
   },
