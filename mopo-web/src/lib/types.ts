@@ -116,6 +116,63 @@ export interface Promotion {
   viewCount: number;
   ownerId?: number;
   ownerName?: string;
+  /** P3: promotion fields (live Dec 4, 2026). */
+  movieId?: number | null;
+  movieTitle?: string | null;
+  /** Reuses MovieContentType + ANNOUNCEMENT. */
+  type?: string | null;
+  published?: boolean;
+}
+
+export interface LiveEvent {
+  id: number;
+  movieId?: number | null;
+  movieTitle?: string | null;
+  title: string;
+  kind: string;
+  platform?: string | null;
+  url?: string | null;
+  youtubeKey?: string | null;
+  venue?: string | null;
+  scheduledAt?: string | null;
+  status: string;
+  replayUrl?: string | null;
+  createdByName?: string | null;
+  createdAt?: string;
+}
+
+export interface MovieTrivia {
+  id: number;
+  movieId: number;
+  fact: string;
+  submittedByName?: string | null;
+  approved?: boolean;
+  createdAt?: string;
+}
+
+export interface MovieQuote {
+  id: number;
+  movieId: number;
+  quote: string;
+  character?: string | null;
+  submittedByName?: string | null;
+  approved?: boolean;
+  createdAt?: string;
+}
+
+export interface BoxOffice {
+  movieId?: number;
+  budget?: number | null;
+  openingGross?: number | null;
+  worldwideGross?: number | null;
+  awardsLine?: string | null;
+  source: "TMDB" | "PRODUCER";
+}
+
+export interface MovieRating {
+  average: number;
+  voteCount: number;
+  myRating?: number | null;
 }
 
 export interface GamificationStats {

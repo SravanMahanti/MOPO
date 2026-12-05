@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Play, Info, Star, Bell, BellRing, Megaphone, Clapperboard, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { Play, Info, Star, Bell, BellRing, Clapperboard, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { SiteNav } from "@/components/site-nav";
 import { SiteFooter } from "@/components/site-footer";
+import { PromotionsFeed } from "@/components/promotions-feed";
+import { MostPopularRail } from "@/components/most-popular-rail";
+import { LiveEventsSection } from "@/components/live-events-section";
 import { fetchHeroMovie, fetchTeluguBuckets, formatReleaseDate, type TeluguBuckets } from "@/lib/telugu-movies";
 import type { Movie } from "@/lib/types";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -156,16 +159,6 @@ export default function HomePage() {
     });
   };
 
-  const samplePromos = useMemo(() => {
-    // Sample promotions use real films from the live catalog so nothing
-    // about the movie is invented; only the promotion itself is a sample.
-    const picks = [...(buckets?.latest ?? []), ...(buckets?.upcoming ?? [])].slice(0, 3);
-    return picks.map((m, i) => ({
-      movie: m,
-      format: ["Trailer cut • 30s teaser", "Poster drop • Behind the scenes", "Song promo • Clip premiere"][i % 3],
-    }));
-  }, [buckets]);
-
   const hero = heroSlides[heroIndex] ?? null;
   const heroYear = hero?.releaseDate ? hero.releaseDate.slice(0, 4) : "";
   const heroBackdrop = hero?.bannerUrl || hero?.posterUrl;
@@ -315,6 +308,11 @@ export default function HomePage() {
 
       <main className="mx-auto max-w-7xl px-4">
         {/* ====================== PROMOTIONS ====================== */}
+        {/* Step 5 + P4: real promotions, giveaways and live events from
+            the backend, with filter tabs (All / Giveaways / Trailers /
+            Interviews / Events). The old "Sample promotion" cards and the
+            "Promote your movie" producer card are gone — the producer
+            entry is "For Studios" in the top nav and in the footer. */}
         <section id="promotions" aria-label="Promotions running" className="scroll-mt-20 py-10 md:py-14">
           <SectionLabel>Promotions running</SectionLabel>
           <SectionRule />
@@ -323,76 +321,12 @@ export default function HomePage() {
             drops Movie Lovers are actually watching and sharing.
           </p>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-3">
-            <Link
-              href="/b2b/promotions"
-              className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#E50914] to-[#7A050C] p-6 transition-transform hover:scale-[1.01] lg:col-span-1"
-            >
-              <Megaphone className="h-8 w-8 text-white" />
-              <h3 className="font-display mt-4 text-2xl font-extrabold leading-tight text-white md:text-3xl">
-                Promote your movie
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-white/85">
-                Put your trailer, teaser or poster in front of Movie Lovers
-                following Telugu cinema — and see what they actually share.
-              </p>
-              <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-white">
-                Start a promotion <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
-
-            {loading ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-                {[0, 1].map((i) => (
-                  <div key={i} className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-4">
-                    <Skeleton className="aspect-video w-full rounded-xl" />
-                    <Skeleton className="mt-3 h-5 w-3/4" />
-                    <Skeleton className="mt-2 h-4 w-1/2" />
-                  </div>
-                ))}
-              </div>
-            ) : samplePromos.length > 0 ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-2">
-                {samplePromos.map(({ movie, format }) => (
-                  <Link
-                    key={movie.id}
-                    href={`/b2c/movies/${movie.id}`}
-                    className="group overflow-hidden rounded-2xl border border-[#2A2A2A] bg-[#141414] transition-colors hover:border-[#E50914]"
-                  >
-                    <div className="relative aspect-video w-full overflow-hidden bg-[#1A1A1A]">
-                      {movie.bannerUrl || movie.posterUrl ? (
-                        <img
-                          src={movie.bannerUrl || movie.posterUrl}
-                          alt={movie.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center">
-                          <Clapperboard className="h-8 w-8 text-[#A8A29A]" />
-                        </div>
-                      )}
-                      <span className="absolute left-3 top-3 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#E8B84B]">
-                        Sample promotion
-                      </span>
-                    </div>
-                    <div className="p-4">
-                      <h3 className="font-semibold text-[#F5F1E8] group-hover:text-[#E50914]">
-                        {movie.title}
-                      </h3>
-                      <p className="mt-1 text-sm text-[#A8A29A]">{format}</p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-6 text-sm text-[#A8A29A] lg:col-span-2">
-                No promotions are running yet — be the first studio to promote
-                a movie to Movie Lovers.
-              </div>
-            )}
-          </div>
+          <PromotionsFeed />
         </section>
+
+        {/* ====================== LIVE EVENTS ====================== */}
+        {/* Renders nothing until a studio schedules one. */}
+        <LiveEventsSection />
 
         {/* ========================= MOVIES ========================= */}
         <section id="movies" aria-label="Telugu movies" className="scroll-mt-20 py-10 md:py-14">
@@ -576,6 +510,9 @@ export default function HomePage() {
             </Link>
           </div>
         </section>
+
+        {/* ========================= TRENDING ========================= */}
+        <MostPopularRail />
 
         {/* ========================= REVIEWS ========================= */}
         <section id="reviews" aria-label="Reviews from Movie Lovers" className="scroll-mt-20 py-10 md:py-14">

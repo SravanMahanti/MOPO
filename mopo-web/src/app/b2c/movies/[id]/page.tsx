@@ -10,7 +10,7 @@ import {
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api, publicGet } from "@/lib/api";
-import type { ApiResponse, PagedResponse, Movie } from "@/lib/types";
+import type { ApiResponse, Movie } from "@/lib/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import MovieVideosSection from "@/components/movie-videos";
+import { BoxOfficeStrip, MovieExtras } from "@/components/movie-extras";
+import { MovieGiveawaysSection, MoviePromotionsSection } from "@/components/movie-promos";
+import { LiveEventsSectionThemed } from "@/components/live-events-section";
 
 interface Review {
   id: number;
@@ -26,14 +29,17 @@ interface Review {
   reviewText: string;
   userName: string;
   createdAt: string;
+  spoiler?: boolean;
+  helpfulCount?: number;
 }
 
 interface Comment {
   id: number;
-  content: string;
+  commentText: string;
   userName: string;
   createdAt: string;
   likeCount: number;
+  spoiler?: boolean;
 }
 
 // Shape of GET /api/v1/movies/:id. The backend returns a detail bundle,
@@ -47,6 +53,13 @@ interface MovieDetailBundle {
   movie?: Movie;
   isFavorited?: boolean;
   isInWatchlist?: boolean;
+  // The bundle also carries the reviews + comments (with spoiler flags and
+  // helpful counts) — there is no separate GET /movies/{id}/reviews or
+  // /comments endpoint, so the page reads them from here.
+  reviews?: Review[];
+  comments?: Comment[];
+  averageRating?: number;
+  reviewCount?: number;
 }
 
 function StarRating({
@@ -103,7 +116,14 @@ export default function MovieDetailPage() {
   const user = useAuthStore((s) => s.user);
   const [reviewRating, setReviewRating] = useState(0);
   const [reviewText, setReviewText] = useState("");
+  const [reviewSpoiler, setReviewSpoiler] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [commentSpoiler, setCommentSpoiler] = useState(false);
+  // Reviews marked as spoilers stay hidden until the visitor taps to reveal.
+  const [revealedSpoilers, setRevealedSpoilers] = useState<Set<number>>(new Set());
+  // Helpful votes the visitor already cast this session (one vote per user,
+  // enforced server-side too).
+  const [helpfulVoted, setHelpfulVoted] = useState<Set<number>>(new Set());
   // Gentle inline note when a signed-out visitor tries an account action.
   // Never a full-page bounce to /auth/login — only the Studios entry may
   // send someone to login.
@@ -155,21 +175,6 @@ export default function MovieDetailPage() {
     retry: 1,
   });
 
-  const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
-    queryKey: ["movie-reviews", id],
-    queryFn: () =>
-      publicGet<ApiResponse<PagedResponse<Review>>>(`/api/v1/movies/${id}/reviews`, {
-        page: 0,
-        size: 20,
-      }),
-  });
-
-  const { data: commentsData } = useQuery({
-    queryKey: ["movie-comments", id],
-    queryFn: () =>
-      publicGet<ApiResponse<Comment[]>>(`/api/v1/movies/${id}/comments`),
-  });
-
   const { data: similarData } = useQuery({
     queryKey: ["similar-movies", id],
     queryFn: () =>
@@ -190,24 +195,44 @@ export default function MovieDetailPage() {
   });
 
   const reviewMutation = useMutation({
+    // Singular /review (not /reviews — that endpoint does not exist).
+    // Rating is 1–10 server-side; the 5-star form posts 1–5, which the
+    // backend accepts. The spoiler flag rides along (IMDb small core).
     mutationFn: () =>
-      api.post(`/api/v1/movies/${id}/reviews`, {
+      api.post(`/api/v1/movies/${id}/review`, {
         rating: reviewRating,
         reviewText,
+        spoiler: reviewSpoiler,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["movie-reviews", id] });
+      queryClient.invalidateQueries({ queryKey: ["movie", id] });
+      queryClient.invalidateQueries({ queryKey: ["movie-rating", id] });
       setReviewRating(0);
       setReviewText("");
+      setReviewSpoiler(false);
     },
   });
 
   const commentMutation = useMutation({
+    // Singular /comment, field is commentText (not content).
     mutationFn: () =>
-      api.post(`/api/v1/movies/${id}/comments`, { content: commentText }),
+      api.post(`/api/v1/movies/${id}/comment`, {
+        commentText: commentText.trim(),
+        spoiler: commentSpoiler,
+      }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["movie-comments", id] });
+      queryClient.invalidateQueries({ queryKey: ["movie", id] });
       setCommentText("");
+      setCommentSpoiler(false);
+    },
+  });
+
+  const helpfulMutation = useMutation({
+    mutationFn: (reviewId: number) =>
+      api.post<ApiResponse<{ helpfulCount: number }>>(`/api/v1/reviews/${reviewId}/helpful`),
+    onSuccess: (_data, reviewId) => {
+      setHelpfulVoted((prev) => new Set(prev).add(reviewId));
+      queryClient.invalidateQueries({ queryKey: ["movie", id] });
     },
   });
 
@@ -229,8 +254,10 @@ export default function MovieDetailPage() {
           baseMovie.isInWatchlist,
       }
     : undefined;
-  const reviews = reviewsData?.data?.items ?? [];
-  const comments = commentsData?.data ?? [];
+  // Reviews + comments ride inside the detail bundle (no separate
+  // /reviews or /comments GET exists — those calls always returned empty).
+  const reviews = (detailBundle as MovieDetailBundle | undefined)?.reviews ?? [];
+  const comments = (detailBundle as MovieDetailBundle | undefined)?.comments ?? [];
   const similar = similarData?.data ?? [];
 
   if (isLoading) return <HeroSkeleton />;
@@ -380,6 +407,10 @@ export default function MovieDetailPage() {
         </motion.div>
       )}
 
+      {/* Box office & awards strip (IMDb small core) — hides itself when
+          neither a producer row nor TMDB figures exist. */}
+      <BoxOfficeStrip movieId={id} />
+
       {/* Trailer */}
       {movie.trailerUrl && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
@@ -403,20 +434,37 @@ export default function MovieDetailPage() {
           videos; public section, no login bounce. */}
       <MovieVideosSection movieId={id} />
 
+      {/* Step 5 — giveaways + promotions tied to this movie, and its live
+          events. Each section hides itself when there is nothing for this
+          movie — no fake cards. */}
+      <MovieGiveawaysSection movieId={id} />
+      <MoviePromotionsSection movieId={id} />
+      <LiveEventsSectionThemed movieId={id} />
+
       {/* Cast */}
       {castList.length > 0 && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
           <h2 className="text-xl font-bold mb-4">Cast</h2>
           <div className="flex gap-4 overflow-x-auto pb-2">
             {castList.map((actor) => (
-              <div key={actor} className="flex-shrink-0 text-center">
+              <Link
+                key={actor}
+                href={`/b2c/people?name=${encodeURIComponent(actor)}`}
+                className="flex-shrink-0 text-center group"
+              >
                 <Avatar name={actor} size="lg" />
-                <p className="mt-2 text-sm font-medium w-16 truncate">{actor}</p>
-              </div>
+                <p className="mt-2 text-sm font-medium w-16 truncate group-hover:text-[var(--mopo-primary)] group-hover:underline">
+                  {actor}
+                </p>
+              </Link>
             ))}
           </div>
         </motion.div>
       )}
+
+      {/* IMDb small core — 1–10 star rating, trivia ("Did you know") and
+          memorable quotes. */}
+      <MovieExtras movieId={id} />
 
       {/* Reviews */}
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>
@@ -440,6 +488,15 @@ export default function MovieDetailPage() {
                 onChange={(e) => setReviewText(e.target.value)}
                 className="w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] p-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20 min-h-[100px] resize-none"
               />
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-[var(--mopo-text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={reviewSpoiler}
+                  onChange={(e) => setReviewSpoiler(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--mopo-primary)]"
+                />
+                This review contains spoilers
+              </label>
               <div className="mt-3 flex justify-end">
                 <motion.div whileHover={reviewRating && reviewText.trim() ? { scale: 1.05 } : {}}>
                   <Button
@@ -468,40 +525,84 @@ export default function MovieDetailPage() {
             {/* Review List */}
             <div className="pt-4">
               <h4 className="text-sm font-bold mb-4">Community Reviews</h4>
-              {reviewsLoading ? (
-                <div className="space-y-4">
-                  {Array.from({ length: 3 }).map((_, i) => (
-                    <Skeleton key={i} className="h-28 w-full rounded-lg" />
-                  ))}
-                </div>
-              ) : reviews.length === 0 ? (
+              {reviews.length === 0 ? (
                 <div className="text-center py-8">
                   <Star className="h-10 w-10 text-[var(--mopo-muted)]/30 mx-auto mb-2" />
                   <p className="text-[var(--mopo-muted)]">No reviews yet. Be the first to share your thoughts!</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {reviews.map((review, idx) => (
-                    <motion.div
-                      key={review.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: idx * 0.05 }}
-                      className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-4 hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
-                    >
-                      <div className="flex items-start gap-3 mb-3">
-                        <Avatar name={review.userName} size="sm" />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold">{review.userName}</p>
-                          <p className="text-xs text-[var(--mopo-muted)]">
-                            {new Date(review.createdAt).toLocaleDateString()}
-                          </p>
+                  {reviews.map((review, idx) => {
+                    const isSpoilerHidden =
+                      review.spoiler && !revealedSpoilers.has(review.id);
+                    const helpfulCount = review.helpfulCount ?? 0;
+                    return (
+                      <motion.div
+                        key={review.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: idx * 0.05 }}
+                        className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-4 hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
+                      >
+                        <div className="flex items-start gap-3 mb-3">
+                          <Avatar name={review.userName} size="sm" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm font-semibold">{review.userName}</p>
+                            <p className="text-xs text-[var(--mopo-muted)]">
+                              {new Date(review.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                          <StarRating rating={review.rating} />
                         </div>
-                        <StarRating rating={review.rating} />
-                      </div>
-                      <p className="text-sm text-[var(--mopo-text-secondary)] leading-relaxed">{review.reviewText}</p>
-                    </motion.div>
-                  ))}
+                        {isSpoilerHidden ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedSpoilers((prev) => new Set(prev).add(review.id))
+                            }
+                            className="w-full rounded-[var(--radius-md)] border border-dashed border-[var(--mopo-border)] px-3 py-2 text-left text-sm text-[var(--mopo-text-secondary)] hover:border-[var(--mopo-primary)]"
+                          >
+                            ⚠️ This review contains spoilers — tap to reveal
+                          </button>
+                        ) : (
+                          <>
+                            {review.spoiler && (
+                              <span className="mb-2 inline-block rounded-full bg-[var(--mopo-input-bg)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--mopo-muted)]">
+                                Contains spoilers
+                              </span>
+                            )}
+                            <p className="text-sm text-[var(--mopo-text-secondary)] leading-relaxed">
+                              {review.reviewText}
+                            </p>
+                          </>
+                        )}
+                        <div className="mt-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!user) {
+                                setAuthHint({
+                                  where: "review",
+                                  text: "Sign in to mark a review as helpful.",
+                                });
+                                return;
+                              }
+                              if (!helpfulVoted.has(review.id)) helpfulMutation.mutate(review.id);
+                            }}
+                            disabled={helpfulVoted.has(review.id) || helpfulMutation.isPending}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                              helpfulVoted.has(review.id)
+                                ? "border-[var(--mopo-accent)] bg-[var(--mopo-accent)]/15 text-[var(--mopo-accent)]"
+                                : "border-[var(--mopo-border)] text-[var(--mopo-muted)] hover:border-[var(--mopo-primary)] hover:text-[var(--mopo-primary)]"
+                            }`}
+                          >
+                            <ThumbsUp className="h-3.5 w-3.5" />
+                            Helpful{helpfulCount > 0 ? ` (${helpfulCount})` : ""}
+                          </button>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -547,6 +648,15 @@ export default function MovieDetailPage() {
                 </motion.div>
               </div>
             </div>
+            <label className="ml-11 flex cursor-pointer items-center gap-2 text-sm text-[var(--mopo-text-secondary)]">
+              <input
+                type="checkbox"
+                checked={commentSpoiler}
+                onChange={(e) => setCommentSpoiler(e.target.checked)}
+                className="h-4 w-4 accent-[var(--mopo-primary)]"
+              />
+              This comment contains spoilers
+            </label>
             {authHint?.where === "comment" && (
               <p className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]/60 px-3 py-2 text-sm text-[var(--mopo-text-secondary)]">
                 {authHint.text}{" "}
@@ -562,32 +672,57 @@ export default function MovieDetailPage() {
               </div>
             ) : (
               <div className="space-y-3 pt-4">
-                {comments.map((comment, idx) => (
-                  <motion.div
-                    key={comment.id}
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: idx * 0.05 }}
-                    className="flex gap-3 p-3 rounded-[var(--radius-md)] hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
-                  >
-                    <Avatar name={comment.userName} size="sm" />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold">{comment.userName}</span>
-                        <span className="text-xs text-[var(--mopo-muted)]">
-                          {new Date(comment.createdAt).toLocaleDateString()}
-                        </span>
+                {comments.map((comment, idx) => {
+                  const spoilerHidden =
+                    comment.spoiler && !revealedSpoilers.has(comment.id);
+                  return (
+                    <motion.div
+                      key={comment.id}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.05 }}
+                      className="flex gap-3 p-3 rounded-[var(--radius-md)] hover:bg-[var(--mopo-input-bg)]/30 transition-colors"
+                    >
+                      <Avatar name={comment.userName} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold">{comment.userName}</span>
+                          <span className="text-xs text-[var(--mopo-muted)]">
+                            {new Date(comment.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        {spoilerHidden ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRevealedSpoilers((prev) => new Set(prev).add(comment.id))
+                            }
+                            className="mt-1 w-full rounded-[var(--radius-md)] border border-dashed border-[var(--mopo-border)] px-3 py-2 text-left text-sm text-[var(--mopo-text-secondary)] hover:border-[var(--mopo-primary)]"
+                          >
+                            ⚠️ This comment contains spoilers — tap to reveal
+                          </button>
+                        ) : (
+                          <>
+                            {comment.spoiler && (
+                              <span className="mt-1 inline-block rounded-full bg-[var(--mopo-input-bg)] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--mopo-muted)]">
+                                Contains spoilers
+                              </span>
+                            )}
+                            <p className="text-sm text-[var(--mopo-text-secondary)] mt-1 leading-relaxed">
+                              {comment.commentText}
+                            </p>
+                          </>
+                        )}
+                        <motion.button
+                          whileHover={{ scale: 1.05 }}
+                          className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors"
+                        >
+                          <ThumbsUp className="h-3 w-3" /> {comment.likeCount}
+                        </motion.button>
                       </div>
-                      <p className="text-sm text-[var(--mopo-text-secondary)] mt-1 leading-relaxed">{comment.content}</p>
-                      <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors"
-                      >
-                        <ThumbsUp className="h-3 w-3" /> {comment.likeCount}
-                      </motion.button>
-                    </div>
-                  </motion.div>
-                ))}
+                    </motion.div>
+                  );
+                })}
               </div>
             )}
           </CardContent>
