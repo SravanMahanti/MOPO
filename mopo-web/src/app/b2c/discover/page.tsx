@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, Suspense } from "react";
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Search, Film, Star, Play, ChevronRight, SlidersHorizontal, X, Loader2,
@@ -105,18 +106,24 @@ function GridSkeleton() {
   );
 }
 
-export default function DiscoverPage() {
+function DiscoverPageContent() {
+  const searchParams = useSearchParams();
   const [search, setSearch] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [sortBy, setSortBy] = useState("popularity");
 
-  // The site nav searches here: /b2c/discover?q=... — pick the query up on
-  // first load so a search from anywhere lands on matching movies.
+  // The site nav searches here: /b2c/discover?q=... — the query must be
+  // applied as the search filter and shown in the in-page search box.
+  // useSearchParams is reactive: it re-reads ?q= on every client-side
+  // navigation (router.push), not just on first mount. The old
+  // window.location.search + mount-only useEffect read the param once and
+  // never re-ran when the user searched again from an already-mounted
+  // Discover page, so the grid stayed on the default Popular list and the
+  // box stayed empty.
+  const urlQuery = searchParams.get("q") ?? "";
   useEffect(() => {
-    const q = new URLSearchParams(window.location.search).get("q");
-    if (q) setSearch(q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    setSearch(urlQuery);
+  }, [urlQuery]);
 
   const genreParam = selectedGenre === "All" ? undefined : selectedGenre;
 
@@ -340,5 +347,15 @@ export default function DiscoverPage() {
         </div>
       )}
     </div>
+  );
+}
+
+// useSearchParams() needs a Suspense boundary (Next.js App Router will
+// refuse to prerender the page without one).
+export default function DiscoverPage() {
+  return (
+    <Suspense fallback={<GridSkeleton />}>
+      <DiscoverPageContent />
+    </Suspense>
   );
 }
