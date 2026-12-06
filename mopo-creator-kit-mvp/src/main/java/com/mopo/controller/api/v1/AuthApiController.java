@@ -467,7 +467,7 @@ public class AuthApiController {
             if (googleWebClientId != null && !googleWebClientId.isBlank()) {
                 String aud = node.path("aud").asText("");
                 if (!googleWebClientId.equals(aud)) {
-                    log.warn("Google ID token aud does not match configured google.web-client-id");
+                    log.warn("Google ID token aud does not match configured google.web-client-id: token aud={} configured={} azp={}", aud, googleWebClientId, node.path("azp").asText(""));
                     return null;
                 }
             }

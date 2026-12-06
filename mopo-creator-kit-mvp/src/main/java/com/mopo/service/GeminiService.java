@@ -6,6 +6,7 @@ import com.mopo.config.GeminiConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.*;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -24,6 +25,7 @@ public class GeminiService {
     private GeminiConfig geminiConfig;
 
     @Autowired
+    @Qualifier("geminiRestTemplate")
     private RestTemplate restTemplate;
 
     @Autowired
