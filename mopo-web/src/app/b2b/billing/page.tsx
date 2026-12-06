@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -100,8 +99,6 @@ const plans: Plan[] = [
 ];
 
 export default function BillingPage() {
-  const [selectedPlan, setSelectedPlan] = useState<string | null>(null);
-
   const { data, isLoading } = useQuery({
     queryKey: ["subscription"],
     queryFn: () => api.get<ApiResponse<any>>("/api/v1/billing/subscription"),
@@ -161,7 +158,12 @@ export default function BillingPage() {
                 </p>
               </div>
               {currentPlan !== "enterprise" && (
-                <Button variant="outline" onClick={() => setSelectedPlan(null)}>
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    document.getElementById("choose-plan")?.scrollIntoView({ behavior: "smooth" })
+                  }
+                >
                   Manage Subscription
                 </Button>
               )}
@@ -170,8 +172,11 @@ export default function BillingPage() {
         </motion.div>
       )}
 
-      {/* Plan Cards */}
-      <motion.div variants={item}>
+      {/* Plan Cards — this is the subscription management flow: picking a
+          plan starts a Stripe checkout (upgradeMutation). There is no
+          Stripe customer-portal endpoint on the backend, so "Manage
+          Subscription" above scrolls here instead of being a dead button. */}
+      <motion.div variants={item} id="choose-plan" className="scroll-mt-6">
         <div className="mb-8">
           <h2 className="text-2xl font-bold text-[var(--mopo-text-primary)]">Choose Your Plan</h2>
           <p className="mt-2 text-sm text-[var(--mopo-text-secondary)]">Flexible pricing that scales with your needs. All plans include core features.</p>

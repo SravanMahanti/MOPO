@@ -154,8 +154,18 @@ public class PiracyDetectionService {
             String description = "Found pirated content of " + movie.getTitle()
                                  + " available for illegal download/streaming on " + site;
 
+            // BU-4: the simulated scan used to call the AI provider once per
+            // simulated report (5-15 sequential AI calls, each up to 60s) —
+            // the scan took minutes and the Vercel proxy timed out with a
+            // 502. The data here is made up anyway, so AI classification
+            // adds nothing: use fixed heuristic values and skip the provider
+            // entirely. The REAL SerpAPI path still uses AI classification.
             AiPiracyAnalysisService.AiAnalysisResult aiResult =
-                    aiPiracyAnalysisService.analyze(url, site, pageTitle, description);
+                    new AiPiracyAnalysisService.AiAnalysisResult(
+                            0.75, "DOWNLOAD", "HIGH",
+                            "Simulated report: " + movie.getTitle()
+                                    + " listed for download/streaming on " + site
+                                    + ". No real search was run (SerpAPI not configured).");
 
             PiracyReport report = new PiracyReport();
             report.setMovie(movie);

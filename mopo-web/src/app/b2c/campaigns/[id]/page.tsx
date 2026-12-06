@@ -9,8 +9,10 @@ import {
   Film, Star, Heart, MessageCircle, Eye,
 } from "lucide-react";
 import { useParams } from "next/navigation";
-import { api } from "@/lib/api";
+import Link from "next/link";
+import { api, publicGet } from "@/lib/api";
 import type { ApiResponse, Campaign } from "@/lib/types";
+import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +31,27 @@ interface EntryAction {
   label: string;
   entriesAwarded: number;
   completed: boolean;
+}
+
+// BU-7 — quiz questions are public (no correct answers in the response);
+// answering needs a signed-in user. The section renders ONLY when the
+// campaign actually has questions — no questions, no quiz UI.
+interface QuizQuestion {
+  id: number;
+  question: string;
+  options: string[];
+  points: number;
+}
+
+interface QuizAnswerResult {
+  correct: boolean;
+  pointsEarned: number;
+  totalPoints: number;
+  correctAnswers: number;
+  answeredCount: number;
+  questionCount: number;
+  quizCompleted: boolean;
+  entriesEarned?: number;
 }
 
 // Backend GET /api/v1/campaigns/{id} returns data: { campaign, enabledActions,
@@ -143,6 +166,12 @@ export default function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
+  const user = useAuthStore((s) => s.user);
+  // BU-7 quiz state: one selected option + one result per question.
+  const [quizSelections, setQuizSelections] = useState<Record<number, number>>({});
+  const [quizResults, setQuizResults] = useState<Record<number, QuizAnswerResult>>({});
+  const [quizError, setQuizError] = useState<string | null>(null);
+  const [quizAuthNote, setQuizAuthNote] = useState(false);
 
   const { data, isLoading } = useQuery({
     queryKey: ["campaign", id],
@@ -162,6 +191,45 @@ export default function CampaignDetailPage() {
       api.post(`/api/v1/campaigns/${id}/enter`, { actionType }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
   });
+
+  // BU-7 — quiz questions (public read, so an anonymous visitor is never
+  // bounced to login by this fetch; answering still needs sign-in).
+  const { data: quizData } = useQuery({
+    queryKey: ["campaign-quiz", id],
+    queryFn: () =>
+      publicGet<ApiResponse<QuizQuestion[]>>(`/api/v1/campaigns/${id}/quiz/questions`),
+    retry: false,
+  });
+  const quizQuestions: QuizQuestion[] = Array.isArray(quizData?.data)
+    ? quizData.data
+    : [];
+
+  const answerQuizMutation = useMutation({
+    mutationFn: ({ questionId, selectedIndex }: { questionId: number; selectedIndex: number }) =>
+      api.post<ApiResponse<QuizAnswerResult>>(`/api/v1/campaigns/${id}/quiz/answer`, {
+        questionId,
+        selectedIndex,
+      }),
+    onSuccess: (res, { questionId }) => {
+      const result = res.data;
+      if (!result) return;
+      setQuizResults((prev) => ({ ...prev, [questionId]: result }));
+      setQuizError(null);
+      // Answering every question completes the COMPLETE_QUIZ entry action
+      // server-side (entriesEarned comes back on the final answer).
+      if (result.quizCompleted) {
+        queryClient.invalidateQueries({ queryKey: ["campaign", id] });
+      }
+    },
+    onError: (e: Error) => setQuizError(e.message || "Could not submit your answer."),
+  });
+
+  const quizCompletedCount = Object.keys(quizResults).length;
+  // The backend reports the running total on every answer, so the latest
+  // result's total is the score — don't sum across answers.
+  const quizScore = Object.values(quizResults).reduce((max, r) => Math.max(max, r.totalPoints ?? 0), 0);
+  const quizDone = quizQuestions.length > 0 && quizCompletedCount >= quizQuestions.length;
+  const quizEntriesEarned = Object.values(quizResults).find((r) => r.quizCompleted)?.entriesEarned ?? 0;
 
   // Unwrap the nested campaign and map the backend's enabledActions
   // ({actionType, entriesAwarded}) to the entry-action rows this page renders.
@@ -299,15 +367,125 @@ export default function CampaignDetailPage() {
                       {!action.completed && (
                         <Button
                           size="sm"
-                          onClick={() => enterMutation.mutate(action.type)}
+                          onClick={() => {
+                            // BU-7: COMPLETE_QUIZ is earned by answering the
+                            // quiz, not by a one-click "Complete" — send the
+                            // fan to the quiz section instead.
+                            if (action.type === "COMPLETE_QUIZ" && quizQuestions.length > 0) {
+                              document.getElementById("campaign-quiz")?.scrollIntoView({ behavior: "smooth" });
+                              return;
+                            }
+                            enterMutation.mutate(action.type);
+                          }}
                           loading={enterMutation.isPending}
                         >
-                          Complete
+                          {action.type === "COMPLETE_QUIZ" && quizQuestions.length > 0
+                            ? "Take the quiz"
+                            : "Complete"}
                         </Button>
                       )}
                     </div>
                   );
                 })}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* BU-7 — Quiz. Renders ONLY when the campaign has quiz
+              questions; a campaign with none shows nothing here. */}
+          {quizQuestions.length > 0 && (
+            <Card id="campaign-quiz">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Star className="h-5 w-5 text-[var(--mopo-accent)]" /> Campaign Quiz
+                </CardTitle>
+                <p className="text-sm text-[var(--mopo-text-secondary)]">
+                  Answer all {quizQuestions.length} {quizQuestions.length === 1 ? "question" : "questions"} to earn your quiz entries.
+                  {quizCompletedCount > 0 && (
+                    <> Score so far: {quizScore} pts · {quizCompletedCount}/{quizQuestions.length} answered</>
+                  )}
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                {quizQuestions.map((q, qIdx) => {
+                  const result = quizResults[q.id];
+                  const selected = quizSelections[q.id];
+                  const answered = Boolean(result);
+                  return (
+                    <div key={q.id} className="rounded-[var(--radius-md)] border border-[var(--mopo-border)] p-4">
+                      <p className="text-sm font-semibold">
+                        {qIdx + 1}. {q.question}
+                        <span className="ml-2 text-xs font-normal text-[var(--mopo-accent)]">
+                          {q.points} pts
+                        </span>
+                      </p>
+                      <div className="mt-3 grid gap-2">
+                        {(q.options ?? []).map((option, optIdx) => {
+                          const isSelected = selected === optIdx;
+                          const isCorrectAnswer = answered && result.correct && isSelected;
+                          const isWrongPick = answered && !result.correct && isSelected;
+                          return (
+                            <button
+                              key={optIdx}
+                              type="button"
+                              disabled={answered || answerQuizMutation.isPending}
+                              onClick={() => {
+                                if (!user) {
+                                  setQuizAuthNote(true);
+                                  return;
+                                }
+                                setQuizAuthNote(false);
+                                setQuizSelections((prev) => ({ ...prev, [q.id]: optIdx }));
+                                answerQuizMutation.mutate({ questionId: q.id, selectedIndex: optIdx });
+                              }}
+                              className={`rounded-[var(--radius-md)] border px-3 py-2 text-left text-sm transition-colors disabled:cursor-default ${
+                                isCorrectAnswer
+                                  ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-300"
+                                  : isWrongPick
+                                    ? "border-red-500/50 bg-red-500/10 text-red-300"
+                                    : isSelected
+                                      ? "border-[var(--mopo-primary)] bg-[var(--mopo-primary)]/10"
+                                      : "border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/50"
+                              }`}
+                            >
+                              {option}
+                              {isCorrectAnswer && " ✓"}
+                              {isWrongPick && " ✗"}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {answered && (
+                        <p className="mt-2 text-xs font-medium text-[var(--mopo-text-secondary)]">
+                          {result.correct
+                            ? `Correct! +${result.pointsEarned} pts`
+                            : "Not quite — no points for this one."}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+                {quizDone && (
+                  <p className="rounded-[var(--radius-md)] border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-sm font-medium text-emerald-300">
+                    Quiz complete — {quizScore} pts
+                    {quizEntriesEarned > 0
+                      ? ` · +${quizEntriesEarned} ${quizEntriesEarned === 1 ? "entry" : "entries"} earned!`
+                      : " · the quiz entries will show in your entry count."}
+                  </p>
+                )}
+                {quizAuthNote && (
+                  <p className="text-sm text-[var(--mopo-text-secondary)]">
+                    Sign in to answer the quiz and earn entries.{" "}
+                    <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
+                      Sign in
+                    </Link>
+                  </p>
+                )}
+                {quizError && (
+                  <p className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+                    {quizError}
+                  </p>
+                )}
               </CardContent>
             </Card>
           )}

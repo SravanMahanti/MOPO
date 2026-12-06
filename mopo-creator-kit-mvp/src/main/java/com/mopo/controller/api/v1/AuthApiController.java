@@ -246,8 +246,25 @@ public class AuthApiController {
                 log.warn("Failed to issue verification email for {}: {}", email, e.getMessage());
             }
 
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(email, password));
+            // BR-7 hardening: if sign-in fails right after the account row is
+            // created, remove the row so the email is not squatted (a created
+            // account that can never log in). The CSRF filter denies before
+            // the controller runs, so a CSRF 403 can never create a row — but
+            // a post-save auth failure must not leave a half-registered user.
+            Authentication authentication;
+            try {
+                authentication = authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(email, password));
+            } catch (AuthenticationException e) {
+                try {
+                    userRepository.delete(user);
+                } catch (Exception deleteEx) {
+                    log.warn("Failed to roll back just-created user {} after failed post-registration sign-in: {}",
+                            email, deleteEx.getMessage());
+                }
+                return ResponseEntity.status(401)
+                        .body(ApiResponse.error("Registration failed: could not sign in with the new account"));
+            }
 
             return issueTokens(user, authentication,
                     "Registration successful. Please check your email to verify your account.");

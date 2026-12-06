@@ -138,16 +138,34 @@ public class PromotionApiController {
             if (promotionOpt.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
-            if (form == null || form.getTitle() == null || form.getTitle().isBlank()
-                    || form.getDescription() == null) {
-                return ResponseEntity.badRequest().body(ApiResponse.error("title and description are required"));
+            // CO-11: partial-update semantics — only the fields present in
+            // the form are changed. The old code required title AND
+            // description on every PUT and overwrote imageUrl/videoUrl with
+            // null when they were omitted, so a partial update (e.g. just
+            // toggling published) failed or wiped fields.
+            if (form == null || (form.getTitle() == null && form.getDescription() == null
+                    && form.getImageUrl() == null && form.getVideoUrl() == null
+                    && form.getMovieId() == null && form.getType() == null
+                    && form.getPublished() == null)) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("nothing to update"));
+            }
+            if (form.getTitle() != null && form.getTitle().isBlank()) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("title must not be blank"));
             }
 
             Promotion promotion = promotionOpt.get();
-            promotion.setTitle(form.getTitle());
-            promotion.setDescription(form.getDescription());
-            promotion.setImageUrl(form.getImageUrl());
-            promotion.setVideoUrl(form.getVideoUrl());
+            if (form.getTitle() != null) {
+                promotion.setTitle(form.getTitle());
+            }
+            if (form.getDescription() != null) {
+                promotion.setDescription(form.getDescription());
+            }
+            if (form.getImageUrl() != null) {
+                promotion.setImageUrl(form.getImageUrl());
+            }
+            if (form.getVideoUrl() != null) {
+                promotion.setVideoUrl(form.getVideoUrl());
+            }
             applyP3Fields(promotion, form);
             Promotion updated = promotionRepository.save(promotion);
 

@@ -1,6 +1,7 @@
 package com.mopo.controller;
 
 import com.mopo.entity.MarketingBrief;
+import com.mopo.repository.UserRepository;
 import com.mopo.service.MarketingBriefService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +28,9 @@ public class MarketingBriefApiController {
 
     @Autowired
     private MarketingBriefService briefService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     /**
      * Generate a new marketing brief for a movie
@@ -184,18 +188,26 @@ public class MarketingBriefApiController {
     }
 
     /**
-     * Extract user ID from Authentication principal
+     * Extract user ID from Authentication principal.
+     * UN-2: the old code did Long.valueOf(auth.getName()), but the JWT
+     * principal name is the user's EMAIL, not a numeric id — so it always
+     * threw NumberFormatException and fell back to userId 1, and every
+     * marketing brief was saved under user 1 no matter who generated it.
+     * Look the user up by email instead.
      */
     private Long extractUserId(Authentication auth) {
-        if (auth != null && auth.getPrincipal() != null) {
-            // This is a simplified version. In production, you'd extract from a UserDetails object
+        if (auth != null && auth.getName() != null) {
+            String name = auth.getName();
             try {
-                return Long.valueOf(auth.getName());
+                return Long.valueOf(name);
             } catch (NumberFormatException e) {
-                return 1L; // Default fallback
+                // JWT auth uses email as principal name.
+                return userRepository.findByEmail(name)
+                        .map(u -> u.getId())
+                        .orElseThrow(() -> new IllegalArgumentException("User not found: " + name));
             }
         }
-        return 1L; // Default fallback
+        throw new IllegalArgumentException("User must be authenticated");
     }
 
     // Request/Response DTOs

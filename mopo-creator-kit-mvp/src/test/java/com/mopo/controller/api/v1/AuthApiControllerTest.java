@@ -207,4 +207,23 @@ class AuthApiControllerTest {
                 .andExpect(status().isOk());
         assertEquals(1, tokenRepository.count());
     }
+
+    @Test
+    void registerWithoutCsrfIsForbiddenAndCreatesNoUser() throws Exception {
+        // BR-7: a registration POST with no CSRF token must be denied by the
+        // CSRF filter BEFORE the controller runs, so no user row may be
+        // inserted (a denied request must not squat the email).
+        String email = "nocsrf-" + System.nanoTime() + "@example.com";
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .header("X-Forwarded-For", "10.9.9.9")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "name", "Test User",
+                                "email", email,
+                                "password", STRONG_PASSWORD,
+                                "type", "b2c"))))
+                .andExpect(status().isForbidden());
+        assertFalse(userRepository.existsByEmailIgnoreCase(email),
+                "a CSRF-denied registration must not create a user row");
+    }
 }

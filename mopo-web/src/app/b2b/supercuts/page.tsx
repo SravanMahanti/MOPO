@@ -126,8 +126,10 @@ export default function SupercutsPage() {
                         {sc.promotionTitle && <Badge variant="secondary" className="text-xs">{sc.promotionTitle}</Badge>}
                         {sc.createdAt && <span className="text-[11px]">{new Date(sc.createdAt).toLocaleDateString()}</span>}
                       </div>
-                      {sc.errorMessage && (
-                        <p className="text-xs text-red-400 truncate" title={sc.errorMessage}>{sc.errorMessage}</p>
+                      {sc.status === "FAILED" && sc.errorMessage && (
+                        <p className="text-xs text-red-400 line-clamp-3" title={sc.errorMessage}>
+                          Failed: {sc.errorMessage}
+                        </p>
                       )}
 
                       {/* Actions */}

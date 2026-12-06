@@ -102,6 +102,8 @@ export default function MoodJourneyPage() {
   const [historyExpanded, setHistoryExpanded] = useState(false);
   const { isAuthenticated } = useAuthStore();
   const [authNote, setAuthNote] = useState<string | null>(null);
+  // BR-14(b) — generation failures were silent; the message is shown below.
+  const [generateError, setGenerateError] = useState<string | null>(null);
 
   // Fetch mood journey
   const generateJourneyMutation = useMutation({
@@ -112,6 +114,9 @@ export default function MoodJourneyPage() {
       });
       return mapMoodJourneyApiToUi((response.data ?? {}) as Record<string, unknown>);
     },
+    onError: (e: Error) =>
+      setGenerateError(e.message || "Could not generate your journey. Please try again."),
+    onMutate: () => setGenerateError(null),
   });
 
   // Fetch history
@@ -168,16 +173,19 @@ export default function MoodJourneyPage() {
           <CardDescription>Share your mood and we'll find the perfect films for your emotional journey.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {/* Textarea with gradient border */}
-          <div className="relative">
-            <div className="absolute inset-0 rounded-lg bg-gradient-to-r from-[var(--mopo-primary)]/50 to-[var(--mopo-accent)]/50 p-[2px]">
-              <textarea
-                value={moodInput}
-                onChange={(e) => setMoodInput(e.target.value)}
-                placeholder="Tell me how you're feeling right now..."
-                className="h-32 w-full rounded-[6px] border-0 bg-[var(--mopo-navbar-start)] p-4 text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none resize-none"
-              />
-            </div>
+          {/* Textarea with gradient border.
+              BR-14(a): the gradient wrapper used to be `absolute inset-0`
+              inside a height-less relative parent, so the whole input
+              collapsed to 0px and overlapped the section below. The wrapper
+              is now in normal flow (p-[2px] gradient ring) and the textarea
+              keeps its own h-32 height. */}
+          <div className="rounded-lg bg-gradient-to-r from-[var(--mopo-primary)]/50 to-[var(--mopo-accent)]/50 p-[2px]">
+            <textarea
+              value={moodInput}
+              onChange={(e) => setMoodInput(e.target.value)}
+              placeholder="Tell me how you're feeling right now..."
+              className="h-32 w-full rounded-[6px] border-0 bg-[var(--mopo-navbar-start)] p-4 text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none resize-none"
+            />
           </div>
 
           {/* Quick mood buttons */}
@@ -228,6 +236,12 @@ export default function MoodJourneyPage() {
               <Link href="/auth/login" className="text-[var(--mopo-primary)] underline">
                 Sign in
               </Link>
+            </p>
+          )}
+          {/* BR-14(b) — show generation failures instead of failing silently. */}
+          {generateError && (
+            <p role="alert" className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+              {generateError}
             </p>
           )}
         </CardContent>
@@ -344,6 +358,13 @@ export default function MoodJourneyPage() {
                   <button
                     key={pastJourney.journeyId}
                     onClick={() => {
+                      // BR-14(c) — history re-run used to bypass the sign-in
+                      // guard that the generate/quick-mood paths enforce.
+                      if (!isAuthenticated) {
+                        setAuthNote("Sign in to re-run a past journey.");
+                        return;
+                      }
+                      setAuthNote(null);
                       setMoodInput(pastJourney.mood);
                       generateJourneyMutation.mutate(pastJourney.mood);
                     }}

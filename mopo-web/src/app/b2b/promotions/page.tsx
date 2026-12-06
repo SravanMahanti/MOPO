@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Megaphone, Plus, Edit, Trash2, Eye, X, Link2, Type,
-  FileText, Image as ImageIcon,
+  FileText, Image as ImageIcon, Film, Tag, Search,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse, Promotion } from "@/lib/types";
@@ -19,28 +19,66 @@ import { EmptyState } from "@/components/ui/empty-state";
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
+// Backend PromotionType enum — the backend rejects any other value (400).
+const PROMOTION_TYPES = [
+  "TRAILER", "TEASER", "INTERVIEW", "SONG", "BTS",
+  "TV_APPEARANCE", "EVENT", "INSTAGRAM_POST", "INSTAGRAM_REEL", "ANNOUNCEMENT",
+] as const;
+
 interface PromoForm {
   title: string;
   description: string;
   imageUrl: string;
   videoUrl: string;
+  movieId: number | null;
+  movieTitle: string;
+  type: string;
+  published: boolean;
 }
 
-const emptyForm: PromoForm = { title: "", description: "", imageUrl: "", videoUrl: "" };
+const emptyForm: PromoForm = {
+  title: "", description: "", imageUrl: "", videoUrl: "",
+  movieId: null, movieTitle: "", type: "", published: false,
+};
 
 export default function PromotionsPage() {
   const queryClient = useQueryClient();
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<PromoForm>(emptyForm);
+  const [movieSearch, setMovieSearch] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["promotions"],
     queryFn: () => api.get<ApiResponse<Promotion[]>>("/api/v1/promotions"),
   });
 
+  // Movie picker source — same endpoint the analytics pages use.
+  const { data: movieResults } = useQuery({
+    queryKey: ["promotion-movie-search", movieSearch],
+    queryFn: () =>
+      api.get<ApiResponse<any[]>>("/api/v1/analytics/movies/search", {
+        params: { query: movieSearch },
+      }),
+    enabled: showModal,
+  });
+
+  // The backend accepts movieId/type/published on both create and update.
+  // movieId/type are optional (omitted when unset); published is always
+  // sent so un-publishing from the form actually sticks.
+  const submitPayload = () => ({
+    title: form.title,
+    description: form.description,
+    imageUrl: form.imageUrl,
+    videoUrl: form.videoUrl,
+    ...(form.movieId != null ? { movieId: form.movieId } : {}),
+    ...(form.type ? { type: form.type } : {}),
+    published: form.published,
+  });
+
   const createMutation = useMutation({
-    mutationFn: () => api.post<ApiResponse<Promotion>>("/api/v1/promotions", form),
+    mutationFn: () => api.post<ApiResponse<Promotion>>("/api/v1/promotions", submitPayload()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["promotions"] });
       closeModal();
@@ -48,7 +86,7 @@ export default function PromotionsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: () => api.put<ApiResponse<Promotion>>(`/api/v1/promotions/${editingId}`, form),
+    mutationFn: () => api.put<ApiResponse<Promotion>>(`/api/v1/promotions/${editingId}`, submitPayload()),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["promotions"] });
       closeModal();
@@ -65,12 +103,25 @@ export default function PromotionsPage() {
   const openCreate = () => {
     setEditingId(null);
     setForm(emptyForm);
+    setMovieSearch("");
+    setFormError(null);
     setShowModal(true);
   };
 
   const openEdit = (p: Promotion) => {
     setEditingId(p.id);
-    setForm({ title: p.title, description: p.description ?? "", imageUrl: p.imageUrl ?? "", videoUrl: p.videoUrl ?? "" });
+    setForm({
+      title: p.title,
+      description: p.description ?? "",
+      imageUrl: p.imageUrl ?? "",
+      videoUrl: p.videoUrl ?? "",
+      movieId: p.movieId ?? null,
+      movieTitle: p.movieTitle ?? "",
+      type: p.type ?? "",
+      published: p.published ?? false,
+    });
+    setMovieSearch(p.movieTitle ?? "");
+    setFormError(null);
     setShowModal(true);
   };
 
@@ -78,10 +129,26 @@ export default function PromotionsPage() {
     setShowModal(false);
     setEditingId(null);
     setForm(emptyForm);
+    setMovieSearch("");
+    setFormError(null);
   };
+
+  // The backend rejects an empty description with 400, so block it here
+  // instead of letting the submit fail after the round trip.
+  const descriptionValid = form.description.trim().length > 0;
+  const titleValid = form.title.trim().length > 0;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!titleValid) {
+      setFormError("A title is required.");
+      return;
+    }
+    if (!descriptionValid) {
+      setFormError("A description is required — the backend rejects an empty description.");
+      return;
+    }
+    setFormError(null);
     if (editingId) updateMutation.mutate();
     else createMutation.mutate();
   };
@@ -142,6 +209,19 @@ export default function PromotionsPage() {
                   {promo.description && (
                     <p className="text-sm text-[var(--mopo-text-secondary)] line-clamp-2">{promo.description}</p>
                   )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {promo.type && (
+                      <Badge variant="accent" className="text-xs">{promo.type}</Badge>
+                    )}
+                    {promo.movieTitle && (
+                      <span className="inline-flex items-center gap-1 text-xs text-[var(--mopo-muted)]">
+                        <Film className="h-3 w-3" /> {promo.movieTitle}
+                      </span>
+                    )}
+                    <Badge variant={promo.published ? "success" : "secondary"} className="text-xs">
+                      {promo.published ? "Published" : "Draft"}
+                    </Badge>
+                  </div>
                   {promo.ownerName && (
                     <p className="text-xs text-[var(--mopo-muted)]">by {promo.ownerName}</p>
                   )}
@@ -207,9 +287,88 @@ export default function PromotionsPage() {
                     onChange={(e) => setForm({ ...form, description: e.target.value })}
                     placeholder="Describe the promotion..."
                     rows={3}
+                    required
                     className="flex w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-4 py-2 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mopo-primary)]/20"
                   />
+                  {!descriptionValid && form.description.length > 0 && (
+                    <p className="text-xs text-red-400">Description can&apos;t be blank — the backend rejects an empty description.</p>
+                  )}
                 </div>
+                {/* Movie picker — ties the promotion to a film (P3). */}
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <Film className="h-4 w-4 text-[var(--mopo-muted)]" /> Movie (optional)
+                  </label>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mopo-muted)]" />
+                    <Input
+                      value={movieSearch}
+                      onChange={(e) => {
+                        setMovieSearch(e.target.value);
+                        // Typing a new search clears the previous pick.
+                        if (form.movieId != null) setForm({ ...form, movieId: null, movieTitle: "" });
+                      }}
+                      placeholder="Search movies to link this promotion…"
+                      className="pl-9"
+                    />
+                  </div>
+                  {form.movieId != null && form.movieTitle && (
+                    <p className="text-xs text-emerald-400">Linked to: {form.movieTitle}</p>
+                  )}
+                  {movieSearch.trim().length > 0 && (
+                    <div className="max-h-40 overflow-y-auto rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)]">
+                      {(movieResults?.data ?? []).slice(0, 8).map((m: any) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => {
+                            setForm({ ...form, movieId: m.id, movieTitle: m.title });
+                            setMovieSearch(m.title);
+                          }}
+                          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[var(--mopo-text-primary)] hover:bg-white/5"
+                        >
+                          <Film className="h-4 w-4 shrink-0 text-[var(--mopo-muted)]" />
+                          <span className="truncate">{m.title}</span>
+                          {m.releaseDate && (
+                            <span className="ml-auto shrink-0 text-xs text-[var(--mopo-muted)]">{m.releaseDate.slice(0, 4)}</span>
+                          )}
+                        </button>
+                      ))}
+                      {(movieResults?.data ?? []).length === 0 && (
+                        <p className="px-3 py-2 text-sm text-[var(--mopo-muted)]">No movies match &ldquo;{movieSearch}&rdquo;.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
+                    <Tag className="h-4 w-4 text-[var(--mopo-muted)]" /> Type (optional)
+                  </label>
+                  <select
+                    value={form.type}
+                    onChange={(e) => setForm({ ...form, type: e.target.value })}
+                    className="flex h-10 w-full rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-4 text-sm text-[var(--mopo-text-primary)] focus:border-[var(--mopo-primary)] focus:outline-none"
+                  >
+                    <option value="">No type</option>
+                    {PROMOTION_TYPES.map((t) => (
+                      <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, " ")}</option>
+                    ))}
+                  </select>
+                </div>
+                <label className="flex cursor-pointer items-center gap-3 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={form.published}
+                    onChange={(e) => setForm({ ...form, published: e.target.checked })}
+                    className="h-4 w-4 accent-[var(--mopo-primary)]"
+                  />
+                  <span className="text-sm font-medium text-[var(--mopo-text-primary)]">
+                    Published
+                    <span className="block text-xs font-normal text-[var(--mopo-muted)]">
+                      Published promotions appear on the public feed; drafts stay hidden.
+                    </span>
+                  </span>
+                </label>
                 <div className="space-y-2">
                   <label className="text-sm font-medium text-[var(--mopo-text-primary)] flex items-center gap-2">
                     <ImageIcon className="h-4 w-4 text-[var(--mopo-muted)]" /> Image URL
@@ -222,6 +381,11 @@ export default function PromotionsPage() {
                   </label>
                   <Input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} placeholder="https://example.com/video.mp4" />
                 </div>
+                {formError && (
+                  <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+                    <p className="text-sm text-red-400">{formError}</p>
+                  </div>
+                )}
                 {(createMutation.isError || updateMutation.isError) && (
                   <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
                     <p className="text-sm text-red-400">
@@ -234,7 +398,7 @@ export default function PromotionsPage() {
                   <Button
                     type="submit"
                     loading={createMutation.isPending || updateMutation.isPending}
-                    disabled={!form.title}
+                    disabled={!titleValid || !descriptionValid}
                     className="flex-1"
                   >
                     {editingId ? "Update" : "Create"}

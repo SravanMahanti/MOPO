@@ -34,6 +34,12 @@ public class MovieListService {
      * Create a new movie list.
      */
     public MovieList createList(Long userId, String title, String description, Boolean isPublic) {
+        // BR-18: validate before hitting the DB — a blank title used to
+        // trip the NOT NULL constraint and the raw SQL text was returned
+        // to the client.
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("title is required");
+        }
         MovieList list = new MovieList(userId, title, description, isPublic);
         return movieListRepository.save(list);
     }
@@ -58,6 +64,11 @@ public class MovieListService {
         MovieList list = movieListRepository.findByIdAndUserId(listId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("List not found or not owned by user"));
 
+        // BR-18: same blank-title guard as createList — a null/blank title
+        // must not reach the DB constraint.
+        if (title == null || title.isBlank()) {
+            throw new IllegalArgumentException("title is required");
+        }
         list.setTitle(title);
         list.setDescription(description);
         list.setIsPublic(isPublic);

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Play, Video, ExternalLink, BadgeCheck, Instagram } from "lucide-react";
-import { publicGet } from "@/lib/api";
+import { Play, Video, ExternalLink, BadgeCheck, Instagram, Trash2 } from "lucide-react";
+import { api, publicGet } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth-store";
 import type { ApiResponse } from "@/lib/types";
 
 /**
@@ -43,6 +44,7 @@ interface MovieContent {
   source?: string | null;
   durationSeconds?: number | null;
   verifiedActor?: boolean;
+  addedById?: number | null;
   createdAt?: string;
 }
 
@@ -56,6 +58,9 @@ type UnifiedItem =
       official: boolean;
       durationSeconds?: number | null;
       verifiedActor: boolean;
+      // Producer-pasted content only (TMDB videos have neither).
+      contentId?: number;
+      addedById?: number | null;
     }
   | {
       kind: "instagram";
@@ -64,6 +69,8 @@ type UnifiedItem =
       typeLabel: string;
       source?: string | null;
       verifiedActor: boolean;
+      contentId?: number;
+      addedById?: number | null;
     };
 
 function formatDuration(seconds?: number | null): string | null {
@@ -100,6 +107,8 @@ function mergeItems(
         typeLabel: typeLabel(c.type),
         source: c.source,
         verifiedActor: c.verifiedActor ?? false,
+        contentId: c.id,
+        addedById: c.addedById,
       });
       continue;
     }
@@ -114,6 +123,8 @@ function mergeItems(
       official: false,
       durationSeconds: c.durationSeconds,
       verifiedActor: c.verifiedActor ?? false,
+      contentId: c.id,
+      addedById: c.addedById,
     });
   }
 
@@ -148,10 +159,14 @@ function YouTubeCard({
   item,
   playing,
   onPlay,
+  canDelete,
+  onDelete,
 }: {
   item: Extract<UnifiedItem, { kind: "youtube" }>;
   playing: boolean;
   onPlay: () => void;
+  canDelete?: boolean;
+  onDelete?: () => void;
 }) {
   const duration = formatDuration(item.durationSeconds);
   return (
@@ -204,6 +219,20 @@ function YouTubeCard({
               <BadgeCheck className="h-3 w-3" /> Verified actor
             </span>
           )}
+          {/* BU-5: the studio who pasted this video (or an admin) can
+              remove it from the movie page. TMDB official videos never
+              show this (they carry no contentId). */}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`Remove ${item.title}`}
+              title="Remove this video"
+              className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200"
+            >
+              <Trash2 className="h-3 w-3" /> Remove
+            </button>
+          )}
         </div>
         <a
           href={`https://www.youtube.com/watch?v=${item.key}`}
@@ -238,7 +267,15 @@ function YouTubeCard({
  * enforces this on create). If oEmbed fails, fall back to a plain
  * "View on Instagram" link card — never a broken embed.
  */
-function InstagramCard({ item }: { item: Extract<UnifiedItem, { kind: "instagram" }> }) {
+function InstagramCard({
+  item,
+  canDelete,
+  onDelete,
+}: {
+  item: Extract<UnifiedItem, { kind: "instagram" }>;
+  canDelete?: boolean;
+  onDelete?: () => void;
+}) {
   const [html, setHtml] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -292,6 +329,18 @@ function InstagramCard({ item }: { item: Extract<UnifiedItem, { kind: "instagram
               <BadgeCheck className="h-3 w-3" /> Verified actor
             </span>
           )}
+          {/* BU-5: owner/admin remove, same as the YouTube card. */}
+          {canDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              aria-label={`Remove ${item.title}`}
+              title="Remove this post"
+              className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200"
+            >
+              <Trash2 className="h-3 w-3" /> Remove
+            </button>
+          )}
         </div>
         <p className="mt-3 line-clamp-2 text-sm font-semibold leading-snug">{item.title}</p>
         <a
@@ -315,6 +364,18 @@ function InstagramCard({ item }: { item: Extract<UnifiedItem, { kind: "instagram
             <BadgeCheck className="h-3 w-3" /> Verified actor
           </span>
         )}
+        {/* BU-5: owner/admin remove, same as the YouTube card. */}
+        {canDelete && (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label={`Remove ${item.title}`}
+            title="Remove this post"
+            className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-red-300 hover:bg-red-500/10 hover:text-red-200"
+          >
+            <Trash2 className="h-3 w-3" /> Remove
+          </button>
+        )}
       </div>
       {/* Instagram's embed HTML (blockquote + script hook). The iframe it
           builds plays inline in the card; the embed links out to Instagram. */}
@@ -325,6 +386,9 @@ function InstagramCard({ item }: { item: Extract<UnifiedItem, { kind: "instagram
 
 export default function MovieVideosSection({ movieId }: { movieId: string }) {
   const [playingKey, setPlayingKey] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
 
   // Public reads only — publicGet never redirects to login and returns
   // null on any failure, which degrades to "no videos" here.
@@ -336,6 +400,28 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
     queryKey: ["movie-content", movieId],
     queryFn: () => publicGet<ApiResponse<MovieContent[]>>(`/api/v1/movies/${movieId}/content`),
   });
+
+  // BU-5: the studio who pasted a video (or an admin) can remove it via
+  // DELETE /api/v1/b2b/content/{id}. TMDB official videos carry no
+  // contentId and never show the button.
+  const deleteMutation = useMutation({
+    mutationFn: (contentId: number) => api.delete(`/api/v1/b2b/content/${contentId}`),
+    onSuccess: () => {
+      setDeleteError(null);
+      queryClient.invalidateQueries({ queryKey: ["movie-content", movieId] });
+    },
+    onError: (e: Error) => setDeleteError(e.message || "Could not remove that video."),
+  });
+  const canDeleteFor = (item: UnifiedItem) =>
+    user != null &&
+    item.contentId != null &&
+    (user.id === item.addedById || user.role === "ADMIN");
+  const handleDelete = (item: UnifiedItem) => {
+    if (item.contentId == null) return;
+    if (window.confirm("Remove this video from the movie page?")) {
+      deleteMutation.mutate(item.contentId);
+    }
+  };
 
   const items = mergeItems(videosData?.data ?? [], contentData?.data ?? []);
 
@@ -354,6 +440,11 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
       <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
         <Video className="h-5 w-5 text-[var(--mopo-primary)]" /> Videos &amp; interviews
       </h2>
+      {deleteError && (
+        <p role="alert" className="mb-4 rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+          {deleteError}
+        </p>
+      )}
       {/* Single column on phones (390px/360px), 2-up on small tablets,
           3-up on desktop. Grid (not a sideways scroller) — no horizontal
           overflow at any width. */}
@@ -365,9 +456,16 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
               item={item}
               playing={playingKey === item.key}
               onPlay={() => setPlayingKey(item.key)}
+              canDelete={canDeleteFor(item)}
+              onDelete={() => handleDelete(item)}
             />
           ) : (
-            <InstagramCard key={`ig-${item.url}`} item={item} />
+            <InstagramCard
+              key={`ig-${item.url}`}
+              item={item}
+              canDelete={canDeleteFor(item)}
+              onDelete={() => handleDelete(item)}
+            />
           ),
         )}
       </div>

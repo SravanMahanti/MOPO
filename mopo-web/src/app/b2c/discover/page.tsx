@@ -27,6 +27,27 @@ const SORT_OPTIONS = [
   { value: "tmdbRating", label: "Top Rated" },
 ];
 
+/** Turn a YouTube watch / youtu.be / shorts link into an embed URL.
+    The movie page only handles youtube.com/watch — youtu.be links (the
+    common share form) need handling too, or the trailer never plays. */
+function toYouTubeEmbedUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    let id: string | null = null;
+    if (u.hostname === "youtu.be") {
+      id = u.pathname.slice(1).split("/")[0] || null;
+    } else if (u.hostname.endsWith("youtube.com")) {
+      if (u.pathname === "/watch") id = u.searchParams.get("v");
+      else if (u.pathname.startsWith("/embed/")) id = u.pathname.split("/")[2] ?? null;
+      else if (u.pathname.startsWith("/shorts/")) id = u.pathname.split("/")[2] ?? null;
+    }
+    if (!id) return null;
+    return `https://www.youtube.com/embed/${id}?autoplay=1&rel=0`;
+  } catch {
+    return null;
+  }
+}
+
 const container = {
   hidden: { opacity: 0 },
   show: { opacity: 1, transition: { staggerChildren: 0.05 } },
@@ -111,6 +132,7 @@ function DiscoverPageContent() {
   const [search, setSearch] = useState("");
   const [selectedGenre, setSelectedGenre] = useState("All");
   const [sortBy, setSortBy] = useState("popularity");
+  const [showTrailer, setShowTrailer] = useState(false);
 
   // The site nav searches here: /b2c/discover?q=... — the query must be
   // applied as the search filter and shown in the in-page search box.
@@ -184,6 +206,7 @@ function DiscoverPageContent() {
 
   const allMovies = moviesData?.pages.flatMap((p) => p.data.items) ?? [];
   const hero = featured?.data?.items?.[0];
+  const heroTrailerEmbed = hero?.trailerUrl ? toYouTubeEmbedUrl(hero.trailerUrl) : null;
 
   const handleSearch = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => setSearch(e.target.value),
@@ -198,6 +221,26 @@ function DiscoverPageContent() {
       ) : hero ? (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative">
           <div className="relative h-[400px] md:h-[480px] rounded-[var(--radius-2xl)] overflow-hidden group">
+            {showTrailer && heroTrailerEmbed ? (
+              <div className="absolute inset-0 bg-black">
+                <iframe
+                  key={hero.id}
+                  src={heroTrailerEmbed}
+                  title={`${hero.title} trailer`}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  className="h-full w-full"
+                />
+                <button
+                  onClick={() => setShowTrailer(false)}
+                  aria-label="Close trailer"
+                  className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur transition-colors hover:bg-black/90"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            ) : (
+              <>
             {hero.bannerUrl || hero.posterUrl ? (
               <>
                 <img
@@ -230,13 +273,28 @@ function DiscoverPageContent() {
                     </Button>
                   </Link>
                   {hero.trailerUrl && (
-                    <Button variant="secondary" size="lg" className="gap-2">
-                      <Play className="h-4 w-4 fill-current" /> Trailer
-                    </Button>
+                    heroTrailerEmbed ? (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        className="gap-2"
+                        onClick={() => setShowTrailer(true)}
+                      >
+                        <Play className="h-4 w-4 fill-current" /> Trailer
+                      </Button>
+                    ) : (
+                      <a href={hero.trailerUrl} target="_blank" rel="noreferrer">
+                        <Button variant="secondary" size="lg" className="gap-2">
+                          <Play className="h-4 w-4 fill-current" /> Trailer
+                        </Button>
+                      </a>
+                    )
                   )}
                 </motion.div>
               </div>
             </div>
+              </>
+            )}
           </div>
         </motion.div>
       ) : null}

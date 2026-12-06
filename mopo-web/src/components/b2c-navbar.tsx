@@ -3,13 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import {
   Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
   Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
   Swords, BarChart3, Star, Link2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { logout } from "@/lib/api";
+import { logout, publicGet } from "@/lib/api";
+import type { ApiResponse } from "@/lib/types";
 import { ThemeSwitcher } from "./theme-switcher";
 import { Avatar } from "./ui/avatar";
 import { useAuthStore } from "@/stores/auth-store";
@@ -57,6 +59,19 @@ export function B2CNavbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useAuthStore();
+
+  // Real unread count from GET /api/v1/notifications/count — the old
+  // hardcoded "3" is gone. publicGet never redirects: anonymous visitors
+  // get unreadCount 0 from the backend and no badge renders. The bell
+  // still links to /b2c/notifications for signed-in users.
+  const { data: unreadData } = useQuery({
+    queryKey: ["unread-notifications"],
+    queryFn: () =>
+      publicGet<ApiResponse<{ unreadCount: number }>>("/api/v1/notifications/count"),
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+  const unreadCount = unreadData?.data?.unreadCount ?? 0;
 
   // Header search was dead (bare input, no submit handler): Enter did
   // nothing. Same behaviour as the homepage nav (site-nav.tsx) — go to
@@ -195,9 +210,13 @@ export function B2CNavbar() {
 
             <ThemeSwitcher />
 
-            <Link href="/b2c/notifications" className="relative p-2 text-[var(--mopo-muted)] hover:text-white transition-colors">
+            <Link href="/b2c/notifications" className="relative p-2 text-[var(--mopo-muted)] hover:text-white transition-colors" aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}>
               <Bell className="h-5 w-5" />
-              <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--mopo-primary)] text-[10px] font-bold text-white">3</span>
+              {unreadCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--mopo-primary)] px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </Link>
 
             {user && (

@@ -403,7 +403,13 @@ public class SupercutService {
     @Transactional
     public void deleteSupercut(Long id) {
         Supercut supercut = supercutRepository.findById(id).orElse(null);
-        if (supercut != null && supercut.getProcessedVideoUrl() != null) {
+        if (supercut == null) {
+            // BR-6: deleting a missing supercut used to throw
+            // EmptyResultDataAccessException from deleteById, which the
+            // controller turned into a 500. A missing id is a 404.
+            throw new IllegalArgumentException("Supercut not found: " + id);
+        }
+        if (supercut.getProcessedVideoUrl() != null) {
             try {
                 Files.deleteIfExists(Path.of(supercut.getProcessedVideoUrl()));
             } catch (IOException e) {
@@ -411,6 +417,12 @@ public class SupercutService {
             }
         }
         supercutRepository.deleteById(id);
+        // BR-6: verify the row is actually gone — a silent no-op delete
+        // must surface as an error, never as a false 200 "deleted".
+        supercutRepository.flush();
+        if (supercutRepository.existsById(id)) {
+            throw new IllegalStateException("Failed to delete supercut: " + id);
+        }
     }
 
     public boolean isFFmpegAvailable() {

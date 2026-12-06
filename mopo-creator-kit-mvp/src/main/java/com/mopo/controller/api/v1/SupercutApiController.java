@@ -5,6 +5,7 @@ import com.mopo.dto.api.SupercutDto;
 import com.mopo.entity.ClipSuggestion;
 import com.mopo.entity.Promotion;
 import com.mopo.entity.Supercut;
+import com.mopo.entity.SupercutStatus;
 import com.mopo.entity.User;
 import com.mopo.repository.PromotionRepository;
 import com.mopo.repository.UserRepository;
@@ -103,7 +104,16 @@ public class SupercutApiController {
             Supercut supercut = supercutService.createSupercut(request.getTitle(), videoUrl, startTime, endTime, promotion);
             Supercut processed = supercutService.processSupercut(supercut.getId());
 
-            return ResponseEntity.ok(ApiResponse.ok(SupercutDto.from(processed), "Supercut created and processed."));
+            // CO-10 root cause: the message claimed success even when
+            // processing FAILED (e.g. yt-dlp missing, so YouTube clips can
+            // never process). Report the actual outcome so API callers and
+            // the frontend don't have to second-guess the message.
+            String message = processed.getStatus() == SupercutStatus.FAILED
+                    ? "Supercut created, but processing failed"
+                            + (processed.getErrorMessage() != null
+                                    ? ": " + processed.getErrorMessage() : ".")
+                    : "Supercut created and processed.";
+            return ResponseEntity.ok(ApiResponse.ok(SupercutDto.from(processed), message));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to create supercut: " + e.getMessage()));
@@ -138,6 +148,10 @@ public class SupercutApiController {
         try {
             supercutService.deleteSupercut(id);
             return ResponseEntity.ok(ApiResponse.ok(null, "Supercut deleted successfully."));
+        } catch (IllegalArgumentException e) {
+            // BR-6: missing supercut is a 404, not a 500.
+            return ResponseEntity.status(404)
+                    .body(ApiResponse.error("Supercut not found: " + id));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
                     .body(ApiResponse.error("Failed to delete supercut: " + e.getMessage()));

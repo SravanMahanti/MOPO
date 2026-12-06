@@ -9,7 +9,7 @@ import {
   Sparkles, ArrowLeft, Send, Film, Lightbulb,
 } from "lucide-react";
 import { api } from "@/lib/api";
-import type { ApiResponse, Promotion } from "@/lib/types";
+import type { ApiResponse, Promotion, Supercut } from "@/lib/types";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -45,16 +45,32 @@ export default function CreateSupercutPage() {
     onSuccess: (data) => setSuggestions(data.data ?? []),
   });
 
+  const [createFailed, setCreateFailed] = useState<{ id?: number; reason: string } | null>(null);
+
   const createMutation = useMutation({
     mutationFn: () =>
-      api.post<ApiResponse<any>>("/api/v1/supercuts", {
+      api.post<ApiResponse<Supercut>>("/api/v1/supercuts", {
         title,
         sourceVideoUrl: videoUrl,
         startTimeSeconds: startTime ? Number(startTime) : undefined,
         endTimeSeconds: endTime ? Number(endTime) : undefined,
         promotionId: promotionId ? Number(promotionId) : undefined,
       }),
-    onSuccess: () => router.push("/b2b/supercuts"),
+    // The backend answers "Supercut created and processed." even when
+    // processing FAILED (yt-dlp missing) — never trust that message.
+    // Judge by the returned status instead: only a non-FAILED clip
+    // redirects to the list; a FAILED one stays here with its reason.
+    onSuccess: (res) => {
+      const created = res?.data;
+      if (created?.status === "FAILED") {
+        setCreateFailed({
+          id: created.id,
+          reason: created.errorMessage ?? "Processing failed with no reason given.",
+        });
+        return;
+      }
+      router.push("/b2b/supercuts");
+    },
   });
 
   const promotions = promotionsData?.data ?? [];
@@ -82,7 +98,7 @@ export default function CreateSupercutPage() {
             <Scissors className="mr-2 inline h-8 w-8 text-[var(--mopo-primary)]" />
             Create Smart Clip
           </h1>
-          <p className="mt-2 text-[var(--mopo-text-secondary)]">Generate AI-powered clips from your video content in 3 simple steps.</p>
+          <p className="mt-2 text-[var(--mopo-text-secondary)]">Generate AI-powered clips from your video content in 2 simple steps.</p>
         </div>
       </motion.div>
 
@@ -97,7 +113,7 @@ export default function CreateSupercutPage() {
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-[var(--mopo-accent)]">Step 1</div>
-                <div className="text-xs text-[var(--mopo-muted)]">of 3</div>
+                <div className="text-xs text-[var(--mopo-muted)]">of 2</div>
               </div>
             </div>
           </CardHeader>
@@ -173,6 +189,22 @@ export default function CreateSupercutPage() {
             </div>
 
             {/* Actions & Errors */}
+            {createFailed && (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
+                <p className="text-sm font-medium text-red-400">
+                  Smart clip created, but processing failed — it was not processed successfully.
+                </p>
+                <p className="mt-1 text-sm text-red-300/90">{createFailed.reason}</p>
+                {createFailed.id != null && (
+                  <Link
+                    href={`/b2b/supercuts/${createFailed.id}`}
+                    className="mt-2 inline-block text-sm font-medium text-[var(--mopo-primary)] hover:underline"
+                  >
+                    View the failed clip to reprocess it →
+                  </Link>
+                )}
+              </div>
+            )}
             {(createMutation.isError || analyzeMutation.isError) && (
               <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
                 <p className="text-sm text-red-400">
@@ -220,7 +252,7 @@ export default function CreateSupercutPage() {
                 </div>
                 <div className="text-right">
                   <div className="text-2xl font-bold text-[var(--mopo-accent)]">Step 2</div>
-                  <div className="text-xs text-[var(--mopo-muted)]">of 3</div>
+                  <div className="text-xs text-[var(--mopo-muted)]">of 2</div>
                 </div>
               </div>
             </CardHeader>

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import {
   TrendingUp, Shield, MessageSquare, Search, BarChart3,
-  ArrowRight, Film, Eye, DollarSign, Sparkles,
+  ArrowRight, Film, Eye, Megaphone, Sparkles,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import type { ApiResponse, Movie } from "@/lib/types";
@@ -48,7 +48,7 @@ const modules = [
 ];
 
 export default function AnalyticsPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["analytics-overview"],
     queryFn: () => api.get<ApiResponse<any>>("/api/v1/analytics/dashboard"),
   });
@@ -72,18 +72,30 @@ export default function AnalyticsPage() {
         </p>
       </motion.div>
 
-      {/* Summary Stats */}
+      {/* Summary Stats — real dashboard figures only. The backend has no
+          revenue figure and no moviesTracked field (it is movieCount);
+          unavailable figures show "—", never $0. */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-36 rounded-[var(--radius-lg)]" />
           ))}
         </div>
+      ) : isError ? (
+        <div className="rounded-[var(--radius-lg)] border border-red-500/30 bg-red-500/10 p-4">
+          <p className="text-sm font-medium text-red-400">
+            Analytics figures couldn&apos;t be loaded: {(error as Error)?.message ?? "Unknown error"}
+          </p>
+          <p className="mt-1 text-xs text-[var(--mopo-muted)]">
+            Analytics is a Pro feature — free studios see this instead of $0 figures.
+          </p>
+        </div>
       ) : (
-        <motion.div variants={item} className="grid gap-4 sm:grid-cols-3">
-          <StatCard icon={Eye} label="Total Views" value={stats?.totalViews?.toLocaleString() ?? "0"} iconColor="#3b82f6" />
-          <StatCard icon={DollarSign} label="Total Revenue" value={`$${(stats?.revenue ?? 0).toLocaleString()}`} iconColor="#10b981" />
-          <StatCard icon={Film} label="Movies Tracked" value={stats?.moviesTracked ?? 0} iconColor="var(--mopo-accent)" />
+        <motion.div variants={item} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard icon={Eye} label="Total Views" value={stats?.totalViews?.toLocaleString() ?? "—"} iconColor="#3b82f6" />
+          <StatCard icon={Megaphone} label="Total Promotions" value={stats?.totalPromotions?.toLocaleString() ?? "—"} iconColor="var(--mopo-accent)" />
+          <StatCard icon={TrendingUp} label="Engagement Rate" value={stats?.engagementRate != null ? `${stats.engagementRate}%` : "—"} iconColor="#10b981" />
+          <StatCard icon={Film} label="Movies Tracked" value={stats?.movieCount?.toLocaleString() ?? "—"} iconColor="var(--mopo-accent)" />
         </motion.div>
       )}
 

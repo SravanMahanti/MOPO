@@ -38,8 +38,26 @@ interface Comment {
   commentText: string;
   userName: string;
   createdAt: string;
-  likeCount: number;
   spoiler?: boolean;
+}
+
+// CO-5 — the trailer iframe needs an /embed/ URL. The old code only did
+// trailerUrl.replace("watch?v=", "embed/"), which breaks youtu.be/<id> and
+// youtube.com/shorts/<id> links (the iframe then loads a watch/shorts page,
+// not a player). The Videos & interviews section is unaffected: it embeds
+// from the backend-extracted youtubeKey, and the backend's
+// YoutubeKeyExtractor already handles all of these forms.
+function toYouTubeEmbedUrl(url: string): string | null {
+  const u = url.trim();
+  let key: string | null = null;
+  const vMatch = u.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+  if (vMatch) {
+    key = vMatch[1];
+  } else {
+    const m = u.match(/(?:youtu\.be\/|\/shorts\/|\/embed\/|\/live\/|\/v\/)([a-zA-Z0-9_-]{11})/);
+    if (m) key = m[1];
+  }
+  return key ? `https://www.youtube.com/embed/${key}` : null;
 }
 
 // Shape of GET /api/v1/movies/:id. The backend returns a detail bundle,
@@ -72,9 +90,10 @@ function StarRating({
   interactive?: boolean;
 }) {
   const [hover, setHover] = useState(0);
+  // CO-4 — ten stars for the 1–10 scale (smaller stars so ten fit).
   return (
-    <div className="flex gap-1">
-      {[1, 2, 3, 4, 5].map((star) => (
+    <div className="flex flex-wrap items-center gap-1">
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((star) => (
         <button
           key={star}
           type="button"
@@ -83,9 +102,10 @@ function StarRating({
           onMouseEnter={() => interactive && setHover(star)}
           onMouseLeave={() => interactive && setHover(0)}
           className={interactive ? "cursor-pointer" : "cursor-default"}
+          aria-label={`Rate ${star} out of 10`}
         >
           <Star
-            className={`h-5 w-5 transition-colors ${
+            className={`h-4 w-4 transition-colors ${
               star <= (hover || rating)
                 ? "fill-[var(--mopo-accent)] text-[var(--mopo-accent)]"
                 : "text-[var(--mopo-muted)]/40"
@@ -93,6 +113,11 @@ function StarRating({
           />
         </button>
       ))}
+      {interactive && rating > 0 && (
+        <span className="ml-2 text-sm font-semibold text-[var(--mopo-accent)]">
+          {rating}/10
+        </span>
+      )}
     </div>
   );
 }
@@ -196,8 +221,8 @@ export default function MovieDetailPage() {
 
   const reviewMutation = useMutation({
     // Singular /review (not /reviews — that endpoint does not exist).
-    // Rating is 1–10 server-side; the 5-star form posts 1–5, which the
-    // backend accepts. The spoiler flag rides along (IMDb small core).
+    // Rating is 1–10 server-side (CO-4: the form now posts 1–10, matching
+    // the backend validation); the old 5-star form posted 1–5.
     mutationFn: () =>
       api.post(`/api/v1/movies/${id}/review`, {
         rating: reviewRating,
@@ -411,21 +436,35 @@ export default function MovieDetailPage() {
           neither a producer row nor TMDB figures exist. */}
       <BoxOfficeStrip movieId={id} />
 
-      {/* Trailer */}
+      {/* Trailer — CO-5: embed URL is parsed (watch / youtu.be / shorts /
+          embed / live / v), so short and Shorts links play inline instead
+          of loading a non-embed page in the iframe. An unparseable URL
+          falls back to a plain "Watch on YouTube" link. */}
       {movie.trailerUrl && (
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
             <Play className="h-5 w-5 text-[var(--mopo-primary)]" /> Trailer
           </h2>
-          <div className="relative aspect-video rounded-[var(--radius-xl)] overflow-hidden border border-[var(--mopo-border)]">
-            <iframe
-              src={movie.trailerUrl.replace("watch?v=", "embed/")}
-              title={`${movie.title} Trailer`}
-              className="h-full w-full"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
-          </div>
+          {toYouTubeEmbedUrl(movie.trailerUrl) ? (
+            <div className="relative aspect-video rounded-[var(--radius-xl)] overflow-hidden border border-[var(--mopo-border)]">
+              <iframe
+                src={toYouTubeEmbedUrl(movie.trailerUrl) as string}
+                title={`${movie.title} Trailer`}
+                className="h-full w-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
+          ) : (
+            <a
+              href={movie.trailerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--mopo-primary)] px-5 py-2.5 text-sm font-semibold text-white"
+            >
+              <Play className="h-4 w-4" /> Watch Trailer on YouTube
+            </a>
+          )}
         </motion.div>
       )}
 
@@ -479,7 +518,7 @@ export default function MovieDetailPage() {
             <div className="rounded-[var(--radius-lg)] border border-[var(--mopo-border)] p-5 bg-[var(--mopo-input-bg)]/40 hover:bg-[var(--mopo-input-bg)]/60 transition-colors">
               <h3 className="text-sm font-bold mb-4">Share Your Thoughts</h3>
               <div className="mb-4">
-                <label className="text-xs font-medium text-[var(--mopo-text-secondary)] block mb-2">Your Rating</label>
+                <label className="text-xs font-medium text-[var(--mopo-text-secondary)] block mb-2">Your Rating (1–10)</label>
                 <StarRating rating={reviewRating} onRate={setReviewRating} interactive />
               </div>
               <textarea
@@ -713,12 +752,13 @@ export default function MovieDetailPage() {
                             </p>
                           </>
                         )}
-                        <motion.button
-                          whileHover={{ scale: 1.05 }}
-                          className="flex items-center gap-1 mt-2 text-xs text-[var(--mopo-muted)] hover:text-[var(--mopo-primary)] transition-colors"
-                        >
-                          <ThumbsUp className="h-3 w-3" /> {comment.likeCount}
-                        </motion.button>
+                        {/* BR-10 — the comment "like" button had no handler
+                            and no backend to call: there is no comment-like
+                            or comment-helpful endpoint (the helpful-vote
+                            mechanism, POST /reviews/{id}/helpful, is for
+                            reviews only, and the detail bundle never returns
+                            a comment likeCount). Removed instead of wired to
+                            a mechanism that does not exist for comments. */}
                       </div>
                     </motion.div>
                   );

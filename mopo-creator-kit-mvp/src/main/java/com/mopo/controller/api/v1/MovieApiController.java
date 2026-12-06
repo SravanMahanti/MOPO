@@ -61,11 +61,17 @@ public class MovieApiController {
         try {
             Specification<Movie> spec = MovieSpecifications.withFilters(q, genre, language);
 
+            // BR-2/BR-3: every sort needs a deterministic tiebreaker (id) or
+            // pages overlap on ties; "newest" must put NULL releaseDates LAST
+            // (Postgres DESC puts NULLs first, so the newest list was full of
+            // dateless movies with no releaseDate/posterUrl).
             Sort sortOrder = switch (sort) {
-                case "newest" -> Sort.by(Sort.Direction.DESC, "releaseDate");
-                case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating");
-                case "title" -> Sort.by(Sort.Direction.ASC, "title");
-                default -> Sort.by(Sort.Direction.DESC, "popularity");
+                case "newest" -> Sort.by(
+                        Sort.Order.desc("releaseDate").with(Sort.NullHandling.NULLS_LAST),
+                        Sort.Order.desc("id"));
+                case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating", "id");
+                case "title" -> Sort.by(Sort.Direction.ASC, "title", "id");
+                default -> Sort.by(Sort.Direction.DESC, "popularity", "id");
             };
 
             Pageable pageable = PageRequest.of(page, Math.min(size, 36), sortOrder);

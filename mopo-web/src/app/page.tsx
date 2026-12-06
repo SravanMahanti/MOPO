@@ -10,7 +10,9 @@ import { PromotionsFeed } from "@/components/promotions-feed";
 import { MostPopularRail } from "@/components/most-popular-rail";
 import { LiveEventsSection } from "@/components/live-events-section";
 import { fetchHeroMovie, fetchTeluguBuckets, formatReleaseDate, type TeluguBuckets } from "@/lib/telugu-movies";
-import type { Movie } from "@/lib/types";
+import type { Movie, ApiResponse } from "@/lib/types";
+import { api } from "@/lib/api";
+import { useAuthStore } from "@/stores/auth-store";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /* ------------------------------------------------------------------ */
@@ -104,7 +106,36 @@ export default function HomePage() {
   const [heroSource, setHeroSource] = useState<"latest" | "recent" | "showcase">("latest");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  // Persisted watchlist state, not local-only: the bell adds the movie to
+  // the signed-in user's watchlist (POST /api/v1/social/movies/{id}/
+  // watchlist), which is the closest real persisted reminder the backend
+  // has — there is no reminders endpoint. The set is loaded from the
+  // server so it survives reloads.
   const [reminded, setReminded] = useState<Set<number>>(new Set());
+  const [remindBusy, setRemindBusy] = useState<Set<number>>(new Set());
+  const [remindNotice, setRemindNotice] = useState<string | null>(null);
+  const { isAuthenticated } = useAuthStore();
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setReminded(new Set());
+      return;
+    }
+    let cancelled = false;
+    api
+      .get<ApiResponse<Movie[]>>("/api/v1/social/watchlist")
+      .then((res) => {
+        if (!cancelled && res?.data) {
+          setReminded(new Set(res.data.map((m) => m.id)));
+        }
+      })
+      .catch(() => {
+        // Watchlist unavailable — the bell falls back to an error note.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,13 +181,42 @@ export default function HomePage() {
     return () => clearTimeout(t);
   }, [heroSlides.length, heroPaused, heroIndex]);
 
-  const toggleRemind = (id: number) => {
-    setReminded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleRemind = async (id: number, title: string) => {
+    // Public pages never bounce an anonymous visitor to login, so the
+    // bell explains instead of redirecting when there is no session.
+    if (!isAuthenticated) {
+      setRemindNotice(`Sign in to save a reminder for “${title}”.`);
+      return;
+    }
+    if (remindBusy.has(id)) return;
+    setRemindBusy((prev) => new Set(prev).add(id));
+    try {
+      const res = await api.post<ApiResponse<{ inWatchlist: boolean }>>(
+        `/api/v1/social/movies/${id}/watchlist`
+      );
+      const inWatchlist = res?.data?.inWatchlist;
+      setReminded((prev) => {
+        const next = new Set(prev);
+        if (inWatchlist === false) next.delete(id);
+        else if (inWatchlist === true) next.add(id);
+        return next;
+      });
+      setRemindNotice(
+        inWatchlist === false
+          ? `Removed “${title}” from your watchlist.`
+          : `“${title}” is in your watchlist — you'll find it under My Movies.`
+      );
+    } catch (e) {
+      setRemindNotice(
+        `Couldn't save that reminder: ${(e as Error)?.message ?? "please try again."}`
+      );
+    } finally {
+      setRemindBusy((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+    }
   };
 
   const hero = heroSlides[heroIndex] ?? null;
@@ -392,6 +452,11 @@ export default function HomePage() {
                   <h3 className="font-display text-xl font-extrabold md:text-2xl">Upcoming</h3>
                   <span className="text-xs font-medium uppercase tracking-wide text-[#A8A29A]">Releasing soon</span>
                 </div>
+                {remindNotice && (
+                  <p role="status" className="mt-3 rounded-lg border border-[#E8B84B]/40 bg-[#E8B84B]/10 px-3 py-2 text-xs text-[#F5F1E8]">
+                    {remindNotice}
+                  </p>
+                )}
                 <div className="mt-4">
                   {loading ? (
                     <MovieRowSkeleton count={4} />
@@ -405,9 +470,11 @@ export default function HomePage() {
                           />
                           <button
                             type="button"
-                            onClick={() => toggleRemind(m.id)}
-                            aria-label={reminded.has(m.id) ? `Remind me off for ${m.title}` : `Remind me about ${m.title}`}
+                            onClick={() => void toggleRemind(m.id, m.title)}
+                            disabled={remindBusy.has(m.id)}
+                            aria-label={reminded.has(m.id) ? `Remove ${m.title} from your watchlist` : `Save ${m.title} to your watchlist as a reminder`}
                             aria-pressed={reminded.has(m.id)}
+                            title={reminded.has(m.id) ? "In your watchlist" : "Save to watchlist"}
                             className={`absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full backdrop-blur transition-colors ${
                               reminded.has(m.id)
                                 ? "bg-[#E8B84B] text-black"
@@ -422,7 +489,7 @@ export default function HomePage() {
                           </button>
                           {reminded.has(m.id) && (
                             <span className="absolute left-2 top-2 rounded-full bg-[#E8B84B] px-2 py-0.5 text-[11px] font-semibold text-black">
-                              Reminded ✓
+                              In watchlist ✓
                             </span>
                           )}
                         </div>

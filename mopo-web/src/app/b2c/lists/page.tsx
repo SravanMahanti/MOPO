@@ -10,6 +10,8 @@ import {
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { ApiResponse, PagedResponse } from "@/lib/types";
+import { useAuthStore } from "@/stores/auth-store";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +30,18 @@ interface ListItem {
   isPublic: boolean;
   likedByCurrentUser?: boolean;
   createdAt?: string;
+}
+
+// The lists endpoints return a bare array in ApiResponse.data, not a
+// PagedResponse — reading `.items` always yielded [], so "My Lists" (and
+// Trending) looked empty even when lists existed. Unwrap either shape
+// (same helper as the community page).
+function apiList<T>(data: unknown): T[] {
+  if (Array.isArray(data)) return data as T[];
+  if (data && typeof data === "object" && "items" in data && Array.isArray((data as { items: T[] }).items)) {
+    return (data as { items: T[] }).items;
+  }
+  return [];
 }
 
 const container = {
@@ -123,6 +137,7 @@ function ListCard({ list, onLikeToggle }: { list: ListItem; onLikeToggle: (id: n
 
 export default function ListsPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const user = useAuthStore((s) => s.user);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [listTitle, setListTitle] = useState("");
   const [listDescription, setListDescription] = useState("");
@@ -188,9 +203,9 @@ export default function ListsPage() {
     },
   });
 
-  const trendingLists = trendingData?.data?.items ?? [];
-  const myLists = myListsData?.data?.items ?? [];
-  const searchResults = searchData?.data?.items ?? [];
+  const trendingLists = apiList<ListItem>(trendingData?.data);
+  const myLists = apiList<ListItem>(myListsData?.data);
+  const searchResults = apiList<ListItem>(searchData?.data);
 
   const displayLists = searchQuery ? searchResults : trendingLists;
   const isLoading = searchQuery ? searchLoading : trendingLoading;
@@ -268,8 +283,11 @@ export default function ListsPage() {
         </motion.div>
       )}
 
-      {/* My Lists */}
-      {!searchQuery && myLists.length > 0 && (
+      {/* My Lists — CO-7: previously the whole section was hidden when the
+          user had no lists (`myLists.length > 0 && ...`), so a new user saw
+          a blank gap with no way forward. It now always renders, with a
+          proper empty state and a create-list CTA. */}
+      {!searchQuery && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -284,6 +302,17 @@ export default function ListsPage() {
                 <Skeleton key={i} className="aspect-video rounded-lg" />
               ))}
             </div>
+          ) : myLists.length === 0 ? (
+            <EmptyState
+              icon={Film}
+              title="You haven't created any lists yet"
+              description="Gather your favourite movies into a list and share it with the community."
+              action={
+                user
+                  ? { label: "Create your first list", onClick: () => setShowCreateModal(true) }
+                  : undefined
+              }
+            />
           ) : (
             <motion.div
               variants={container}
@@ -299,6 +328,14 @@ export default function ListsPage() {
                 />
               ))}
             </motion.div>
+          )}
+          {!user && !myListsLoading && (
+            <p className="mt-4 text-center text-sm text-[var(--mopo-text-secondary)]">
+              <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
+                Sign in
+              </Link>{" "}
+              to create and save your own lists.
+            </p>
           )}
         </motion.div>
       )}

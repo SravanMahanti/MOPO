@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import {
   Eye, DollarSign, Megaphone, ShieldAlert, Sparkles,
-  TrendingUp, ArrowRight, AlertTriangle, Film, Clock,
+  TrendingUp, ArrowRight, AlertTriangle, Film,
   Scissors, Brain, Calendar, Dna, FileText, ShieldCheck,
   MessageSquare, BarChart3,
 } from "lucide-react";
@@ -36,12 +36,28 @@ const aiTools = [
 export default function DashboardPage() {
   const { user } = useAuthStore();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error } = useQuery({
     queryKey: ["b2b-dashboard"],
     queryFn: () => api.get<ApiResponse<any>>("/api/v1/analytics/dashboard"),
   });
 
+  // Real campaigns list — the dashboard endpoint has no recentCampaigns
+  // field, so the panel below reads the studio's own campaign list.
+  const { data: campaignsData, isLoading: campaignsLoading } = useQuery({
+    queryKey: ["b2b-campaigns"],
+    queryFn: () => api.get<ApiResponse<any[]>>("/api/v1/b2b/campaigns"),
+  });
+
   const dashboard = data?.data;
+  // The backend dashboard returns ONLY totalViews, totalPromotions,
+  // engagementRate, movieCount (+ selectedMovieId, boxOfficeAnalytics,
+  // piracyStats, movieTalkSummary). There is no revenue, no per-period
+  // trend, and no activePromotions/piracyAlerts count — so no revenue
+  // card, no trend percentages, and no invented numbers anywhere below.
+  const piracyStats = dashboard?.piracyStats as
+    | { totalReports?: number; activeReports?: number }
+    | undefined;
+  const recentCampaigns = campaignsData?.data ?? [];
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
@@ -62,42 +78,48 @@ export default function DashboardPage() {
         </Link>
       </motion.div>
 
-      {/* KPI Cards */}
+      {/* KPI Cards — real dashboard figures only, no trend percentages:
+          the backend reports no per-period comparison. */}
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-40 rounded-[var(--radius-lg)]" />
           ))}
         </div>
+      ) : isError ? (
+        <div className="rounded-[var(--radius-lg)] border border-red-500/30 bg-red-500/10 p-4">
+          <p className="text-sm font-medium text-red-400">
+            Dashboard figures couldn&apos;t be loaded: {(error as Error)?.message ?? "Unknown error"}
+          </p>
+          <p className="mt-1 text-xs text-[var(--mopo-muted)]">
+            Analytics is a Pro feature — free studios see this instead of $0 figures.
+          </p>
+        </div>
       ) : (
         <motion.div variants={item} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             icon={Eye}
             label="Total Views"
-            value={dashboard?.totalViews?.toLocaleString() ?? "0"}
-            trend={{ value: dashboard?.viewsTrend ?? 12, label: "vs last month" }}
+            value={dashboard?.totalViews?.toLocaleString() ?? "—"}
             iconColor="#3b82f6"
           />
           <StatCard
-            icon={DollarSign}
-            label="Revenue"
-            value={`$${(dashboard?.revenue ?? 0).toLocaleString()}`}
-            trend={{ value: dashboard?.revenueTrend ?? 8, label: "vs last month" }}
-            iconColor="#10b981"
-          />
-          <StatCard
             icon={Megaphone}
-            label="Active Promotions"
-            value={dashboard?.activePromotions ?? 0}
-            trend={{ value: dashboard?.promotionsTrend ?? 5, label: "vs last month" }}
+            label="Total Promotions"
+            value={dashboard?.totalPromotions?.toLocaleString() ?? "—"}
             iconColor="var(--mopo-accent)"
           />
           <StatCard
-            icon={ShieldAlert}
-            label="Piracy Alerts"
-            value={dashboard?.piracyAlerts ?? 0}
-            trend={{ value: dashboard?.piracyTrend ?? -3, label: "vs last month" }}
-            iconColor="#ef4444"
+            icon={TrendingUp}
+            label="Engagement Rate"
+            value={dashboard?.engagementRate != null ? `${dashboard.engagementRate}%` : "—"}
+            iconColor="#10b981"
+          />
+          <StatCard
+            icon={Film}
+            label="Movies Tracked"
+            value={dashboard?.movieCount?.toLocaleString() ?? "—"}
+            iconColor="#8b5cf6"
           />
         </motion.div>
       )}
@@ -134,9 +156,9 @@ export default function DashboardPage() {
         </div>
       </motion.div>
 
-      {/* Bottom Row: Recent Campaigns + Piracy Alerts */}
+      {/* Bottom Row: Recent Campaigns + Piracy Reports */}
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Recent Campaigns */}
+        {/* Recent Campaigns — real list from /api/v1/b2b/campaigns. */}
         <motion.div variants={item}>
           <Card>
             <CardHeader className="flex-row items-center justify-between">
@@ -149,16 +171,16 @@ export default function DashboardPage() {
               </Link>
             </CardHeader>
             <CardContent>
-              {isLoading ? (
+              {campaignsLoading ? (
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {(dashboard?.recentCampaigns ?? []).length === 0 && (
+                  {recentCampaigns.length === 0 && (
                     <p className="text-sm text-[var(--mopo-muted)] py-8 text-center">No campaigns yet</p>
                   )}
-                  {(dashboard?.recentCampaigns ?? []).slice(0, 5).map((c: any, i: number) => (
+                  {recentCampaigns.slice(0, 5).map((c: any, i: number) => (
                     <Link key={c.id ?? i} href={`/b2b/campaigns/${c.id}`} className="block">
                       <div className="flex items-center justify-between rounded-lg border border-[var(--mopo-border)]/50 p-3 transition-colors hover:bg-white/5">
                         <div>
@@ -177,13 +199,15 @@ export default function DashboardPage() {
           </Card>
         </motion.div>
 
-        {/* Recent Piracy Alerts */}
+        {/* Piracy Reports — real counts from dashboard.piracyStats for the
+            selected (first tracked) movie. No per-alert list exists on the
+            dashboard endpoint, so counts only — never invented rows. */}
         <motion.div variants={item}>
           <Card>
             <CardHeader className="flex-row items-center justify-between">
               <CardTitle className="flex items-center gap-2">
                 <ShieldAlert className="h-5 w-5 text-red-400" />
-                Piracy Alerts
+                Piracy Reports
               </CardTitle>
               <Link href="/b2b/analytics/piracy">
                 <Button variant="ghost" size="sm">View All <ArrowRight className="ml-1 h-3 w-3" /></Button>
@@ -194,32 +218,37 @@ export default function DashboardPage() {
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}
                 </div>
+              ) : isError ? (
+                <p className="text-sm text-[var(--mopo-muted)] py-8 text-center">
+                  Piracy figures unavailable — dashboard failed to load.
+                </p>
+              ) : piracyStats == null ? (
+                <p className="text-sm text-[var(--mopo-muted)] py-8 text-center">
+                  No piracy data yet — track a movie to see reports here.
+                </p>
               ) : (
                 <div className="space-y-3">
-                  {(dashboard?.recentPiracyAlerts ?? []).length === 0 && (
-                    <p className="text-sm text-[var(--mopo-muted)] py-8 text-center">No piracy alerts</p>
-                  )}
-                  {(dashboard?.recentPiracyAlerts ?? []).slice(0, 5).map((a: any, i: number) => (
-                    <div key={a.id ?? i} className="flex items-center gap-3 rounded-lg border border-[var(--mopo-border)]/50 p-3">
-                      <AlertTriangle
-                        className="h-5 w-5 shrink-0"
-                        style={{
-                          color: a.severity === "HIGH" ? "#ef4444" : a.severity === "MEDIUM" ? "#f59e0b" : "#6b7280",
-                        }}
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-[var(--mopo-text-primary)] truncate">{a.website ?? a.source}</p>
-                        <p className="text-xs text-[var(--mopo-muted)]">{a.type ?? "Unauthorized stream"}</p>
-                      </div>
-                      <Badge variant={a.severity === "HIGH" ? "danger" : a.severity === "MEDIUM" ? "warning" : "secondary"}>
-                        {a.severity}
-                      </Badge>
-                      <div className="flex items-center gap-1 text-xs text-[var(--mopo-muted)]">
-                        <Clock className="h-3 w-3" />
-                        {a.detectedAt ?? "Recently"}
-                      </div>
+                  <div className="flex items-center justify-between rounded-lg border border-[var(--mopo-border)]/50 p-3">
+                    <div className="flex items-center gap-3">
+                      <AlertTriangle className="h-5 w-5 shrink-0 text-red-400" />
+                      <p className="text-sm font-medium text-[var(--mopo-text-primary)]">Active reports</p>
                     </div>
-                  ))}
+                    <span className="text-lg font-bold text-[var(--mopo-text-primary)]">
+                      {piracyStats.activeReports ?? "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg border border-[var(--mopo-border)]/50 p-3">
+                    <div className="flex items-center gap-3">
+                      <ShieldAlert className="h-5 w-5 shrink-0 text-[var(--mopo-muted)]" />
+                      <p className="text-sm font-medium text-[var(--mopo-text-primary)]">Total reports</p>
+                    </div>
+                    <span className="text-lg font-bold text-[var(--mopo-text-primary)]">
+                      {piracyStats.totalReports ?? "—"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[var(--mopo-muted)]">
+                    Reports for your first tracked movie. Open Piracy Detection for the full per-movie breakdown.
+                  </p>
                 </div>
               )}
             </CardContent>

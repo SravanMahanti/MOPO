@@ -42,7 +42,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(convertToDto(list, userId)));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("LIST_CREATE_ERROR", e.getMessage())
+                    ApiResponse.error("LIST_CREATE_ERROR", safeMessage(e))
             );
         }
     }
@@ -59,7 +59,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(convertToDto(list, userId)));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("LIST_GET_ERROR", e.getMessage())
+                    ApiResponse.error("LIST_GET_ERROR", safeMessage(e))
             );
         }
     }
@@ -79,7 +79,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(convertToDto(list, userId)));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("LIST_UPDATE_ERROR", e.getMessage())
+                    ApiResponse.error("LIST_UPDATE_ERROR", safeMessage(e))
             );
         }
     }
@@ -96,7 +96,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(null, "List deleted successfully"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("LIST_DELETE_ERROR", e.getMessage())
+                    ApiResponse.error("LIST_DELETE_ERROR", safeMessage(e))
             );
         }
     }
@@ -117,7 +117,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(dto, "Movie added to list"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("ITEM_ADD_ERROR", e.getMessage())
+                    ApiResponse.error("ITEM_ADD_ERROR", safeMessage(e))
             );
         }
     }
@@ -135,7 +135,42 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(null, "Movie removed from list"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("ITEM_REMOVE_ERROR", e.getMessage())
+                    ApiResponse.error("ITEM_REMOVE_ERROR", safeMessage(e))
+            );
+        }
+    }
+
+    @PutMapping("/{id}/reorder")
+    @Operation(summary = "Reorder the movies in a list (owner only)")
+    public ResponseEntity<ApiResponse<Void>> reorderList(
+            @PathVariable Long id,
+            @RequestBody ReorderListRequest request,
+            Authentication authentication) {
+
+        try {
+            Long userId = extractUserId(authentication);
+            // BR-11: the service reorderItems existed but no controller
+            // exposed it, so the frontend's drag-and-drop reorder was
+            // unwired. Accepts either an ordered list of movie IDs
+            // ({movieIds: [...]}) or the frontend's {positions: {movieId:
+            // position}} map (sorted by position ascending).
+            List<Long> movieIdOrder;
+            if (request.getMovieIds() != null && !request.getMovieIds().isEmpty()) {
+                movieIdOrder = request.getMovieIds();
+            } else if (request.getPositions() != null && !request.getPositions().isEmpty()) {
+                movieIdOrder = request.getPositions().entrySet().stream()
+                        .sorted(java.util.Map.Entry.comparingByValue())
+                        .map(entry -> Long.valueOf(entry.getKey()))
+                        .collect(Collectors.toList());
+            } else {
+                return ResponseEntity.badRequest().body(
+                        ApiResponse.error("REORDER_ERROR", "movieIds or positions is required"));
+            }
+            movieListService.reorderItems(id, userId, movieIdOrder);
+            return ResponseEntity.ok(ApiResponse.ok(null, "List reordered"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(
+                    ApiResponse.error("REORDER_ERROR", safeMessage(e))
             );
         }
     }
@@ -153,7 +188,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(response));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("LIKE_TOGGLE_ERROR", e.getMessage())
+                    ApiResponse.error("LIKE_TOGGLE_ERROR", safeMessage(e))
             );
         }
     }
@@ -171,7 +206,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(dtos));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("MY_LISTS_ERROR", e.getMessage())
+                    ApiResponse.error("MY_LISTS_ERROR", safeMessage(e))
             );
         }
     }
@@ -197,7 +232,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(dtos));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("TRENDING_ERROR", e.getMessage())
+                    ApiResponse.error("TRENDING_ERROR", safeMessage(e))
             );
         }
     }
@@ -218,7 +253,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(dtos));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("USER_LISTS_ERROR", e.getMessage())
+                    ApiResponse.error("USER_LISTS_ERROR", safeMessage(e))
             );
         }
     }
@@ -243,7 +278,7 @@ public class MovieListApiController {
             return ResponseEntity.ok(ApiResponse.ok(dtos));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
-                    ApiResponse.error("SEARCH_ERROR", e.getMessage())
+                    ApiResponse.error("SEARCH_ERROR", safeMessage(e))
             );
         }
     }
@@ -277,6 +312,20 @@ public class MovieListApiController {
         }
 
         return dto;
+    }
+
+    /**
+     * BR-18: never return raw exception text to the client — a DB
+     * constraint violation (e.g. creating a list with no title) leaks raw
+     * SQL in the message. Our own IllegalArgumentExceptions carry safe,
+     * user-facing messages and may be returned; anything else gets a
+     * generic message.
+     */
+    private String safeMessage(Exception e) {
+        if (e instanceof IllegalArgumentException) {
+            return e.getMessage();
+        }
+        return "Request failed. Please try again.";
     }
 
     /**
@@ -338,6 +387,18 @@ public class MovieListApiController {
         public void setMovieId(Long movieId) { this.movieId = movieId; }
         public String getNote() { return note; }
         public void setNote(String note) { this.note = note; }
+    }
+
+    public static class ReorderListRequest {
+        // Either form may be supplied; movieIds wins when both are present.
+        private java.util.List<Long> movieIds;
+        // {movieId: position} — the shape the frontend drag-and-drop sends.
+        private java.util.Map<String, Integer> positions;
+
+        public java.util.List<Long> getMovieIds() { return movieIds; }
+        public void setMovieIds(java.util.List<Long> movieIds) { this.movieIds = movieIds; }
+        public java.util.Map<String, Integer> getPositions() { return positions; }
+        public void setPositions(java.util.Map<String, Integer> positions) { this.positions = positions; }
     }
 
     public static class LikeToggleResponse {

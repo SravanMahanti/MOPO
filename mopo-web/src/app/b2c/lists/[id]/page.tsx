@@ -9,8 +9,8 @@ import {
   Heart, Share2, Edit2, Trash2, Plus, Film, User, Eye,
   GripVertical, X, Check
 } from "lucide-react";
-import { api } from "@/lib/api";
-import type { ApiResponse } from "@/lib/types";
+import { api, publicGet } from "@/lib/api";
+import type { ApiResponse, Movie, PagedResponse } from "@/lib/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -66,6 +66,10 @@ export default function ListDetailPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [draggingId, setDraggingId] = useState<number | null>(null);
+  // BU-10 — add-movie picker state.
+  const [showAddMovies, setShowAddMovies] = useState(false);
+  const [addSearch, setAddSearch] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["list-detail", id],
@@ -100,12 +104,57 @@ export default function ListDetailPage() {
     },
   });
 
-  // Remove movie
+  // Remove movie — backend route is DELETE /lists/{id}/items/{movieId}.
   const removeMutation = useMutation({
     mutationFn: (movieId: number) =>
-      api.delete(`/api/v1/lists/${id}/movies/${movieId}`),
+      api.delete(`/api/v1/lists/${id}/items/${movieId}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["list-detail", id] }),
   });
+
+  // BU-10 — add a movie: POST /lists/{id}/items { movieId } (the endpoint
+  // works; the UI just never called it). Search is the public movie search.
+  const { data: addSearchData, isLoading: addSearchLoading } = useQuery({
+    queryKey: ["list-add-search", addSearch],
+    queryFn: () =>
+      publicGet<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
+        q: addSearch.trim(),
+        page: 0,
+        size: 8,
+        sort: "popular",
+      }),
+    enabled: showAddMovies && addSearch.trim().length > 0,
+  });
+  const addSearchResults = addSearchData?.data?.items ?? [];
+  const inListMovieIds = new Set((list?.movies ?? []).map((m) => m.movieId));
+
+  const addMovieMutation = useMutation({
+    mutationFn: (movieId: number) =>
+      api.post(`/api/v1/lists/${id}/items`, { movieId }),
+    onSuccess: () => {
+      setAddError(null);
+      queryClient.invalidateQueries({ queryKey: ["list-detail", id] });
+    },
+    onError: (e: Error) => setAddError(e.message || "Could not add that movie."),
+  });
+
+  // BR-11 — reorder endpoint exists now (PUT /lists/{id}/reorder, added
+  // in the same fix round), so drag-and-drop is wired: dropping a row
+  // onto another row moves the dragged movie to that position and
+  // persists the new order via the positions map.
+  const handleDrop = (targetId: number) => {
+    if (!isOwner || draggingId === null || draggingId === targetId || !list?.movies) return;
+    const items = [...list.movies];
+    const from = items.findIndex((m) => m.id === draggingId);
+    const to = items.findIndex((m) => m.id === targetId);
+    if (from === -1 || to === -1) return;
+    const [moved] = items.splice(from, 1);
+    items.splice(to, 0, moved);
+    const positions: Record<number, number> = {};
+    items.forEach((m, i) => {
+      positions[m.movieId] = i + 1;
+    });
+    reorderMutation.mutate(positions);
+  };
 
   // Reorder movies
   const reorderMutation = useMutation({
@@ -276,6 +325,15 @@ export default function ListDetailPage() {
                 </Button>
                 {isOwner && (
                   <Button
+                    onClick={() => setShowAddMovies((v) => !v)}
+                    className="gap-2"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {showAddMovies ? "Close" : "Add Movies"}
+                  </Button>
+                )}
+                {isOwner && (
+                  <Button
                     onClick={() => deleteMutation.mutate()}
                     variant="ghost"
                     className="text-red-400 hover:text-red-500 hover:bg-red-500/10 gap-2"
@@ -290,6 +348,85 @@ export default function ListDetailPage() {
           )}
         </div>
       </motion.div>
+
+      {/* BU-10 — Add-movie picker (owner only). Search the public movie
+          catalogue and POST each pick to /lists/{id}/items. */}
+      {isOwner && showAddMovies && (
+        <Card className="border-[var(--mopo-border)]">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Plus className="h-5 w-5 text-[var(--mopo-primary)]" /> Add Movies
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Input
+              placeholder="Search movies to add..."
+              value={addSearch}
+              onChange={(e) => setAddSearch(e.target.value)}
+              autoFocus
+            />
+            {addSearch.trim().length === 0 && (
+              <p className="text-sm text-[var(--mopo-muted)]">
+                Type a movie title above to search.
+              </p>
+            )}
+            {addSearchLoading && (
+              <p className="text-sm text-[var(--mopo-muted)]">Searching...</p>
+            )}
+            {!addSearchLoading && addSearch.trim().length > 0 && addSearchResults.length === 0 && (
+              <p className="text-sm text-[var(--mopo-muted)]">
+                No movies found for &ldquo;{addSearch.trim()}&rdquo;.
+              </p>
+            )}
+            {addSearchResults.map((movie) => {
+              const alreadyAdded = inListMovieIds.has(movie.id);
+              return (
+                <div
+                  key={movie.id}
+                  className="flex items-center gap-3 rounded-lg border border-[var(--mopo-border)] p-2"
+                >
+                  <div className="h-14 w-10 flex-shrink-0 overflow-hidden rounded bg-[var(--mopo-input-bg)] flex items-center justify-center">
+                    {movie.posterUrl ? (
+                      <img src={movie.posterUrl} alt={movie.title} className="h-full w-full object-cover" />
+                    ) : (
+                      <Film className="h-4 w-4 text-[var(--mopo-muted)]" />
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">{movie.title}</p>
+                    {movie.releaseDate && (
+                      <p className="text-xs text-[var(--mopo-text-secondary)]">
+                        {movie.releaseDate.slice(0, 4)}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={alreadyAdded || addMovieMutation.isPending}
+                    onClick={() => addMovieMutation.mutate(movie.id)}
+                    className="gap-1"
+                  >
+                    {alreadyAdded ? (
+                      <>
+                        <Check className="h-4 w-4" /> Added
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="h-4 w-4" /> Add
+                      </>
+                    )}
+                  </Button>
+                </div>
+              );
+            })}
+            {addError && (
+              <p className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+                {addError}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Movies */}
       {list.movies && list.movies.length > 0 ? (
@@ -306,6 +443,10 @@ export default function ListDetailPage() {
               draggable={Boolean(isOwner)}
               onDragStart={() => isOwner && setDraggingId(movie.id)}
               onDragEnd={() => isOwner && setDraggingId(null)}
+              onDragOver={(e) => {
+                if (isOwner) e.preventDefault();
+              }}
+              onDrop={() => isOwner && handleDrop(movie.id)}
               className={cn(
                 "group relative flex gap-4 p-4 rounded-lg border border-[var(--mopo-border)] hover:border-[var(--mopo-primary)]/50 transition-all",
                 draggingId === movie.id && "opacity-50"
@@ -377,7 +518,7 @@ export default function ListDetailPage() {
               {isOwner ? "Add movies to your list" : "This list is empty"}
             </p>
             {isOwner && (
-              <Button className="mt-4 gap-2">
+              <Button className="mt-4 gap-2" onClick={() => setShowAddMovies(true)}>
                 <Plus className="h-4 w-4" />
                 Add Movies
               </Button>

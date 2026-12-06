@@ -131,4 +131,11 @@ class SupercutServiceTest {
         assertTrue(supercutService.findById(supercut.getId()).isPresent());
         assertFalse(supercutService.findById(99999L).isPresent());
     }
+
+    @Test
+    void testDeleteSupercutMissingThrowsNotFound() {
+        // BR-6: deleting a supercut that does not exist is a not-found
+        // error (the controller maps it to 404), not a silent 200 or a 500.
+        assertThrows(IllegalArgumentException.class, () -> supercutService.deleteSupercut(99999L));
+    }
 }
