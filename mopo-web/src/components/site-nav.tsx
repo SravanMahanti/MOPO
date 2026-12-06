@@ -19,7 +19,7 @@ export function SiteNav() {
   const [query, setQuery] = useState("");
   const router = useRouter();
   const pathname = usePathname();
-  const { user, isAuthenticated } = useAuthStore();
+  const { user, isAuthenticated, hydrated } = useAuthStore();
 
   useEffect(() => {
     void rehydrateSession();
@@ -81,7 +81,16 @@ export function SiteNav() {
             For Studios
           </Link>
 
-          {isAuthenticated && user ? (
+          {/* N5: until hydration finishes the session state is unknown —
+              never show "Sign in" to a signed-in visitor while /auth/me is
+              still in flight (cold backend: minutes). A neutral pill
+              holds the space instead. */}
+          {!hydrated ? (
+            <span
+              aria-hidden="true"
+              className="hidden h-9 w-20 rounded-full bg-[#1A1A1A] sm:block"
+            />
+          ) : isAuthenticated && user ? (
             <>
               <Link
                 href={homeHref}
@@ -142,7 +151,7 @@ export function SiteNav() {
                 {link.label}
               </Link>
             ))}
-            {!isAuthenticated && (
+            {!hydrated ? null : !isAuthenticated ? (
               <Link
                 href="/auth/login"
                 onClick={() => setMenuOpen(false)}
@@ -150,7 +159,7 @@ export function SiteNav() {
               >
                 Sign in
               </Link>
-            )}
+            ) : null}
             <Link
               href="/b2c/discover"
               onClick={() => setMenuOpen(false)}

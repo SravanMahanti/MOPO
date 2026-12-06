@@ -167,6 +167,8 @@ export default function CampaignDetailPage() {
   const queryClient = useQueryClient();
   const [copied, setCopied] = useState(false);
   const user = useAuthStore((s) => s.user);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const hydrated = useAuthStore((s) => s.hydrated);
   // BU-7 quiz state: one selected option + one result per question.
   const [quizSelections, setQuizSelections] = useState<Record<number, number>>({});
   const [quizResults, setQuizResults] = useState<Record<number, QuizAnswerResult>>({});
@@ -178,12 +180,22 @@ export default function CampaignDetailPage() {
     queryFn: () => api.get<ApiResponse<CampaignDetailResponse>>(`/api/v1/campaigns/${id}`),
   });
 
-  // Referral code lives on a separate auth-required endpoint; anonymous
-  // visitors get an error here and the card simply stays hidden.
-  const { data: referralData } = useQuery({
+  // Referral code lives on a separate auth-required endpoint. The old code
+  // fired it for everyone with retry: false — on a cold backend the single
+  // attempt failed and the card silently never appeared (the R4 finding).
+  // Now: only fire once the session is known and signed in, retry on
+  // failure, and show a loading/error state instead of hiding the card.
+  const {
+    data: referralData,
+    isPending: referralPending,
+    isError: referralError,
+  } = useQuery({
     queryKey: ["campaign-referral", id],
-    queryFn: () => api.get<ApiResponse<{ referralCode: string; referralCount: number }>>(`/api/v1/campaigns/${id}/referral-code`),
-    retry: false,
+    queryFn: () =>
+      api.get<ApiResponse<{ referralCode: string; referralCount: number }>>(
+        `/api/v1/campaigns/${id}/referral-code`
+      ),
+    enabled: hydrated && isAuthenticated,
   });
 
   const enterMutation = useMutation({
@@ -490,8 +502,10 @@ export default function CampaignDetailPage() {
             </Card>
           )}
 
-          {/* Referral */}
-          {referralCode && (
+          {/* Referral — shown to every signed-in visitor: the code while it
+              loads, the link once fetched, and an honest error if the
+              fetch fails after retries (never silently absent). */}
+          {hydrated && isAuthenticated && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -502,16 +516,24 @@ export default function CampaignDetailPage() {
                 <p className="text-sm text-[var(--mopo-text-secondary)] mb-4">
                   Share your referral link to earn bonus entries for each friend who joins!
                 </p>
-                <div className="flex gap-2">
-                  <Input
-                    readOnly
-                    value={`${typeof window !== "undefined" ? window.location.origin : ""}/b2c/campaigns/${id}?ref=${referralCode}`}
-                    className="text-xs"
-                  />
-                  <Button variant="secondary" onClick={copyReferral}>
-                    {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
-                  </Button>
-                </div>
+                {referralCode ? (
+                  <div className="flex gap-2">
+                    <Input
+                      readOnly
+                      value={`${typeof window !== "undefined" ? window.location.origin : ""}/b2c/campaigns/${id}?ref=${referralCode}`}
+                      className="text-xs"
+                    />
+                    <Button variant="secondary" onClick={copyReferral}>
+                      {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                ) : referralPending ? (
+                  <p className="text-sm text-[var(--mopo-muted)]">Loading your referral link…</p>
+                ) : referralError ? (
+                  <p className="text-sm text-red-300">
+                    Couldn&apos;t load your referral link just now — please reload the page.
+                  </p>
+                ) : null}
               </CardContent>
             </Card>
           )}

@@ -1,5 +1,6 @@
 package com.mopo.controller.api.v1;
 
+import com.mopo.config.StripeConfig;
 import com.mopo.dto.api.ApiResponse;
 import com.mopo.entity.SubscriptionPlan;
 import com.mopo.entity.User;
@@ -21,10 +22,13 @@ public class BillingApiController {
 
     private final StripeService stripeService;
     private final UserRepository userRepository;
+    private final StripeConfig stripeConfig;
 
-    public BillingApiController(StripeService stripeService, UserRepository userRepository) {
+    public BillingApiController(StripeService stripeService, UserRepository userRepository,
+                                StripeConfig stripeConfig) {
         this.stripeService = stripeService;
         this.userRepository = userRepository;
+        this.stripeConfig = stripeConfig;
     }
 
     @GetMapping("/subscription")
@@ -41,6 +45,17 @@ public class BillingApiController {
                 m.put("tier", p.getTier().name());
                 m.put("description", p.getDescription());
                 m.put("price", p.getMonthlyPriceUsd());
+                // BU-8: the page must not offer an "Upgrade Now" button for
+                // a plan that cannot be bought. A plan is purchasable only
+                // when it has a Stripe price id AND Stripe is enabled; the
+                // live instance currently has neither, so every paid plan
+                // reports available=false until Stripe is configured.
+                boolean hasPriceId = p.getStripePriceId() != null && !p.getStripePriceId().isBlank();
+                boolean available = hasPriceId && stripeConfig.isEnabled();
+                m.put("available", available);
+                m.put("unavailableReason", available ? null
+                        : !hasPriceId ? "This plan is not yet available for purchase"
+                        : "Billing is not yet configured. Please contact support.");
                 return m;
             }).toList();
             result.put("plans", planList);

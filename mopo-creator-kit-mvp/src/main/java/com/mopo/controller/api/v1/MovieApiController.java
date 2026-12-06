@@ -59,23 +59,31 @@ public class MovieApiController {
             Authentication authentication) {
 
         try {
-            Specification<Movie> spec = MovieSpecifications.withFilters(q, genre, language);
-
-            // BR-2/BR-3: every sort needs a deterministic tiebreaker (id) or
-            // pages overlap on ties; "newest" must put NULL releaseDates LAST
-            // (Postgres DESC puts NULLs first, so the newest list was full of
-            // dateless movies with no releaseDate/posterUrl).
-            Sort sortOrder = switch (sort) {
-                case "newest" -> Sort.by(
-                        Sort.Order.desc("releaseDate").with(Sort.NullHandling.NULLS_LAST),
-                        Sort.Order.desc("id"));
-                case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating", "id");
-                case "title" -> Sort.by(Sort.Direction.ASC, "title", "id");
-                default -> Sort.by(Sort.Direction.DESC, "popularity", "id");
-            };
-
-            Pageable pageable = PageRequest.of(page, Math.min(size, 36), sortOrder);
-            Page<Movie> moviesPage = movieRepository.findAll(spec, pageable);
+            // BR-2/BR-3 + R3-1: every sort needs a deterministic tiebreaker (id)
+            // or pages overlap on ties; "newest" must put NULL releaseDates
+            // LAST (Postgres DESC puts NULLs first, so the newest list was
+            // full of dateless movies with no releaseDate/posterUrl).
+            // NOTE (R3-1 root cause): Sort.Order.with(NULLS_LAST) does NOT
+            // work on the Specification path — Spring Data JPA 3.2 silently
+            // drops Sort.NullHandling for Criteria queries, and JpaOrder
+            // .with(NULLS_LAST) is dropped too (both verified by
+            // MovieNewestSortTest). "newest" therefore uses the dedicated
+            // repository query with an explicit ORDER BY ... NULLS LAST.
+            Page<Movie> moviesPage;
+            if ("newest".equals(sort)) {
+                moviesPage = movieRepository.findNewest(
+                        blankToNull(q), blankToNull(genre), blankToNull(language),
+                        PageRequest.of(page, Math.min(size, 36)));
+            } else {
+                Specification<Movie> spec = MovieSpecifications.withFilters(q, genre, language);
+                Sort sortOrder = switch (sort) {
+                    case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating", "id");
+                    case "title" -> Sort.by(Sort.Direction.ASC, "title", "id");
+                    default -> Sort.by(Sort.Direction.DESC, "popularity", "id");
+                };
+                Pageable pageable = PageRequest.of(page, Math.min(size, 36), sortOrder);
+                moviesPage = movieRepository.findAll(spec, pageable);
+            }
 
             User user = getUser(authentication);
             Set<Long> favIds = Set.of();
@@ -344,5 +352,9 @@ public class MovieApiController {
     private User getUser(Authentication authentication) {
         if (authentication == null) return null;
         return userRepository.findByEmail(authentication.getName()).orElse(null);
+    }
+
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 }

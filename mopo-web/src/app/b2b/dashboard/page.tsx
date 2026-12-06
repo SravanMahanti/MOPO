@@ -43,9 +43,14 @@ export default function DashboardPage() {
 
   // Real campaigns list — the dashboard endpoint has no recentCampaigns
   // field, so the panel below reads the studio's own campaign list.
+  // BR-12/N2: GET /api/v1/b2b/campaigns returns data: { campaigns, stats }
+  // (an OBJECT, not an array). Reading data as an array and calling
+  // .slice on it threw "recentCampaigns.slice is not a function" and
+  // crashed the whole dashboard for every studio — worse than the old
+  // $0s it replaced. Unwrap the campaigns key with an array guard.
   const { data: campaignsData, isLoading: campaignsLoading } = useQuery({
     queryKey: ["b2b-campaigns"],
-    queryFn: () => api.get<ApiResponse<any[]>>("/api/v1/b2b/campaigns"),
+    queryFn: () => api.get<ApiResponse<{ campaigns?: unknown[] }>>("/api/v1/b2b/campaigns"),
   });
 
   const dashboard = data?.data;
@@ -57,7 +62,9 @@ export default function DashboardPage() {
   const piracyStats = dashboard?.piracyStats as
     | { totalReports?: number; activeReports?: number }
     | undefined;
-  const recentCampaigns = campaignsData?.data ?? [];
+  const recentCampaigns: any[] = Array.isArray(campaignsData?.data?.campaigns)
+    ? campaignsData.data.campaigns
+    : [];
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">

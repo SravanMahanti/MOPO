@@ -3,10 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Play, Video, ExternalLink, BadgeCheck, Instagram, Trash2 } from "lucide-react";
+import { Play, Video, ExternalLink, BadgeCheck, Instagram, Trash2, Plus, X } from "lucide-react";
 import { api, publicGet } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import type { ApiResponse } from "@/lib/types";
+
+/** Types the backend accepts for POST /api/v1/b2b/movies/{id}/content. */
+const CONTENT_TYPES = [
+  "TRAILER",
+  "TEASER",
+  "INTERVIEW",
+  "SONG",
+  "BTS",
+  "TV_APPEARANCE",
+  "EVENT",
+  "INSTAGRAM_POST",
+  "INSTAGRAM_REEL",
+] as const;
 
 /**
  * P2 — "Videos & interviews" on the movie detail page.
@@ -387,16 +402,29 @@ function InstagramCard({
 export default function MovieVideosSection({ movieId }: { movieId: string }) {
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // BU-5: the section had a Remove button but no way to add a video, so
+  // no studio could ever create owner content to remove. Add-video form
+  // state (B2B_USER / ADMIN only — fans and anonymous visitors never see
+  // the button, so there is no dead control and no login bounce).
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [addType, setAddType] = useState<string>("TRAILER");
+  const [addTitle, setAddTitle] = useState("");
+  const [addUrl, setAddUrl] = useState("");
+  const [addError, setAddError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  // N5: gate on `hydrated` — before hydration the session is unknown, so
+  // owner controls must not read as absent for the owner.
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const canAddVideo = hydrated && user != null && (user.role === "B2B_USER" || user.role === "ADMIN");
 
   // Public reads only — publicGet never redirects to login and returns
   // null on any failure, which degrades to "no videos" here.
-  const { data: videosData } = useQuery({
+  const { data: videosData, isLoading: videosLoading } = useQuery({
     queryKey: ["movie-videos", movieId],
     queryFn: () => publicGet<ApiResponse<TmdbVideo[]>>(`/api/v1/movies/${movieId}/videos`),
   });
-  const { data: contentData } = useQuery({
+  const { data: contentData, isLoading: contentLoading } = useQuery({
     queryKey: ["movie-content", movieId],
     queryFn: () => publicGet<ApiResponse<MovieContent[]>>(`/api/v1/movies/${movieId}/content`),
   });
@@ -413,6 +441,7 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
     onError: (e: Error) => setDeleteError(e.message || "Could not remove that video."),
   });
   const canDeleteFor = (item: UnifiedItem) =>
+    hydrated &&
     user != null &&
     item.contentId != null &&
     (user.id === item.addedById || user.role === "ADMIN");
@@ -423,12 +452,34 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
     }
   };
 
+  // BU-5: add a video/interview link for this movie (studio/admin only).
+  const addContentMutation = useMutation({
+    mutationFn: () =>
+      api.post<ApiResponse<MovieContent>>(`/api/v1/b2b/movies/${movieId}/content`, {
+        type: addType,
+        title: addTitle.trim(),
+        url: addUrl.trim(),
+      }),
+    onSuccess: () => {
+      setAddError(null);
+      setAddTitle("");
+      setAddUrl("");
+      setShowAddForm(false);
+      queryClient.invalidateQueries({ queryKey: ["movie-content", movieId] });
+    },
+    onError: (e: Error) => setAddError(e.message || "Could not add that video."),
+  });
+
   const items = mergeItems(videosData?.data ?? [], contentData?.data ?? []);
 
-  // Section only exists when the movie has videos/content. While the
-  // queries are still in flight with no data yet, render nothing (no
-  // placeholder cards, no broken section).
-  if (items.length === 0) return null;
+  // Section only exists when the movie has videos/content — or when the
+  // signed-in viewer is a studio/admin who can add the first one. While
+  // the queries are still in flight with no data yet, render nothing (no
+  // placeholder cards, no broken section, no flash of "No videos yet").
+  // A movie with zero videos must still show the Add Video button, or a
+  // studio could never add the first video (BU-5).
+  const stillLoading = videosLoading || contentLoading;
+  if (items.length === 0 && (!canAddVideo || stillLoading)) return null;
 
   return (
     <motion.section
@@ -437,17 +488,85 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
       transition={{ delay: 0.25 }}
       aria-label="Videos and interviews"
     >
-      <h2 className="mb-4 flex items-center gap-2 text-xl font-bold">
-        <Video className="h-5 w-5 text-[var(--mopo-primary)]" /> Videos &amp; interviews
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="flex items-center gap-2 text-xl font-bold">
+          <Video className="h-5 w-5 text-[var(--mopo-primary)]" /> Videos &amp; interviews
+        </h2>
+        {canAddVideo && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="gap-1.5"
+            onClick={() => setShowAddForm((v) => !v)}
+          >
+            {showAddForm ? (
+              <>
+                <X className="h-4 w-4" /> Close
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4" /> Add Video
+              </>
+            )}
+          </Button>
+        )}
+      </div>
+      {canAddVideo && showAddForm && (
+        <div className="mb-4 space-y-3 rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] p-4">
+          <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
+            <select
+              value={addType}
+              onChange={(e) => setAddType(e.target.value)}
+              aria-label="Video type"
+              className="h-10 rounded-[var(--radius-md)] border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] px-3 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)]"
+            >
+              {CONTENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {typeLabel(t)}
+                </option>
+              ))}
+            </select>
+            <Input
+              placeholder="Title — e.g. Official Trailer"
+              value={addTitle}
+              onChange={(e) => setAddTitle(e.target.value)}
+            />
+          </div>
+          <Input
+            placeholder="Video link — YouTube or Instagram URL"
+            value={addUrl}
+            onChange={(e) => setAddUrl(e.target.value)}
+            inputMode="url"
+          />
+          {addError && (
+            <p role="alert" className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+              {addError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Button
+              onClick={() => addContentMutation.mutate()}
+              disabled={!addTitle.trim() || !addUrl.trim() || addContentMutation.isPending}
+              loading={addContentMutation.isPending}
+            >
+              Add video
+            </Button>
+            <Button variant="ghost" onClick={() => setShowAddForm(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
       {deleteError && (
         <p role="alert" className="mb-4 rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
           {deleteError}
         </p>
       )}
-      {/* Single column on phones (390px/360px), 2-up on small tablets,
-          3-up on desktop. Grid (not a sideways scroller) — no horizontal
-          overflow at any width. */}
+      {items.length === 0 ? (
+        <p className="text-sm text-[var(--mopo-muted)]">
+          No videos yet — add the first one above.
+        </p>
+      ) : (
       <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
         {items.map((item) =>
           item.kind === "youtube" ? (
@@ -469,6 +588,7 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
           ),
         )}
       </div>
+      )}
     </motion.section>
   );
 }

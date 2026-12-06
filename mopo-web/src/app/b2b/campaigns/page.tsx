@@ -19,15 +19,16 @@ import { EmptyState } from "@/components/ui/empty-state";
 const container = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
 const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0 } };
 
-/** GET /api/v1/b2b/campaigns returns `data: { liveCampaigns, allCampaigns, ... }`, not a flat array. */
+/** GET /api/v1/b2b/campaigns returns `data: { campaigns, stats }`, not a flat array. */
 function campaignsFromListPayload(data: unknown): Campaign[] {
   if (!data || typeof data !== "object") return [];
-  const d = data as { liveCampaigns?: Campaign[]; allCampaigns?: Campaign[] };
+  const d = data as { campaigns?: Campaign[]; liveCampaigns?: Campaign[]; allCampaigns?: Campaign[] };
   if (Array.isArray(data)) return data as Campaign[];
   const live = Array.isArray(d.liveCampaigns) ? d.liveCampaigns : [];
   const all = Array.isArray(d.allCampaigns) ? d.allCampaigns : [];
+  const own = Array.isArray(d.campaigns) ? d.campaigns : [];
   const byId = new Map<number, Campaign>();
-  for (const c of [...live, ...all]) {
+  for (const c of [...live, ...all, ...own]) {
     if (c && typeof c.id === "number") byId.set(c.id, c);
   }
   return Array.from(byId.values());

@@ -25,6 +25,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -116,5 +117,40 @@ class BillingUpgradeTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"planId\":\"starter\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /**
+     * BU-8: the subscription response must tell the page whether a plan can
+     * actually be bought, so the page never shows a dead "Upgrade Now"
+     * button. In tests Stripe is disabled (stripe.enabled defaults false),
+     * so the mocked Starter plan (which has a price id) reports
+     * available=false with the billing-not-configured reason.
+     */
+    @Test
+    @WithMockUser(username = "billing@mopo.com", roles = "B2B_USER")
+    void subscriptionReportsPlanUnavailableWhenStripeDisabled() throws Exception {
+        mockMvc.perform(get("/api/v1/billing/subscription"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.plans[0].tier").value("STARTER"))
+                .andExpect(jsonPath("$.data.plans[0].available").value(false))
+                .andExpect(jsonPath("$.data.plans[0].unavailableReason")
+                        .value("Billing is not yet configured. Please contact support."));
+    }
+
+    @Test
+    @WithMockUser(username = "billing@mopo.com", roles = "B2B_USER")
+    void upgradePlanWithoutPriceIdIsRejected() throws Exception {
+        SubscriptionPlan noPrice = new SubscriptionPlan();
+        noPrice.setTier(SubscriptionTier.STARTER);
+        noPrice.setName("Starter");
+        noPrice.setMonthlyPriceUsd(new BigDecimal("99.00"));
+        noPrice.setStripePriceId(null);
+        noPrice.setActive(true);
+        when(stripeService.getAvailablePlans()).thenReturn(List.of(noPrice));
+        mockMvc.perform(post("/api/v1/billing/upgrade").with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"planId\":\"starter\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("This plan is not yet available for purchase"));
     }
 }

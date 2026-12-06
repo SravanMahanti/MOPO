@@ -248,7 +248,10 @@ export async function logout(): Promise<void> {
  */
 export async function rehydrateSession(): Promise<boolean> {
   if (typeof window === "undefined") return false;
-  if (useAuthStore.getState().isAuthenticated) return true;
+  if (useAuthStore.getState().isAuthenticated) {
+    useAuthStore.getState().setHydrated(true);
+    return true;
+  }
   try {
     let res = await fetch(`${API_BASE}/api/v1/auth/me`, { credentials: "include" });
     if (res.status === 401 && (await tryRefresh())) {
@@ -263,5 +266,9 @@ export async function rehydrateSession(): Promise<boolean> {
     return false;
   } catch {
     return false;
+  } finally {
+    // N5: hydration is done either way — the session state is now known
+    // (signed in, or anonymous), so navs may render the true state.
+    useAuthStore.getState().setHydrated(true);
   }
 }

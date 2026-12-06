@@ -81,9 +81,20 @@ public class SupercutApiController {
             String videoUrl = request.getSourceVideoUrl();
             Integer startTime = request.getStartTimeSeconds();
             Integer endTime = request.getEndTimeSeconds();
-            if (videoUrl == null || videoUrl.isBlank() || startTime == null || endTime == null) {
+            // N4: name the missing field(s) instead of one blanket message —
+            // the rendered test got this 400 with a filled form, and the
+            // blanket text made it impossible to tell which field the
+            // backend actually received as null. The contract itself is
+            // proven by SupercutCreateContractTest (both the current and
+            // legacy field names bind); if this fires live again, the
+            // field list shows exactly what the proxy/browser dropped.
+            java.util.List<String> missing = new java.util.ArrayList<>();
+            if (videoUrl == null || videoUrl.isBlank()) missing.add("sourceVideoUrl");
+            if (startTime == null) missing.add("startTimeSeconds");
+            if (endTime == null) missing.add("endTimeSeconds");
+            if (!missing.isEmpty()) {
                 return ResponseEntity.badRequest()
-                        .body(ApiResponse.error("sourceVideoUrl, startTimeSeconds and endTimeSeconds are required"));
+                        .body(ApiResponse.error("Missing required field(s): " + String.join(", ", missing)));
             }
             if (startTime >= endTime) {
                 return ResponseEntity.badRequest()

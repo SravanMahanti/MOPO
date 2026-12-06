@@ -9,8 +9,10 @@ import { API_BASE } from "@/lib/api";
  * `GET /api/v1/movies?language=Telugu&sort=newest` (server-side language
  * filter works — 3,777 Telugu films) and buckets by releaseDate.
  *
- * Caveat: `sort=newest` puts NULL releaseDate rows first (Postgres DESC
- * nulls-first), so we skip null dates and page until each bucket is filled.
+ * Caveat (fixed by R3-1): `sort=newest` used to put NULL releaseDate rows
+ * first (Postgres DESC nulls-first). The backend now orders nulls last
+ * (explicit CASE in the query), so paging fills the dated buckets first
+ * and null-dated films land in Date TBA.
  * Plain fetch is used (not the api client) so a public page never redirects
  * an anonymous visitor to sign-in on a 401.
  */

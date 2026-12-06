@@ -148,4 +148,29 @@ class MovieListApiControllerTest {
                         .content("{}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    @WithMockUser(username = "fan@example.com", roles = "B2C_USER")
+    void getListReturnsAuthorFieldsAndEnrichedItems() throws Exception {
+        // BU-10: the detail page reads authorId/authorName/movieCount and
+        // renders items with movieTitle/posterUrl/year. Before this fix the
+        // backend sent none of them, so authorId was undefined, isOwner was
+        // always false (no Add Movies / Edit / Delete buttons) and the
+        // movie rows never rendered.
+        Long listId = movieListService.createList(fan.getId(), "My List", "", false).getId();
+        movieListService.addMovieToList(listId, fan.getId(), movieA.getId(), null);
+        movieListService.addMovieToList(listId, fan.getId(), movieB.getId(), null);
+
+        mockMvc.perform(get("/api/v1/lists/" + listId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.authorId").value(fan.getId().intValue()))
+                .andExpect(jsonPath("$.data.authorName").value("Fan"))
+                .andExpect(jsonPath("$.data.movieCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].movieId").value(movieA.getId().intValue()))
+                .andExpect(jsonPath("$.data.items[0].movieTitle").value("RRR"))
+                .andExpect(jsonPath("$.data.items[0].posterUrl").value("/img/rrr.jpg"))
+                .andExpect(jsonPath("$.data.items[0].year").value(2022))
+                .andExpect(jsonPath("$.data.items[1].movieTitle").value("Kalki 2898 AD"))
+                .andExpect(jsonPath("$.data.items[1].year").value(2024));
+    }
 }

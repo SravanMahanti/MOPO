@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import {
   CreditCard, Check, Zap, Crown, Building2,
@@ -104,18 +105,40 @@ export default function BillingPage() {
     queryFn: () => api.get<ApiResponse<any>>("/api/v1/billing/subscription"),
   });
 
+  // BU-8: feedback must be visible where the user clicked, not below the
+  // fold. The round-2 error/success boxes sat at the bottom of the page,
+  // so a failed upgrade looked like a silent no-op.
+  const [notice, setNotice] = useState<{ type: "error" | "success"; text: string } | null>(null);
+
   const upgradeMutation = useMutation({
     mutationFn: (planId: string) => api.post<ApiResponse<any>>("/api/v1/billing/upgrade", { planId }),
     onSuccess: (res: any) => {
       // Backend returns { checkoutUrl, planId }; send the studio to Stripe.
       const url = res?.data?.checkoutUrl;
-      if (url) window.location.href = url;
+      if (url) {
+        window.location.href = url;
+      } else {
+        // A 200 without a checkout URL means nothing happened — say so
+        // instead of silently staying on the page.
+        setNotice({ type: "error", text: "Checkout did not start — no payment link was returned. Please try again or contact support." });
+      }
+    },
+    onError: (err: any) => {
+      setNotice({ type: "error", text: err?.message || "Could not start checkout. Please try again or contact support." });
     },
   });
 
   const subscription = data?.data;
   // Backend returns currentTier ("FREE" | "STARTER" | "PRO" | "ENTERPRISE"), not planId.
   const currentPlan = (subscription?.currentTier as string | undefined)?.toLowerCase() ?? "free";
+  // BU-8: the backend reports per-plan availability (a plan is purchasable
+  // only when it has a Stripe price id and Stripe is enabled). The live
+  // instance has neither, so paid plans show "Not yet available" instead
+  // of a dead "Upgrade Now" button.
+  const apiPlans: Record<string, { available?: boolean; unavailableReason?: string | null }> = {};
+  for (const p of subscription?.plans ?? []) {
+    if (p?.tier) apiPlans[String(p.tier).toLowerCase()] = p;
+  }
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
@@ -128,6 +151,20 @@ export default function BillingPage() {
       </motion.div>
 
       {/* Current Plan */}
+      {notice && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={cn(
+            "rounded-[var(--radius-lg)] border p-4 text-center",
+            notice.type === "error"
+              ? "border-red-500/30 bg-red-500/10 text-red-400"
+              : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
+          )}
+        >
+          <p className="text-sm font-medium">{notice.text}</p>
+        </motion.div>
+      )}
       {isLoading ? (
         <Skeleton className="h-32 rounded-[var(--radius-lg)]" />
       ) : (
@@ -238,11 +275,20 @@ export default function BillingPage() {
                       <Button variant="secondary" disabled className="w-full">
                         Current Plan
                       </Button>
+                    ) : apiPlans[plan.id] && apiPlans[plan.id].available === false ? (
+                      <div className="w-full">
+                        <Button variant="secondary" disabled className="w-full">
+                          Not yet available
+                        </Button>
+                        <p className="mt-2 text-center text-xs text-[var(--mopo-muted)]">
+                          {apiPlans[plan.id].unavailableReason || "This plan is not yet available for purchase"}
+                        </p>
+                      </div>
                     ) : (
                       <Button
                         className="w-full"
                         variant={plan.popular ? "default" : "secondary"}
-                        onClick={() => upgradeMutation.mutate(plan.id)}
+                        onClick={() => { setNotice(null); upgradeMutation.mutate(plan.id); }}
                         loading={upgradeMutation.isPending && upgradeMutation.variables === plan.id}
                       >
                         {plans.findIndex((p) => p.id === currentPlan) < plans.findIndex((p) => p.id === plan.id)
@@ -258,31 +304,6 @@ export default function BillingPage() {
         </div>
       </motion.div>
 
-      {/* Upgrade Success */}
-      {upgradeMutation.isSuccess && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-[var(--radius-lg)] border border-emerald-500/30 bg-emerald-500/10 p-4 text-center"
-        >
-          <p className="text-sm font-medium text-emerald-400">
-            Plan upgrade initiated! You&apos;ll receive a confirmation email shortly.
-          </p>
-        </motion.div>
-      )}
-
-      {/* Upgrade Error (e.g. billing not configured yet) */}
-      {upgradeMutation.isError && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-[var(--radius-lg)] border border-red-500/30 bg-red-500/10 p-4 text-center"
-        >
-          <p className="text-sm font-medium text-red-400">
-            {(upgradeMutation.error as Error)?.message || "Could not start checkout. Please try again or contact support."}
-          </p>
-        </motion.div>
-      )}
     </motion.div>
   );
 }

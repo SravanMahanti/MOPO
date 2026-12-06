@@ -58,7 +58,7 @@ export function B2CNavbar() {
   const [query, setQuery] = useState("");
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuthStore();
+  const { user, hydrated } = useAuthStore();
 
   // Real unread count from GET /api/v1/notifications/count — the old
   // hardcoded "3" is gone. publicGet never redirects: anonymous visitors
@@ -219,7 +219,13 @@ export function B2CNavbar() {
               )}
             </Link>
 
-            {user && (
+            {/* N5: while hydration is pending the session is unknown — hold
+                the avatar's space with a neutral circle instead of
+                rendering nothing and shifting the header when the user
+                arrives. */}
+            {!hydrated ? (
+              <span aria-hidden="true" className="h-8 w-8 rounded-full bg-[var(--mopo-input-bg)]" />
+            ) : user ? (
               <div className="relative group">
                 <button className="flex items-center gap-2">
                   <Avatar name={user.name} size="sm" />
@@ -242,7 +248,7 @@ export function B2CNavbar() {
                   </div>
                 </div>
               </div>
-            )}
+            ) : null}
 
             <button onClick={() => setMenuOpen(!menuOpen)} className="md:hidden p-2 text-[var(--mopo-muted)] hover:text-white">
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

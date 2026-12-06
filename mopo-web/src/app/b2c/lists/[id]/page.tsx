@@ -24,7 +24,7 @@ interface ListMovie {
   movieTitle: string;
   posterUrl?: string;
   year?: number;
-  userNote?: string;
+  note?: string;
   position: number;
 }
 
@@ -41,7 +41,10 @@ interface ListDetail {
   isPublic: boolean;
   likedByCurrentUser?: boolean;
   createdAt?: string;
-  movies: ListMovie[];
+  // BU-10: the backend sends `items` (MovieListItemDto), not `movies` —
+  // reading `movies` always yielded undefined, so the page showed every
+  // list as empty and isOwner never matched.
+  items: ListMovie[];
 }
 
 const container = {
@@ -60,7 +63,12 @@ const item = {
 export default function ListDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
+  // N5: gate ownership on `hydrated` — before hydration finishes the
+  // session is unknown, and isOwner must not read as false (which hides
+  // Add Movies / Edit / Delete for the owner on every reload until
+  // /auth/me returns).
   const user = useAuthStore((s) => s.user);
+  const hydrated = useAuthStore((s) => s.hydrated);
   const queryClient = useQueryClient();
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editTitle, setEditTitle] = useState("");
@@ -77,7 +85,7 @@ export default function ListDetailPage() {
   });
 
   const list = data?.data;
-  const isOwner = user && list && user.id === list.authorId;
+  const isOwner = hydrated && user != null && list != null && user.id === list.authorId;
 
   // Like mutation
   const likeMutation = useMutation({
@@ -125,7 +133,7 @@ export default function ListDetailPage() {
     enabled: showAddMovies && addSearch.trim().length > 0,
   });
   const addSearchResults = addSearchData?.data?.items ?? [];
-  const inListMovieIds = new Set((list?.movies ?? []).map((m) => m.movieId));
+  const inListMovieIds = new Set((list?.items ?? []).map((m) => m.movieId));
 
   const addMovieMutation = useMutation({
     mutationFn: (movieId: number) =>
@@ -142,8 +150,8 @@ export default function ListDetailPage() {
   // onto another row moves the dragged movie to that position and
   // persists the new order via the positions map.
   const handleDrop = (targetId: number) => {
-    if (!isOwner || draggingId === null || draggingId === targetId || !list?.movies) return;
-    const items = [...list.movies];
+    if (!isOwner || draggingId === null || draggingId === targetId || !list?.items) return;
+    const items = [...list.items];
     const from = items.findIndex((m) => m.id === draggingId);
     const to = items.findIndex((m) => m.id === targetId);
     if (from === -1 || to === -1) return;
@@ -429,14 +437,14 @@ export default function ListDetailPage() {
       )}
 
       {/* Movies */}
-      {list.movies && list.movies.length > 0 ? (
+      {list.items && list.items.length > 0 ? (
         <motion.div
           variants={container}
           initial="hidden"
           animate="show"
           className="space-y-3"
         >
-          {list.movies.map((movie, idx) => (
+          {list.items.map((movie, idx) => (
             <motion.div
               key={movie.id}
               variants={item}
@@ -491,9 +499,9 @@ export default function ListDetailPage() {
                     #{idx + 1}
                   </span>
                 </div>
-                {movie.userNote && (
+                {movie.note && (
                   <p className="text-xs text-[var(--mopo-text-secondary)] mt-2 line-clamp-2">
-                    {movie.userNote}
+                    {movie.note}
                   </p>
                 )}
               </div>

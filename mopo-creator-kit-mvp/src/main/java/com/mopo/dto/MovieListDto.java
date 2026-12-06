@@ -15,6 +15,15 @@ public class MovieListDto {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<MovieListItemDto> items;
+    // BU-10: the frontend was written against these fields but the backend
+    // never sent them, so authorId was undefined, isOwner was always false
+    // and the Add Movies / Edit / Delete buttons never rendered.
+    private Long authorId;
+    private String authorName;
+    private Integer movieCount;
+    // Views are not tracked (no column) — always 0, sent so the UI shows a
+    // real number instead of "undefined views".
+    private Long viewCount;
 
     public MovieListDto() {
     }
@@ -105,5 +114,37 @@ public class MovieListDto {
 
     public void setItems(List<MovieListItemDto> items) {
         this.items = items;
+    }
+
+    public Long getAuthorId() {
+        return authorId;
+    }
+
+    public void setAuthorId(Long authorId) {
+        this.authorId = authorId;
+    }
+
+    public String getAuthorName() {
+        return authorName;
+    }
+
+    public void setAuthorName(String authorName) {
+        this.authorName = authorName;
+    }
+
+    public Integer getMovieCount() {
+        return movieCount;
+    }
+
+    public void setMovieCount(Integer movieCount) {
+        this.movieCount = movieCount;
+    }
+
+    public Long getViewCount() {
+        return viewCount;
+    }
+
+    public void setViewCount(Long viewCount) {
+        this.viewCount = viewCount;
     }
 }

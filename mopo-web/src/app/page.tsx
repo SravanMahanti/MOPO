@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Play, Info, Star, Bell, BellRing, Clapperboard, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -24,17 +24,19 @@ import { Skeleton } from "@/components/ui/skeleton";
 const SAMPLE_REVIEWS = [
   {
     movie: "RRR",
-    stars: 5,
+    // CO-4: site-wide rating scale is 1–10 (movie pages rate out of 10),
+    // so samples are out of 10 too — 5/5 → 10, 4/5 → 8.
+    stars: 10,
     text: "Three hours that fly by. The interval block alone is worth the ticket — this is why the big screen still matters.",
   },
   {
     movie: "Kalki 2898-AD",
-    stars: 5,
+    stars: 10,
     text: "A big swing for Telugu cinema. The world-building is on another level, and the climax genuinely lands.",
   },
   {
     movie: "Aakasamlo Oka Tara",
-    stars: 4,
+    stars: 8,
     text: "Quiet, warm and beautifully shot. Not a loud film — the kind you keep thinking about the next day.",
   },
 ];
@@ -137,38 +139,67 @@ export default function HomePage() {
     };
   }, [isAuthenticated]);
 
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([fetchTeluguBuckets(), fetchHeroMovie()])
-      .then(([b, h]) => {
-        if (cancelled) return;
-        setBuckets(b);
-        // Hero carousel: the newest releases first (up to 7, newest first).
-        // Fall back to recent releases, then to the single RRR showcase
-        // if nothing dated exists.
-        if (b.latest.length > 0) {
-          setHeroSlides(b.latest);
-          setHeroSource("latest");
-        } else if (b.recent.length > 0) {
-          setHeroSlides(b.recent);
-          setHeroSource("recent");
-        } else if (h) {
-          setHeroSlides([h]);
-          setHeroSource("showcase");
+  // N1: the free backend sleeps when idle and takes 2–4 min to wake, while
+  // the Vercel proxy gives up after ~60–120s — so the first load attempt
+  // usually fails and the page shows the error + misleading "no releases"
+  // rails. The first attempt still wakes the backend, so retrying a few
+  // seconds later normally succeeds. Retry up to 3 attempts before
+  // showing the error, and keep the skeletons up while retrying (never
+  // the empty-rail text — a failed load is not "no releases").
+  const loadCatalogue = useCallback(
+    async (signal: { cancelled: boolean }): Promise<void> => {
+      setLoading(true);
+      setLoadError(false);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const [b, h] = await Promise.all([fetchTeluguBuckets(), fetchHeroMovie()]);
+          if (signal.cancelled) return;
+          // totalTelugu 0 with no hero means the fetch failed, not that
+          // the catalogue is empty (it holds ~3,777 Telugu films).
+          if (b.totalTelugu === 0 && !h && attempt < 2) {
+            await new Promise((r) => setTimeout(r, 5000));
+            continue;
+          }
+          setBuckets(b);
+          // Hero carousel: the newest releases first (up to 7, newest first).
+          // Fall back to recent releases, then to the single RRR showcase
+          // if nothing dated exists.
+          if (b.latest.length > 0) {
+            setHeroSlides(b.latest);
+            setHeroSource("latest");
+          } else if (b.recent.length > 0) {
+            setHeroSlides(b.recent);
+            setHeroSource("recent");
+          } else if (h) {
+            setHeroSlides([h]);
+            setHeroSource("showcase");
+          }
+          setHeroIndex(0);
+          setLoadError(b.totalTelugu === 0 && !h);
+          setLoading(false);
+          return;
+        } catch {
+          if (signal.cancelled) return;
+          if (attempt < 2) {
+            await new Promise((r) => setTimeout(r, 5000));
+            continue;
+          }
+          setLoadError(true);
+          setLoading(false);
+          return;
         }
-        setHeroIndex(0);
-        setLoadError(b.totalTelugu === 0 && !h);
-        setLoading(false);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setLoadError(true);
-        setLoading(false);
-      });
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const signal = { cancelled: false };
+    void loadCatalogue(signal);
     return () => {
-      cancelled = true;
+      signal.cancelled = true;
     };
-  }, []);
+  }, [loadCatalogue]);
 
   // Auto-advance the hero carousel every ~5s. Pauses while the visitor
   // hovers over the hero or focuses its controls, and the countdown
@@ -399,10 +430,20 @@ export default function HomePage() {
           </p>
 
           {loadError && (
-            <p className="mt-6 rounded-xl border border-[#2A2A2A] bg-[#141414] p-4 text-sm text-[#A8A29A]">
-              The movie catalogue couldn&apos;t be reached just now. Please
-              reload the page — the rest of the site is unaffected.
-            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-[#2A2A2A] bg-[#141414] p-4">
+              <p className="flex-1 text-sm text-[#A8A29A]">
+                The movie catalogue couldn&apos;t be reached just now — the
+                server was probably waking up. Please try again; the rest of
+                the site is unaffected.
+              </p>
+              <button
+                type="button"
+                onClick={() => void loadCatalogue({ cancelled: false })}
+                className="rounded-full bg-[#E50914] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#B30710]"
+              >
+                Try again
+              </button>
+            </div>
           )}
 
           <div className="mt-8 space-y-10">
@@ -420,9 +461,9 @@ export default function HomePage() {
                       <MoviePosterCard key={m.id} movie={m} status="In theaters now" />
                     ))}
                   </div>
-                ) : (
+                ) : !loadError ? (
                   <p className="text-sm text-[#A8A29A]">No Telugu releases in the last 30 days.</p>
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -440,9 +481,9 @@ export default function HomePage() {
                       <MoviePosterCard key={m.id} movie={m} />
                     ))}
                   </div>
-                ) : (
+                ) : !loadError ? (
                   <p className="text-sm text-[#A8A29A]">No other recent Telugu releases.</p>
-                )}
+                ) : null}
               </div>
             </div>
 
@@ -495,9 +536,9 @@ export default function HomePage() {
                         </div>
                       ))}
                     </div>
-                  ) : (
+                  ) : !loadError ? (
                     <p className="text-sm text-[#A8A29A]">No upcoming Telugu releases listed yet.</p>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
@@ -540,11 +581,11 @@ export default function HomePage() {
                         </Link>
                       </li>
                     ))
-                  ) : (
+                  ) : !loadError ? (
                     <li className="px-4 py-6 text-sm text-[#A8A29A]">
                       No anticipated releases listed yet.
                     </li>
-                  )}
+                  ) : null}
                   {!loading && (buckets?.dateTba.length ?? 0) > 0 && (
                     <li className="px-4 py-3">
                       <p className="text-xs font-semibold uppercase tracking-wide text-[#A8A29A]">
@@ -596,8 +637,8 @@ export default function HomePage() {
                 className="rounded-2xl border border-[#2A2A2A] bg-[#141414] p-5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#E8B84B]" aria-label={`${r.stars} out of 5 stars from Movie Lovers`}>
-                    {Array.from({ length: 5 }).map((_, i) => (
+                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#E8B84B]" aria-label={`${r.stars} out of 10 stars from Movie Lovers`}>
+                    {Array.from({ length: 10 }).map((_, i) => (
                       <Star
                         key={i}
                         className={`h-4 w-4 ${i < r.stars ? "fill-[#E8B84B]" : "text-[#2A2A2A]"}`}

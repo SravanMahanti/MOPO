@@ -2,8 +2,10 @@ package com.mopo.controller.api.v1;
 
 import com.mopo.dto.*;
 import com.mopo.dto.api.ApiResponse;
+import com.mopo.entity.Movie;
 import com.mopo.entity.MovieList;
 import com.mopo.entity.MovieListItem;
+import com.mopo.repository.MovieRepository;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.MovieListService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,10 +24,13 @@ public class MovieListApiController {
 
     private final MovieListService movieListService;
     private final UserRepository userRepository;
+    private final MovieRepository movieRepository;
 
-    public MovieListApiController(MovieListService movieListService, UserRepository userRepository) {
+    public MovieListApiController(MovieListService movieListService, UserRepository userRepository,
+                                  MovieRepository movieRepository) {
         this.movieListService = movieListService;
         this.userRepository = userRepository;
+        this.movieRepository = movieRepository;
     }
 
     @PostMapping
@@ -112,8 +117,13 @@ public class MovieListApiController {
             Long userId = extractUserId(authentication);
             MovieListItem item = movieListService.addMovieToList(id, userId, request.getMovieId(), request.getNote());
 
+            Movie movie = movieRepository.findById(item.getMovieId()).orElse(null);
             MovieListItemDto dto = new MovieListItemDto(item.getId(), item.getMovieId(),
-                    item.getPosition(), item.getNote());
+                    item.getPosition(), item.getNote(),
+                    movie != null ? movie.getTitle() : null,
+                    movie != null ? movie.getPosterUrl() : null,
+                    movie != null && movie.getReleaseDate() != null
+                            ? movie.getReleaseDate().getYear() : null);
             return ResponseEntity.ok(ApiResponse.ok(dto, "Movie added to list"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(
@@ -301,11 +311,32 @@ public class MovieListApiController {
         // Items were never set: getListWithItems loads the list only, so
         // every list endpoint returned items: null. Load them here so a
         // list shows its movies (empty array when the list has none).
-        List<MovieListItemDto> items = movieListService.getListItems(list.getId()).stream()
-                .map(item -> new MovieListItemDto(
-                        item.getId(), item.getMovieId(), item.getPosition(), item.getNote()))
+        // BU-10: also enrich each item with the movie's title/poster/year
+        // (one batch fetch, not one query per item) and expose the author
+        // fields the frontend renders — the page read authorId/authorName/
+        // movieCount/viewCount which were never sent, so isOwner was always
+        // false and the Add Movies / Edit / Delete buttons never rendered.
+        List<MovieListItem> rawItems = movieListService.getListItems(list.getId());
+        java.util.Map<Long, Movie> moviesById = movieRepository.findAllById(
+                rawItems.stream().map(MovieListItem::getMovieId).collect(Collectors.toList()))
+                .stream().collect(Collectors.toMap(Movie::getId, m -> m));
+        List<MovieListItemDto> items = rawItems.stream()
+                .map(item -> {
+                    Movie movie = moviesById.get(item.getMovieId());
+                    return new MovieListItemDto(
+                            item.getId(), item.getMovieId(), item.getPosition(), item.getNote(),
+                            movie != null ? movie.getTitle() : null,
+                            movie != null ? movie.getPosterUrl() : null,
+                            movie != null && movie.getReleaseDate() != null
+                                    ? movie.getReleaseDate().getYear() : null);
+                })
                 .collect(Collectors.toList());
         dto.setItems(items);
+        dto.setMovieCount(items.size());
+        dto.setViewCount(0L);
+        dto.setAuthorId(list.getUserId());
+        dto.setAuthorName(userRepository.findById(list.getUserId())
+                .map(u -> u.getName()).orElse("Movie lover"));
 
         if (currentUserId != null) {
             dto.setLikedByCurrentUser(movieListService.isLikedByUser(list.getId(), currentUserId));
