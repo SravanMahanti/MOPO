@@ -47,7 +47,7 @@ const plans: Plan[] = [
   {
     id: "starter",
     name: "Starter",
-    price: 49,
+    price: 99,
     interval: "month",
     icon: Zap,
     color: "#3b82f6",
@@ -63,7 +63,7 @@ const plans: Plan[] = [
   {
     id: "pro",
     name: "Pro",
-    price: 199,
+    price: 299,
     interval: "month",
     icon: Crown,
     color: "var(--mopo-accent)",
@@ -82,8 +82,8 @@ const plans: Plan[] = [
   {
     id: "enterprise",
     name: "Enterprise",
-    price: -1,
-    interval: "custom",
+    price: 999,
+    interval: "month",
     icon: Building2,
     color: "#8b5cf6",
     features: [
@@ -109,10 +109,16 @@ export default function BillingPage() {
 
   const upgradeMutation = useMutation({
     mutationFn: (planId: string) => api.post<ApiResponse<any>>("/api/v1/billing/upgrade", { planId }),
+    onSuccess: (res: any) => {
+      // Backend returns { checkoutUrl, planId }; send the studio to Stripe.
+      const url = res?.data?.checkoutUrl;
+      if (url) window.location.href = url;
+    },
   });
 
   const subscription = data?.data;
-  const currentPlan = subscription?.planId ?? "free";
+  // Backend returns currentTier ("FREE" | "STARTER" | "PRO" | "ENTERPRISE"), not planId.
+  const currentPlan = (subscription?.currentTier as string | undefined)?.toLowerCase() ?? "free";
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
@@ -202,12 +208,7 @@ export default function BillingPage() {
                     </div>
                     <CardTitle className="text-2xl">{plan.name}</CardTitle>
                     <div className="mt-4">
-                      {plan.price === -1 ? (
-                        <div>
-                          <span className="text-3xl font-extrabold text-[var(--mopo-text-primary)]">Custom</span>
-                          <p className="text-xs text-[var(--mopo-muted)] mt-1">Contact sales for pricing</p>
-                        </div>
-                      ) : plan.price === 0 ? (
+                      {plan.price === 0 ? (
                         <span className="text-3xl font-extrabold text-[var(--mopo-text-primary)]">Free</span>
                       ) : (
                         <div>
@@ -231,10 +232,6 @@ export default function BillingPage() {
                     {isCurrent ? (
                       <Button variant="secondary" disabled className="w-full">
                         Current Plan
-                      </Button>
-                    ) : plan.price === -1 ? (
-                      <Button variant="outline" className="w-full justify-center">
-                        Contact Sales <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
                     ) : (
                       <Button
@@ -265,6 +262,19 @@ export default function BillingPage() {
         >
           <p className="text-sm font-medium text-emerald-400">
             Plan upgrade initiated! You&apos;ll receive a confirmation email shortly.
+          </p>
+        </motion.div>
+      )}
+
+      {/* Upgrade Error (e.g. billing not configured yet) */}
+      {upgradeMutation.isError && (
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="rounded-[var(--radius-lg)] border border-red-500/30 bg-red-500/10 p-4 text-center"
+        >
+          <p className="text-sm font-medium text-red-400">
+            {(upgradeMutation.error as Error)?.message || "Could not start checkout. Please try again or contact support."}
           </p>
         </motion.div>
       )}

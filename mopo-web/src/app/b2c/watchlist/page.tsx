@@ -99,7 +99,7 @@ export default function WatchlistPage() {
                 exit={{ opacity: 0, scale: 0.9 }}
                 className="group relative"
               >
-                <Link href={`/movies/${movie.id}`}>
+                <Link href={`/b2c/movies/${movie.id}`}>
                   <div className="relative aspect-[2/3] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--mopo-input-bg)]">
                     {movie.posterUrl ? (
                       <img

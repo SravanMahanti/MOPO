@@ -113,7 +113,13 @@ public class B2BCampaignApiController {
             Campaign campaign = new Campaign();
             campaign.setTitle(request.getTitle());
             campaign.setDescription(request.getDescription());
-            campaign.setCampaignType(CampaignType.valueOf(request.getCampaignType()));
+            try {
+                campaign.setCampaignType(CampaignType.valueOf(request.getCampaignType()));
+            } catch (IllegalArgumentException e) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("Invalid campaignType: " + request.getCampaignType()
+                                + ". Valid values: " + java.util.Arrays.toString(CampaignType.values())));
+            }
             campaign.setPrizeDescription(request.getPrizeDescription());
             campaign.setImageUrl(request.getImageUrl());
             campaign.setCreatedBy(user);
@@ -122,7 +128,13 @@ public class B2BCampaignApiController {
             campaign.setGeoRestriction(request.getGeoRestriction());
 
             if (request.getWinnerSelectionMethod() != null && !request.getWinnerSelectionMethod().isEmpty()) {
-                campaign.setWinnerSelectionMethod(WinnerSelectionMethod.valueOf(request.getWinnerSelectionMethod()));
+                try {
+                    campaign.setWinnerSelectionMethod(WinnerSelectionMethod.valueOf(request.getWinnerSelectionMethod()));
+                } catch (IllegalArgumentException e) {
+                    return ResponseEntity.badRequest()
+                            .body(ApiResponse.error("Invalid winnerSelectionMethod: " + request.getWinnerSelectionMethod()
+                                    + ". Valid values: " + java.util.Arrays.toString(WinnerSelectionMethod.values())));
+                }
             }
 
             if (request.getMovieId() != null) {

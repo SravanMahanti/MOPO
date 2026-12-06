@@ -154,6 +154,11 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(authz -> {
                 authz.requestMatchers("/", "/css/**", "/img/**", "/js/**", "/login/**", "/register/**").permitAll();
+                // /error must be public: an unmapped /api/** request forwards to
+                // /error, and if /error requires session auth the web chain
+                // redirects it to /login — so API clients saw a 302 to /login
+                // instead of a 404 JSON for a missing endpoint.
+                authz.requestMatchers("/error").permitAll();
                 authz.requestMatchers("/webhooks/**").permitAll();
                 // Actuator health/info are public so the platform health check works;
                 // every other actuator endpoint requires authentication.

@@ -118,7 +118,7 @@ export default function CampaignsPage() {
         >
           {campaigns.map((campaign) => (
             <motion.div key={campaign.id} variants={fadeUp}>
-              <Link href={`/campaigns/${campaign.id}`}>
+              <Link href={`/b2c/campaigns/${campaign.id}`}>
                 <Card className="overflow-hidden group cursor-pointer h-full">
                   <div className="relative h-[180px] overflow-hidden bg-gradient-to-br from-[var(--mopo-primary)]/20 to-transparent">
                     {campaign.imageUrl ? (

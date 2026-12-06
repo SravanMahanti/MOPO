@@ -31,6 +31,25 @@ interface EntryAction {
   completed: boolean;
 }
 
+// Backend GET /api/v1/campaigns/{id} returns data: { campaign, enabledActions,
+// completedActions, userEntryCount, hasEntered, totalParticipants } — the
+// campaign is NESTED, not the data itself.
+interface CampaignDetailResponse {
+  campaign: CampaignDetail;
+  enabledActions?: { actionType: string; entriesAwarded: number }[];
+  completedActions?: string[];
+  userEntryCount?: number;
+  hasEntered?: boolean;
+  totalParticipants?: number;
+}
+
+function humanizeActionType(actionType: string): string {
+  return actionType
+    .split("_")
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 const actionIcons: Record<string, typeof Film> = {
   WATCH_TRAILER: Film,
   RATE_MOVIE: Star,
@@ -127,7 +146,15 @@ export default function CampaignDetailPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["campaign", id],
-    queryFn: () => api.get<ApiResponse<CampaignDetail>>(`/api/v1/campaigns/${id}`),
+    queryFn: () => api.get<ApiResponse<CampaignDetailResponse>>(`/api/v1/campaigns/${id}`),
+  });
+
+  // Referral code lives on a separate auth-required endpoint; anonymous
+  // visitors get an error here and the card simply stays hidden.
+  const { data: referralData } = useQuery({
+    queryKey: ["campaign-referral", id],
+    queryFn: () => api.get<ApiResponse<{ referralCode: string; referralCount: number }>>(`/api/v1/campaigns/${id}/referral-code`),
+    retry: false,
   });
 
   const enterMutation = useMutation({
@@ -136,11 +163,23 @@ export default function CampaignDetailPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["campaign", id] }),
   });
 
-  const campaign = data?.data;
+  // Unwrap the nested campaign and map the backend's enabledActions
+  // ({actionType, entriesAwarded}) to the entry-action rows this page renders.
+  const campaign = data?.data?.campaign;
+  const completedActions = new Set(data?.data?.completedActions ?? []);
+  const entryActions: EntryAction[] = (data?.data?.enabledActions ?? []).map((a) => ({
+    id: a.actionType,
+    type: a.actionType,
+    label: humanizeActionType(a.actionType),
+    entriesAwarded: a.entriesAwarded,
+    completed: completedActions.has(a.actionType),
+  }));
+  const userEntryCount = data?.data?.userEntryCount ?? campaign?.userEntryCount ?? 0;
+  const referralCode = referralData?.data?.referralCode;
 
   const copyReferral = () => {
-    if (campaign?.referralCode) {
-      navigator.clipboard.writeText(`${window.location.origin}/campaigns/${id}?ref=${campaign.referralCode}`);
+    if (referralCode) {
+      navigator.clipboard.writeText(`${window.location.origin}/b2c/campaigns/${id}?ref=${referralCode}`);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -218,7 +257,7 @@ export default function CampaignDetailPage() {
           )}
 
           {/* Entry Actions */}
-          {campaign.entryActions && campaign.entryActions.length > 0 && (
+          {entryActions.length > 0 && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -226,7 +265,7 @@ export default function CampaignDetailPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {campaign.entryActions.map((action) => {
+                {entryActions.map((action) => {
                   const Icon = actionIcons[action.type] ?? Ticket;
                   return (
                     <div
@@ -274,7 +313,7 @@ export default function CampaignDetailPage() {
           )}
 
           {/* Referral */}
-          {campaign.referralCode && (
+          {referralCode && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -288,7 +327,7 @@ export default function CampaignDetailPage() {
                 <div className="flex gap-2">
                   <Input
                     readOnly
-                    value={`${typeof window !== "undefined" ? window.location.origin : ""}/campaigns/${id}?ref=${campaign.referralCode}`}
+                    value={`${typeof window !== "undefined" ? window.location.origin : ""}/b2c/campaigns/${id}?ref=${referralCode}`}
                     className="text-xs"
                   />
                   <Button variant="secondary" onClick={copyReferral}>
@@ -306,7 +345,7 @@ export default function CampaignDetailPage() {
           <Card>
             <CardContent className="pt-6 flex flex-col items-center">
               <ProgressRing
-                current={campaign.userEntryCount ?? 0}
+                current={userEntryCount}
                 max={campaign.maxEntries ?? 100}
               />
               <p className="mt-4 text-sm text-[var(--mopo-text-secondary)]">Your Entries</p>
