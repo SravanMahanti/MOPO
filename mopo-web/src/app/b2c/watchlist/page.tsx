@@ -113,13 +113,13 @@ export default function WatchlistPage() {
                       </div>
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                    {movie.tmdbRating && (
+                    {movie.tmdbRating ? (
                       <div className="absolute top-2 left-2">
                         <Badge variant="accent" className="text-[10px]">
                           <Star className="mr-0.5 h-3 w-3" /> {movie.tmdbRating.toFixed(1)}
                         </Badge>
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 </Link>
                 <button

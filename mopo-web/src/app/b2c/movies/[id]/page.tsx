@@ -344,20 +344,20 @@ export default function MovieDetailPage() {
                   {movie.title || "Untitled movie"}
                 </h1>
                 <div className="flex flex-wrap gap-3 mt-3">
-                  {movie.tmdbRating && (
+                  {movie.tmdbRating ? (
                     <div className="flex items-center gap-1 text-[var(--mopo-accent)]">
                       <Star className="h-4 w-4 fill-current" />
                       <span className="font-bold">{movie.tmdbRating.toFixed(1)}</span>
-                      {movie.tmdbVoteCount && (
+                      {movie.tmdbVoteCount ? (
                         <span className="text-white/50 text-xs">({movie.tmdbVoteCount.toLocaleString()})</span>
-                      )}
+                      ) : null}
                     </div>
-                  )}
-                  {movie.runtimeMinutes && (
+                  ) : null}
+                  {movie.runtimeMinutes ? (
                     <div className="flex items-center gap-1 text-white/70 text-sm">
                       <Clock className="h-4 w-4" /> {movie.runtimeMinutes} min
                     </div>
-                  )}
+                  ) : null}
                   {/* Mahaveer Karna showed only "2026" here even though the
                       DB holds 2026-12-04 — slice(0, 4) drops the month and
                       day. Show the full date like the homepage does. */}

@@ -82,13 +82,13 @@ function MovieCard({ movie }: { movie: Movie }) {
           <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
             <p className="text-xs text-white/80 line-clamp-2">{movie.description}</p>
           </div>
-          {movie.tmdbRating && (
+          {movie.tmdbRating ? (
             <div className="absolute top-2 right-2">
               <Badge variant="accent" className="text-[10px] backdrop-blur-sm">
                 <Star className="mr-0.5 h-3 w-3" /> {movie.tmdbRating.toFixed(1)}
               </Badge>
             </div>
-          )}
+          ) : null}
           {movie.trailerUrl && (
             <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
               <div className="rounded-full bg-[var(--mopo-primary)] p-3 shadow-xl">
