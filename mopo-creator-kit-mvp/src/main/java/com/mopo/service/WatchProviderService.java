@@ -157,6 +157,27 @@ public class WatchProviderService {
     }
 
     /**
+     * Get watch providers for a TMDB id directly (no MOPO movie row
+     * needed) — used by the OTT Releases live merge for titles TMDB
+     * reports that MOPO's catalog does not have yet. Same 24 h cache,
+     * keyed by tmdb id instead of MOPO movie id.
+     */
+    public List<WatchProviderDto> getProvidersByTmdbId(int tmdbId, String countryCode) {
+        String cacheKey = "tmdb-" + tmdbId + "-" + countryCode;
+
+        CacheEntry cached = cache.get(cacheKey);
+        if (cached != null && !cached.isExpired()) {
+            log.debug("Watch providers for tmdb {} in {} returned from cache", tmdbId, countryCode);
+            return cached.providers;
+        }
+
+        List<WatchProviderDto> providers = fetchFromTmdb(tmdbId, countryCode);
+        cache.put(cacheKey, new CacheEntry(providers));
+
+        return providers;
+    }
+
+    /**
      * Get available countries that have watch/provider data on TMDB.
      * This is a static list of supported countries.
      */

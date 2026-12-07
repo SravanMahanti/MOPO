@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { PromotionsFeed } from "@/components/promotions-feed";
 import { MostPopularRail } from "@/components/most-popular-rail";
 import { LiveEventsSection } from "@/components/live-events-section";
+import { OttReleasesTeaser } from "@/components/ott-releases-teaser";
 import { fetchHeroMovie, fetchTeluguBuckets, formatReleaseDate, type TeluguBuckets } from "@/lib/telugu-movies";
 import type { Movie, ApiResponse } from "@/lib/types";
 import { api } from "@/lib/api";
@@ -414,6 +415,10 @@ export default function HomePage() {
 
           <PromotionsFeed />
         </section>
+
+        {/* ==================== THIS WEEK ON OTT ==================== */}
+        {/* Renders nothing until the backend returns this week's titles. */}
+        <OttReleasesTeaser />
 
         {/* ====================== LIVE EVENTS ====================== */}
         {/* Renders nothing until a studio schedules one. */}

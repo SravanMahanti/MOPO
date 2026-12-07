@@ -10,6 +10,7 @@ import { useAuthStore } from "@/stores/auth-store";
 const NAV_LINKS = [
   { label: "Movies", href: "/#movies" },
   { label: "Promotions", href: "/#promotions" },
+  { label: "OTT Releases", href: "/ott-releases" },
   { label: "Reviews", href: "/#reviews" },
   { label: "Telugu", href: "/#movies" },
 ];

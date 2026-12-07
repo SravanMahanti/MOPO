@@ -118,6 +118,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/promotions/public").permitAll()
                 // Public live events (streams, in-person events, premieres)
                 .requestMatchers(HttpMethod.GET, "/api/v1/live-events", "/api/v1/live-events/**").permitAll()
+                // Public weekly OTT releases (anonymous page /ott-releases; must never bounce to login)
+                .requestMatchers(HttpMethod.GET, "/api/v1/ott-releases").permitAll()
                 // Verified-actor magic-link posting page (token-authenticated, no login)
                 .requestMatchers("/api/v1/actor-post").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/lists/trending").permitAll()

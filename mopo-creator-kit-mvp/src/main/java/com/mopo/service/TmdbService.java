@@ -93,6 +93,43 @@ public class TmdbService {
     }
 
     /**
+     * Telugu movies whose INDIA digital release (TMDB release type 4)
+     * falls in [from, to] — the live half of the OTT Releases page.
+     * Uses discover with with_release_type=4 + region=IN so the dates
+     * are the Indian digital premieres, not theatrical dates.
+     * Returns {@code null} when TMDB is unconfigured or the call fails
+     * (so callers can tell "live check did not run" apart from "no
+     * titles this week", which is an empty list); never throws.
+     */
+    public List<TmdbDiscoverItem> discoverDigitalReleases(LocalDate from, LocalDate to) {
+        if (!isConfigured()) {
+            return null;
+        }
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/discover/movie")
+                    .queryParam("api_key", apiKey)
+                    .queryParam("with_original_language", "te")
+                    .queryParam("with_release_type", 4)
+                    .queryParam("region", "IN")
+                    .queryParam("release_date.gte", from.toString())
+                    .queryParam("release_date.lte", to.toString())
+                    .queryParam("sort_by", "primary_release_date.desc")
+                    .queryParam("include_adult", false)
+                    .queryParam("page", 1)
+                    .build(true).toUriString();
+
+            TmdbDiscoverResponse response = tmdbClient.get(url, TmdbDiscoverResponse.class);
+            if (response == null || response.results == null) {
+                return Collections.emptyList();
+            }
+            return response.results;
+        } catch (Exception e) {
+            logger.warn("TMDB discover digital releases failed for {}..{}: {}", from, to, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Search for movies on TMDB by title.
      */
     public List<TmdbSearchResult> searchMovies(String query) {
@@ -333,6 +370,26 @@ public class TmdbService {
     }
 
     // --- TMDB API Response DTOs ---
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbDiscoverResponse {
+        public List<TmdbDiscoverItem> results;
+        public Integer totalResults;
+    }
+
+    /** One row of a /discover/movie response (OTT Releases live merge). */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class TmdbDiscoverItem {
+        public Integer id;
+        public String title;
+        @JsonProperty("original_language")
+        public String originalLanguage;
+        @JsonProperty("release_date")
+        public String releaseDate;
+        @JsonProperty("poster_path")
+        public String posterPath;
+        public String overview;
+    }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     static class TmdbVideosResponse {

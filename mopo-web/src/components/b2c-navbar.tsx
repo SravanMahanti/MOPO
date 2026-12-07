@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
   Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
-  Swords, BarChart3, Star, Link2
+  Swords, BarChart3, Star, Link2, Tv
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { logout, publicGet } from "@/lib/api";
@@ -18,6 +18,7 @@ import { useAuthStore } from "@/stores/auth-store";
 
 const navLinks = [
   { label: "Discover", href: "/b2c/discover", icon: Compass, description: "Find movies & recommendations" },
+  { label: "OTT Releases", href: "/ott-releases", icon: Tv, description: "This week's Telugu OTT premieres by platform" },
   { label: "AI Studio", href: "/b2c/ai/mood-journey", icon: Brain, description: "Mood Journey, Spoiler Shield & Scene Vibes" },
   { label: "Community", href: "/b2c/community", icon: Users, description: "Discussions, polls, Movie Lover theories & feed" },
   { label: "My Movies", href: "/b2c/favorites", icon: Heart, description: "Watchlist, favorites, lists & stats" },
