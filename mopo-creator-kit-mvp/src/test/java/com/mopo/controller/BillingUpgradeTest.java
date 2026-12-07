@@ -133,8 +133,12 @@ class BillingUpgradeTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.plans[0].tier").value("STARTER"))
                 .andExpect(jsonPath("$.data.plans[0].available").value(false))
+                // Round 4: the reason names the actual blocker (Stripe not
+                // set up) instead of the generic "not yet configured" text,
+                // so the billing page can say plainly why paid upgrades
+                // are off.
                 .andExpect(jsonPath("$.data.plans[0].unavailableReason")
-                        .value("Billing is not yet configured. Please contact support."));
+                        .value("Paid plans are not available yet — Stripe payments are not set up"));
     }
 
     @Test

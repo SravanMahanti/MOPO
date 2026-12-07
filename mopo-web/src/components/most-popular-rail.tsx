@@ -19,6 +19,10 @@ export function MostPopularRail() {
       publicGet<ApiResponse<PagedResponse<Movie>>>("/api/v1/movies", {
         sort: "popular",
         size: 12,
+        // NB-2: the rail used to query the whole catalogue, so "Trending"
+        // was Hollywood blockbusters only. MOPO is Telugu-first — the
+        // rail shows Telugu films, like the homepage rails.
+        language: "Telugu",
       }),
   });
 

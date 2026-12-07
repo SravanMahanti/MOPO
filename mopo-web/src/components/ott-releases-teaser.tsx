@@ -27,11 +27,22 @@ export function OttReleasesTeaser() {
     };
   }, []);
 
-  if (!data || data.totalThisWeek === 0) {
+  // Round 4: the teaser used to vanish whenever totalThisWeek was 0 —
+  // and a week with no new premieres is the common case, so the section
+  // was invisible most weeks. Fall back to the "Still new" titles instead
+  // (labelled as such), and only hide when there is nothing at all to
+  // show. A failed fetch still hides the section, by design.
+  if (!data) {
     return null;
   }
-
-  const highlights = data.thisWeek.flatMap((g) => g.titles).slice(0, 6);
+  const showingThisWeek = data.totalThisWeek > 0;
+  // Defensive: a malformed payload must render nothing, never crash the
+  // homepage (the missing unwrap did exactly that — see fetchOttReleases).
+  const groups = (showingThisWeek ? data.thisWeek : data.stillNew) ?? [];
+  const highlights = groups.flatMap((g) => g.titles).slice(0, 6);
+  if (highlights.length === 0) {
+    return null;
+  }
 
   return (
     <section className="mx-auto mt-12 max-w-6xl px-4 sm:px-6" aria-label="This week on OTT">
@@ -39,7 +50,9 @@ export function OttReleasesTeaser() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E8B84B]">This week on OTT</p>
           <h2 className="mt-1 text-2xl font-bold text-white">
-            {data.totalThisWeek} {data.totalThisWeek === 1 ? "title" : "titles"} streaming this week
+            {showingThisWeek
+              ? `${data.totalThisWeek} ${data.totalThisWeek === 1 ? "title" : "titles"} streaming this week`
+              : "Still new on OTT"}
           </h2>
         </div>
         <Link
@@ -53,7 +66,7 @@ export function OttReleasesTeaser() {
         {highlights.map((entry) => (
           <Link
             key={`${entry.platform}-${entry.title}`}
-            href={entry.movieId ? `/movies/${entry.movieId}` : "/ott-releases"}
+            href={entry.movieId ? `/b2c/movies/${entry.movieId}` : "/ott-releases"}
             className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900/60 transition hover:border-neutral-600"
           >
             <div className="relative aspect-[2/3] w-full overflow-hidden bg-neutral-800">

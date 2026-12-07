@@ -1,8 +1,6 @@
 package com.mopo.repository;
 
 import com.mopo.entity.Movie;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -12,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecificationExecutor<Movie> {
+public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecificationExecutor<Movie>, MovieRepositoryCustom {
 
     Optional<Movie> findByTitle(String title);
 
@@ -27,35 +25,7 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     /** Movies whose TMDB cast string contains the given name (verified-actor filmography). */
     List<Movie> findByCastContainingIgnoreCaseOrderByReleaseDateDesc(String name);
 
-    /**
-     * Newest-first listing with NULL releaseDates LAST (R3-1).
-     * The generic Specification + Pageable path cannot express this: Spring
-     * Data JPA 3.2 silently drops Sort.NullHandling on Criteria queries
-     * (verified: Sort.Order.with(NULLS_LAST) and JpaSort.JpaOrder.with()
-     * both still return nulls first on Postgres, which defaults to NULLS
-     * FIRST on DESC). An explicit JPQL ORDER BY ... NULLS LAST is ALSO not
-     * enough on its own — Hibernate 6.3 omits the null clause when it
-     * matches the dialect default, so the ordering below uses an explicit
-     * CASE expression instead: it is rendered verbatim into SQL on every
-     * dialect and does not depend on null-precedence handling at all.
-     * Filter predicates mirror MovieSpecifications.withFilters exactly
-     * (LIKE %...% on title/cast/director/description, genre, language);
-     * blank params must be passed as null by the caller. Callers must pass
-     * an UNSORTED Pageable — the ORDER BY here governs.
-     */
-    @Query("SELECT m FROM Movie m WHERE "
-            + "(:q IS NULL OR LOWER(m.title) LIKE LOWER(CONCAT('%', :q, '%')) "
-            + "OR LOWER(m.cast) LIKE LOWER(CONCAT('%', :q, '%')) "
-            + "OR LOWER(m.director) LIKE LOWER(CONCAT('%', :q, '%')) "
-            + "OR LOWER(m.description) LIKE LOWER(CONCAT('%', :q, '%'))) "
-            + "AND (:genre IS NULL OR LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%'))) "
-            + "AND (:language IS NULL OR LOWER(m.language) LIKE LOWER(CONCAT('%', :language, '%'))) "
-            + "ORDER BY CASE WHEN m.releaseDate IS NULL THEN 1 ELSE 0 END ASC, m.releaseDate DESC, m.id DESC")
-    Page<Movie> findNewest(@Param("q") String q,
-                           @Param("genre") String genre,
-                           @Param("language") String language,
-                           Pageable pageable);
-
+    /** Newest-first listing with NULL releaseDates LAST (R3-1, round-4 fix). Implemented in {@link MovieRepositoryCustomImpl} with the Criteria API — see that class for why the JPQL version failed on Postgres. */
     List<Movie> findByLanguage(String language);
 
     /** Number of movies whose TMDB original language is the given ISO 639-1 code (e.g. "te"). */

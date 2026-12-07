@@ -109,6 +109,9 @@ class OttReleaseServiceTest {
         netflix.setProviderName("Netflix");
         netflix.setType("STREAM");
         when(watchProviderService.getProvidersByTmdbId(eq(2), eq("IN"))).thenReturn(List.of(netflix));
+        // The OTT date comes from the India digital release date, not the
+        // discover row's primary date.
+        when(tmdbService.getIndiaDigitalReleaseDate(eq(2))).thenReturn(dec5);
 
         OttReleaseService service = new OttReleaseService(
                 ottReleaseRepository, movieRepository, tmdbService, watchProviderService);
@@ -133,6 +136,52 @@ class OttReleaseServiceTest {
                 .filter(t -> t.getTitle().equals("New Tel Title"))
                 .map(t -> t.getSource()).findFirst().orElseThrow();
         assertEquals("TMDB", freshSource);
+    }
+
+    @Test
+    void tmdbMergeUsesIndiaDigitalDateNotPrimaryDate() {
+        // The live merge found 0 titles because toTmdbEntry used the
+        // discover row's PRIMARY (theatrical) date: a film that played in
+        // theatres months ago and premieres digitally this week carries an
+        // old primary date and was dropped. The India digital date must
+        // win; a title with no India digital date is skipped, not dated
+        // from its primary date.
+        LocalDate monday = OttReleaseService.weekWindow(LocalDate.now(OttReleaseService.WEEK_ZONE)).start();
+        LocalDate digitalDate = monday.plusDays(2);
+        LocalDate theatricalDate = monday.minusMonths(3);
+
+        when(ottReleaseRepository.findAllByOrderByOttReleaseDateDesc()).thenReturn(List.of());
+        when(movieRepository.findByTitle(anyString())).thenReturn(Optional.empty());
+        when(movieRepository.findByTitleContainingIgnoreCase(anyString())).thenReturn(List.of());
+        when(movieRepository.findByTmdbId(anyInt())).thenReturn(Optional.empty());
+
+        TmdbService.TmdbDiscoverItem theatricalThenDigital =
+                item(10, "Theatrical Then Digital", "te", theatricalDate);
+        TmdbService.TmdbDiscoverItem noDigitalDate =
+                item(11, "No India Digital Date", "te", digitalDate);
+        when(tmdbService.discoverDigitalReleases(any(), any()))
+                .thenReturn(List.of(theatricalThenDigital, noDigitalDate));
+
+        when(tmdbService.getIndiaDigitalReleaseDate(eq(10))).thenReturn(digitalDate);
+        when(tmdbService.getIndiaDigitalReleaseDate(eq(11))).thenReturn(null);
+
+        WatchProviderDto zee5 = new WatchProviderDto();
+        zee5.setProviderName("ZEE5");
+        zee5.setType("STREAM");
+        when(watchProviderService.getProvidersByTmdbId(eq(10), eq("IN"))).thenReturn(List.of(zee5));
+
+        OttReleaseService service = new OttReleaseService(
+                ottReleaseRepository, movieRepository, tmdbService, watchProviderService);
+        OttReleasesResponse response = service.getWeeklyReleases();
+
+        assertTrue(response.isTmdbLive());
+        assertEquals(1, response.getTmdbTitlesFound());
+        assertEquals(1, response.getTotalThisWeek());
+        OttReleaseDto merged = response.getThisWeek().get(0).getTitles().get(0);
+        assertEquals("Theatrical Then Digital", merged.getTitle());
+        // The entry is dated by its DIGITAL premiere, not its theatrical run.
+        assertEquals(digitalDate, merged.getOttReleaseDate());
+        assertEquals("TMDB", merged.getSource());
     }
 
     @Test

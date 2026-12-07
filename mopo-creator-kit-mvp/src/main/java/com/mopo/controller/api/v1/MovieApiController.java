@@ -63,12 +63,18 @@ public class MovieApiController {
             // or pages overlap on ties; "newest" must put NULL releaseDates
             // LAST (Postgres DESC puts NULLs first, so the newest list was
             // full of dateless movies with no releaseDate/posterUrl).
-            // NOTE (R3-1 root cause): Sort.Order.with(NULLS_LAST) does NOT
+            // NOTE (R3-1 root cause, round 4): Sort.Order.with(NULLS_LAST) does NOT
             // work on the Specification path — Spring Data JPA 3.2 silently
             // drops Sort.NullHandling for Criteria queries, and JpaOrder
             // .with(NULLS_LAST) is dropped too (both verified by
-            // MovieNewestSortTest). "newest" therefore uses the dedicated
-            // repository query with an explicit ORDER BY ... NULLS LAST.
+            // MovieNewestSortTest). The round-3 JPQL fix was worse: it bound
+            // a NULL :q inside LOWER(CONCAT(...)) and Postgres failed with
+            // "function lower(bytea) does not exist" (pgjdbc sends the null
+            // parameter as bytea; the ":q IS NULL" guard cannot help because
+            // Postgres type-checks lower() at parse time). "newest"
+            // therefore uses the dedicated Criteria-API repository method
+            // (MovieRepositoryCustomImpl), which only adds a LIKE predicate
+            // for non-null filters and orders by an explicit CASE expression.
             Page<Movie> moviesPage;
             if ("newest".equals(sort)) {
                 moviesPage = movieRepository.findNewest(
@@ -79,6 +85,11 @@ public class MovieApiController {
                 Sort sortOrder = switch (sort) {
                     case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating", "id");
                     case "title" -> Sort.by(Sort.Direction.ASC, "title", "id");
+                    // R5-2: "oldest" used to fall through to the popularity
+                    // default, so it silently returned the popular order.
+                    // ASC puts NULL releaseDates last on Postgres, so
+                    // dateless films never top the oldest list.
+                    case "oldest" -> Sort.by(Sort.Direction.ASC, "releaseDate", "id");
                     default -> Sort.by(Sort.Direction.DESC, "popularity", "id");
                 };
                 Pageable pageable = PageRequest.of(page, Math.min(size, 36), sortOrder);

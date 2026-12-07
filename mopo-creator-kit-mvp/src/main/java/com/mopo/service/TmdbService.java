@@ -113,7 +113,11 @@ public class TmdbService {
                     .queryParam("region", "IN")
                     .queryParam("release_date.gte", from.toString())
                     .queryParam("release_date.lte", to.toString())
-                    .queryParam("sort_by", "primary_release_date.desc")
+                    // release_date (not primary_release_date): sorts by the
+                    // most recent release date of any type, so a film whose
+                    // theatrical run was months ago but which premieres
+                    // digitally this week still lands on page 1.
+                    .queryParam("sort_by", "release_date.desc")
                     .queryParam("include_adult", false)
                     .queryParam("page", 1)
                     .build(true).toUriString();
@@ -125,6 +129,70 @@ public class TmdbService {
             return response.results;
         } catch (Exception e) {
             logger.warn("TMDB discover digital releases failed for {}..{}: {}", from, to, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The INDIA digital (type 4) release date of a movie — the date it
+     * premiered on an Indian streaming platform — or null when there is
+     * none, TMDB is unconfigured, or the call fails. Never throws.
+     *
+     * <p>Why this exists: {@link #discoverDigitalReleases} returns rows
+     * whose {@code release_date} is the PRIMARY (usually theatrical) date,
+     * so a film that played in theatres first and went digital this week
+     * carries an old primary date. Using it as the OTT date silently drops
+     * exactly the theatrical-then-digital premieres the OTT page exists
+     * for (the live merge found 0 titles for that reason). The per-country
+     * digital date only lives on /movie/{id}/release_dates.</p>
+     */
+    public LocalDate getIndiaDigitalReleaseDate(int tmdbId) {
+        if (!isConfigured()) {
+            return null;
+        }
+        try {
+            String url = UriComponentsBuilder.fromHttpUrl(baseUrl + "/movie/" + tmdbId + "/release_dates")
+                    .queryParam("api_key", apiKey)
+                    .toUriString();
+
+            TmdbReleaseDatesResponse response = tmdbClient.get(url, TmdbReleaseDatesResponse.class);
+            if (response == null || response.results == null) {
+                return null;
+            }
+            LocalDate earliest = null;
+            for (TmdbReleaseDatesCountry country : response.results) {
+                if (!"IN".equalsIgnoreCase(country.iso31661)) {
+                    continue;
+                }
+                if (country.releaseDates == null) {
+                    continue;
+                }
+                for (TmdbReleaseDateEntry entry : country.releaseDates) {
+                    // TMDB release type 4 = Digital.
+                    if (entry.type != null && entry.type != 4) {
+                        continue;
+                    }
+                    if (entry.releaseDate == null || entry.releaseDate.isBlank()) {
+                        continue;
+                    }
+                    LocalDate d = parseReleaseDateTime(entry.releaseDate);
+                    if (d != null && (earliest == null || d.isBefore(earliest))) {
+                        earliest = d;
+                    }
+                }
+            }
+            return earliest;
+        } catch (Exception e) {
+            logger.warn("TMDB release dates failed for tmdbId {}: {}", tmdbId, e.getMessage());
+            return null;
+        }
+    }
+
+    /** TMDB release_dates entries carry ISO-8601 timestamps ("2026-12-09T00:00:00.000Z"). */
+    private LocalDate parseReleaseDateTime(String raw) {
+        try {
+            return LocalDate.parse(raw.substring(0, 10));
+        } catch (Exception e) {
             return null;
         }
     }
@@ -389,6 +457,26 @@ public class TmdbService {
         @JsonProperty("poster_path")
         public String posterPath;
         public String overview;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbReleaseDatesResponse {
+        public List<TmdbReleaseDatesCountry> results;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbReleaseDatesCountry {
+        @JsonProperty("iso_3166_1")
+        public String iso31661;
+        @JsonProperty("release_dates")
+        public List<TmdbReleaseDateEntry> releaseDates;
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    static class TmdbReleaseDateEntry {
+        @JsonProperty("release_date")
+        public String releaseDate;
+        public Integer type;
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -139,6 +139,14 @@ export default function BillingPage() {
   for (const p of subscription?.plans ?? []) {
     if (p?.tier) apiPlans[String(p.tier).toLowerCase()] = p;
   }
+  // BU-8 follow-up (round 4): the per-plan "Not yet available" captions
+  // were the only sign paid upgrades are off, and they never said why.
+  // When any paid plan is unavailable, say so once at the top, with the
+  // backend's reason (Stripe not set up on the live instance) — so a
+  // studio sees immediately that nothing can be bought, and why.
+  const paidUnavailableReason = ["starter", "pro", "enterprise"]
+    .map((id) => apiPlans[id]?.unavailableReason)
+    .find((r) => r);
 
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="space-y-8">
@@ -151,6 +159,17 @@ export default function BillingPage() {
       </motion.div>
 
       {/* Current Plan */}
+      {!isLoading && paidUnavailableReason && (
+        <div
+          role="status"
+          className="rounded-[var(--radius-lg)] border border-[#E8B84B]/40 bg-[#E8B84B]/10 p-4"
+        >
+          <p className="text-sm font-semibold text-[#F5F1E8]">Paid upgrades aren&apos;t available yet</p>
+          <p className="mt-1 text-sm text-[var(--mopo-text-secondary)]">
+            {paidUnavailableReason}. You&apos;re on the Free plan — nothing will be charged.
+          </p>
+        </div>
+      )}
       {notice && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}

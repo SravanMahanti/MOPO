@@ -10,6 +10,7 @@ import {
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { api, publicGet } from "@/lib/api";
+import { formatReleaseDate } from "@/lib/telugu-movies";
 import type { ApiResponse, Movie } from "@/lib/types";
 import { useAuthStore } from "@/stores/auth-store";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -357,9 +358,12 @@ export default function MovieDetailPage() {
                       <Clock className="h-4 w-4" /> {movie.runtimeMinutes} min
                     </div>
                   )}
+                  {/* Mahaveer Karna showed only "2026" here even though the
+                      DB holds 2026-12-04 — slice(0, 4) drops the month and
+                      day. Show the full date like the homepage does. */}
                   {movie.releaseDate && (
                     <div className="flex items-center gap-1 text-white/70 text-sm">
-                      <Calendar className="h-4 w-4" /> {movie.releaseDate.slice(0, 4)}
+                      <Calendar className="h-4 w-4" /> {formatReleaseDate(movie.releaseDate)}
                     </div>
                   )}
                   {movie.certification && (

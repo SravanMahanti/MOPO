@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   fetchOttReleases,
@@ -82,7 +82,7 @@ function OttCard({ entry }: { entry: OttReleaseEntry }) {
   // Entries matched to a movie link to its detail page; unmatched titles
   // are plain cards (no dead link).
   return entry.movieId ? (
-    <Link href={`/movies/${entry.movieId}`} className={cardClass}>
+    <Link href={`/b2c/movies/${entry.movieId}`} className={cardClass}>
       {body}
     </Link>
   ) : (
@@ -120,10 +120,11 @@ export function OttReleasesPageClient({
   const [data, setData] = useState<OttReleasesResponse | null>(initialData);
   const [error, setError] = useState<string | null>(initialError);
   const [loading, setLoading] = useState(false);
+  const [autoRetries, setAutoRetries] = useState(0);
   const [platformFilter, setPlatformFilter] = useState<string>("All");
   const [originFilter, setOriginFilter] = useState<string>("All");
 
-  async function retry() {
+  const retry = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -133,12 +134,31 @@ export function OttReleasesPageClient({
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  // Round 4: the free backend sleeps when idle and takes 2–4 min to wake,
+  // so the first load usually fails. Retrying automatically (30s, 60s,
+  // 120s — spanning a cold start) recovers without the visitor having to
+  // hammer "Try again", and the page never sits on a baked-in error.
+  // After the automatic retries give up, the manual button stays.
+  const AUTO_RETRY_DELAYS_MS = [30_000, 60_000, 120_000];
+  useEffect(() => {
+    if (data || !error || autoRetries >= AUTO_RETRY_DELAYS_MS.length) return;
+    const delay = AUTO_RETRY_DELAYS_MS[autoRetries];
+    const timer = setTimeout(() => {
+      setAutoRetries((n) => n + 1);
+      void retry();
+    }, delay);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, error, autoRetries, retry]);
 
   const platforms = useMemo(() => {
     if (!data) return [];
     const seen = new Set<string>();
-    for (const group of [...data.thisWeek, ...data.stillNew, ...data.comingSoon]) {
+    // Defensive ?? []: a malformed payload must render an empty filter
+    // bar, never throw (the missing ApiResponse unwrap did exactly that).
+    for (const group of [...(data.thisWeek ?? []), ...(data.stillNew ?? []), ...(data.comingSoon ?? [])]) {
       seen.add(group.platform);
     }
     return ["All", ...Array.from(seen)];
@@ -154,16 +174,26 @@ export function OttReleasesPageClient({
           titles: g.titles.filter((t) => originFilter === "All" || t.origin === originFilter),
         }))
         .filter((g) => g.titles.length > 0);
-    return { thisWeek: apply(data.thisWeek), stillNew: apply(data.stillNew), comingSoon: apply(data.comingSoon) };
+    return {
+      thisWeek: apply(data.thisWeek ?? []),
+      stillNew: apply(data.stillNew ?? []),
+      comingSoon: apply(data.comingSoon ?? []),
+    };
   }, [data, platformFilter, originFilter]);
 
   if (!data) {
+    const autoRetrying = autoRetries < AUTO_RETRY_DELAYS_MS.length;
     return (
       <div className="flex flex-col items-center gap-4 py-20 text-center">
         <p className="text-lg font-semibold">Couldn&apos;t load this week&apos;s OTT releases</p>
         <p className="max-w-md text-sm text-neutral-400">
           {error ?? "The movie service may be waking up — it can take a minute on the free plan."}
         </p>
+        {autoRetrying && (
+          <p className="text-sm text-neutral-300" role="status">
+            {loading ? "Retrying…" : "Waking up the movie service — retrying automatically…"}
+          </p>
+        )}
         <button
           type="button"
           onClick={retry}

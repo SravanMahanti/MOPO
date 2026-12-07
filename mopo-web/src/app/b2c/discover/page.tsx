@@ -147,6 +147,15 @@ function DiscoverPageContent() {
     setSearch(urlQuery);
   }, [urlQuery]);
 
+  // The movies list redirects here (/b2c/movies?sort=newest -> ?sort=latest),
+  // so the sort can arrive in the URL too — honour it the same way as ?q=.
+  const urlSort = searchParams.get("sort") ?? "";
+  useEffect(() => {
+    if (urlSort === "latest") setSortBy("releaseDate");
+    else if (urlSort === "rating") setSortBy("tmdbRating");
+    else if (urlSort === "popular") setSortBy("popularity");
+  }, [urlSort]);
+
   const genreParam = selectedGenre === "All" ? undefined : selectedGenre;
 
   /** Backend MovieApiController: sort = popular | newest | rating | title */
@@ -164,6 +173,9 @@ function DiscoverPageContent() {
         page: 0,
         size: 1,
         sort: "popular",
+        // NB-2: Telugu-first, like the grid below — otherwise the hero
+        // features a Hollywood blockbuster on a Telugu movie page.
+        language: "Telugu",
       }),
   });
 
@@ -182,6 +194,11 @@ function DiscoverPageContent() {
         sort: sortApi,
         genre: genreParam,
         q: search.trim() || undefined,
+        // NB-2: Discover used to query the whole catalogue, so the
+        // "Popular" grid was Hollywood blockbusters (highest TMDB
+        // popularity) and no Telugu titles. MOPO is Telugu-first — the
+        // browser defaults to Telugu, like the homepage rails.
+        language: "Telugu",
       });
       // Empty page shape keeps getNextPageParam safe when the fetch fails.
       return (

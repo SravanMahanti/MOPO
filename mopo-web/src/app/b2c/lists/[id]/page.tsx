@@ -303,11 +303,14 @@ export default function ListDetailPage() {
                 </div>
                 <div className="flex items-center gap-2 text-[var(--mopo-text-secondary)]">
                   <Film className="h-4 w-4" />
-                  <span>{list.movieCount} movies</span>
+                  {/* NB-5: the count and its label rendered as "1movies" —
+                      build the whole string in one expression so the space
+                      cannot be lost to JSX whitespace handling. */}
+                  <span>{`${list.movieCount} ${list.movieCount === 1 ? "movie" : "movies"}`}</span>
                 </div>
                 <div className="flex items-center gap-2 text-[var(--mopo-text-secondary)]">
                   <Eye className="h-4 w-4" />
-                  <span>{list.viewCount} views</span>
+                  <span>{`${list.viewCount} ${list.viewCount === 1 ? "view" : "views"}`}</span>
                 </div>
               </div>
 

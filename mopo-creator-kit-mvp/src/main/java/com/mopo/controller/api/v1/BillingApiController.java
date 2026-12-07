@@ -50,12 +50,17 @@ public class BillingApiController {
                 // when it has a Stripe price id AND Stripe is enabled; the
                 // live instance currently has neither, so every paid plan
                 // reports available=false until Stripe is configured.
+                // Round 4: name the actual blocker. Stripe being disabled
+                // is the root cause (no price id can exist without it), so
+                // it is reported first — the old order hid it behind the
+                // generic "not yet available" text and the page never said
+                // Stripe was the reason.
                 boolean hasPriceId = p.getStripePriceId() != null && !p.getStripePriceId().isBlank();
                 boolean available = hasPriceId && stripeConfig.isEnabled();
                 m.put("available", available);
                 m.put("unavailableReason", available ? null
-                        : !hasPriceId ? "This plan is not yet available for purchase"
-                        : "Billing is not yet configured. Please contact support.");
+                        : !stripeConfig.isEnabled() ? "Paid plans are not available yet — Stripe payments are not set up"
+                        : "This plan is not yet available for purchase");
                 return m;
             }).toList();
             result.put("plans", planList);

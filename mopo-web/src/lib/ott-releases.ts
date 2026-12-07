@@ -1,4 +1,5 @@
 import { publicGet } from "./api";
+import type { ApiResponse } from "./types";
 
 export type OttReleaseOrigin = "ORIGINAL" | "DUBBED";
 
@@ -34,11 +35,19 @@ export interface OttReleasesResponse {
 
 /** Public read of the weekly OTT releases — never bounces to login. */
 export async function fetchOttReleases(): Promise<OttReleasesResponse> {
-  const data = await publicGet<OttReleasesResponse>("/api/v1/ott-releases");
-  if (!data) {
+  // Round 4 — HOMEPAGE / OTT-PAGE CRASH root cause: the backend wraps
+  // every response in ApiResponse { success, data, timestamp }, but this
+  // returned the raw body as if it were the payload. So totalThisWeek /
+  // thisWeek / stillNew were all undefined, and the teaser
+  // (data.thisWeek.flatMap) and the OTT page (spreading data.thisWeek)
+  // threw the moment a slow fetch finally resolved — the "Application
+  // error: a client-side exception" seen 3x on the homepage and on
+  // /ott-releases "Try again". Unwrap data here, once.
+  const res = await publicGet<ApiResponse<OttReleasesResponse>>("/api/v1/ott-releases");
+  if (!res?.data) {
     throw new Error("OTT releases service returned no data.");
   }
-  return data;
+  return res.data;
 }
 
 /** "Mon 30 Nov – Sun 6 Dec" from ISO week dates. */

@@ -229,9 +229,17 @@ public class OttReleaseService {
      * India flatrate streaming home (rent/buy-only titles are skipped:
      * the page lists premieres you can stream, and the platform must be
      * known — never guessed).
+     *
+     * <p>The OTT date is the INDIA digital (type 4) release date from
+     * /movie/{id}/release_dates — NOT the discover row's release_date,
+     * which is the PRIMARY (usually theatrical) date. A film that played
+     * in theatres first and went digital this week carries an old primary
+     * date; using it silently dropped exactly those premieres (the live
+     * merge found 0 titles for that reason). When the digital date cannot
+     * be determined, the title is skipped rather than dated wrong.</p>
      */
     private Optional<OttReleaseDto> toTmdbEntry(TmdbService.TmdbDiscoverItem item, WeekWindow week) {
-        LocalDate ottDate = parseDate(item.releaseDate);
+        LocalDate ottDate = tmdbService.getIndiaDigitalReleaseDate(item.id);
         if (ottDate == null || ottDate.isBefore(week.start()) || ottDate.isAfter(week.end())) {
             return Optional.empty();
         }
@@ -251,17 +259,6 @@ public class OttReleaseService {
             dto.setPosterUrl(TMDB_POSTER_BASE + item.posterPath);
         }
         return Optional.of(dto);
-    }
-
-    private LocalDate parseDate(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return LocalDate.parse(raw);
-        } catch (Exception e) {
-            return null;
-        }
     }
 
     /** First flatrate (streaming) provider, in page display order. */

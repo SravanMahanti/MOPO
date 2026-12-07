@@ -68,4 +68,63 @@ class MovieNewestSortTest {
                 .andExpect(jsonPath("$.data.items[2].title").value("Dateless B"))
                 .andExpect(jsonPath("$.data.items[3].title").value("Dateless A"));
     }
+
+    /**
+     * Round 4: the exact live call shape that 400'd on production Postgres
+     * (no q, no genre — both null) must return 200. H2 cannot reproduce the
+     * "function lower(bytea) does not exist" failure (it tolerates the null
+     * parameter), so this test pins the behaviour the fix guarantees; the
+     * Postgres proof is the psql check (a bytea parameter inside
+     * lower(('%'||?||'%')) fails, a text parameter works) plus the live
+     * production error. The fix removes the bug class entirely: the
+     * Criteria-API implementation never binds a null parameter.
+     */
+    @Test
+    void newestSortWithNoFiltersAtAllReturns200() throws Exception {
+        movieRepository.save(telugu("Dated Older", LocalDate.of(2026, 10, 30)));
+        movieRepository.save(telugu("Dateless A", null));
+        movieRepository.save(telugu("Dated Newest", LocalDate.of(2026, 12, 4)));
+
+        mockMvc.perform(get("/api/v1/movies")
+                        .param("sort", "newest")
+                        .param("size", "36"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(3))
+                .andExpect(jsonPath("$.data.items[0].title").value("Dated Newest"))
+                .andExpect(jsonPath("$.data.items[1].title").value("Dated Older"))
+                .andExpect(jsonPath("$.data.items[2].title").value("Dateless A"));
+    }
+
+    @Test
+    void newestSortWithSearchTermFiltersAndOrders() throws Exception {
+        movieRepository.save(telugu("Dated Older", LocalDate.of(2026, 10, 30)));
+        movieRepository.save(telugu("Dated Newest", LocalDate.of(2026, 12, 4)));
+        movieRepository.save(telugu("Other Film", LocalDate.of(2026, 11, 15)));
+
+        mockMvc.perform(get("/api/v1/movies")
+                        .param("language", "Telugu")
+                        .param("q", "Dated")
+                        .param("sort", "newest")
+                        .param("size", "36"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(2))
+                .andExpect(jsonPath("$.data.items[0].title").value("Dated Newest"))
+                .andExpect(jsonPath("$.data.items[1].title").value("Dated Older"));
+    }
+
+    @Test
+    void newestSortSecondPageHasNoOverlap() throws Exception {
+        movieRepository.save(telugu("Film A", LocalDate.of(2026, 12, 4)));
+        movieRepository.save(telugu("Film B", LocalDate.of(2026, 12, 3)));
+        movieRepository.save(telugu("Film C", LocalDate.of(2026, 12, 2)));
+
+        mockMvc.perform(get("/api/v1/movies")
+                        .param("language", "Telugu")
+                        .param("sort", "newest")
+                        .param("page", "1")
+                        .param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(3))
+                .andExpect(jsonPath("$.data.items[0].title").value("Film C"));
+    }
 }
