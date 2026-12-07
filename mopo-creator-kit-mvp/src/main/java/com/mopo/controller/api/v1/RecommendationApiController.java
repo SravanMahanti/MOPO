@@ -113,6 +113,8 @@ public class RecommendationApiController {
     @GetMapping("/movies/{movieId}/similar")
     @Operation(summary = "Find movies similar to the specified movie",
             description = "Returns movies with similar genre, language, and director. " +
+                    "Results always share the source movie's language (NB-8) and are " +
+                    "ranked by shared genres/director, then popularity. " +
                     "Useful for 'You might also like' or 'Similar movies' sections.")
     public ResponseEntity<ApiResponse<List<MovieDto>>> getSimilarMovies(
             @Parameter(description = "Movie ID to find similar movies for")
@@ -166,52 +168,116 @@ public class RecommendationApiController {
     }
 
     /**
-     * Inline similarity finder: locate movies with matching genre or language.
+     * Similar movies, fixed (NB-8, reported live by Sravan Dec 7, 2026).
+     *
+     * The old version mixed in every language: it matched the primary genre
+     * with NO language constraint, then sorted the whole mixed set by raw
+     * tmdbRating — so a 10.0/1-vote English drama ("God with Us") outranked
+     * Telugu titles and landed in a Telugu movie's Similar section (proven
+     * live Dec 7 for Bhari id 2214, which also returned Tamil, Bengali and
+     * Korean titles). It also returned nearly the SAME 10 junk 10.0-rated
+     * titles for every movie, because the global rating sort dominated and
+     * genre/language barely mattered.
+     *
+     * New rules:
+     *  1. Same language is a HARD filter: a candidate must share at least
+     *     one language token with the source (comma-separated language
+     *     field, case-insensitive). Multi-language sources (e.g.
+     *     "English, Telugu") match on any token.
+     *  2. Ranked by real similarity: +2 per shared genre, +3 same director.
+     *  3. Ties break by popularity (a real signal), then rating — never by
+     *     raw rating first, which lets 1-vote 10.0 junk dominate.
+     *  4. Same-language backfill: candidates with no shared genre still
+     *     qualify (score 0), so a genre-less source still gets same-language
+     *     titles by popularity instead of an empty or foreign list.
+     *  A source with no language recorded degrades to genre-only matching.
      */
     private List<Movie> findSimilarMoviesInline(Movie source, Set<Long> excludeIds) {
-        java.util.Set<Movie> similar = new java.util.LinkedHashSet<>();
+        Set<String> sourceLangs = tokensLower(source.getLanguage());
+        Set<String> sourceGenres = tokensLower(source.getGenre());
+        String sourceDirector = source.getDirector() == null ? "" : source.getDirector().trim();
 
-        // Match by primary genre
-        if (source.getGenre() != null && !source.getGenre().isEmpty()) {
-            String primaryGenre = source.getGenre().split(",")[0].trim();
-            if (!primaryGenre.isEmpty()) {
-                movieRepository.findByGenreContainingAndIdNot(primaryGenre, source.getId())
-                        .stream()
-                        .filter(m -> !excludeIds.contains(m.getId()))
-                        .forEach(similar::add);
-            }
-        }
-
-        // Match by language
-        if (source.getLanguage() != null && !source.getLanguage().isEmpty()) {
-            movieRepository.findByLanguageAndIdNot(source.getLanguage(), source.getId())
+        // Candidate pool: genre matches (any language — filtered below),
+        // every same-language movie (backfill + genre-less sources), and
+        // same-director movies.
+        Set<Movie> candidates = new java.util.LinkedHashSet<>();
+        for (String genre : sourceGenres) {
+            movieRepository.findByGenreContainingAndIdNot(genre, source.getId())
                     .stream()
                     .filter(m -> !excludeIds.contains(m.getId()))
-                    .forEach(similar::add);
+                    .forEach(candidates::add);
         }
-
-        // Match by director (if available)
-        if (source.getDirector() != null && !source.getDirector().isEmpty()) {
+        for (String lang : sourceLangs) {
+            movieRepository.findByLanguageContainingAndIdNot(lang, source.getId())
+                    .stream()
+                    .filter(m -> !excludeIds.contains(m.getId()))
+                    .forEach(candidates::add);
+        }
+        if (!sourceDirector.isEmpty()) {
             movieRepository.findByDirectorAndIdNot(source.getDirector(), source.getId())
                     .stream()
                     .filter(m -> !excludeIds.contains(m.getId()))
-                    .forEach(similar::add);
+                    .forEach(candidates::add);
         }
 
-        return similar.stream()
-                .sorted((a, b) -> {
-                    // Sort by rating descending, then popularity descending
-                    if (a.getTmdbRating() != null && b.getTmdbRating() != null) {
-                        int ratingCmp = Double.compare(b.getTmdbRating(), a.getTmdbRating());
-                        if (ratingCmp != 0) return ratingCmp;
-                    }
-                    return Double.compare(
-                            b.getPopularity() != null ? b.getPopularity() : 0.0,
-                            a.getPopularity() != null ? a.getPopularity() : 0.0
-                    );
-                })
+        List<ScoredMovie> scored = new java.util.ArrayList<>();
+        for (Movie m : candidates) {
+            // Hard language filter: never return a foreign-language title,
+            // whatever its rating. Skipped only when the source itself has
+            // no language recorded.
+            if (!sourceLangs.isEmpty()
+                    && java.util.Collections.disjoint(tokensLower(m.getLanguage()), sourceLangs)) {
+                continue;
+            }
+            int score = 0;
+            for (String g : tokensLower(m.getGenre())) {
+                if (sourceGenres.contains(g)) score += 2;
+            }
+            if (!sourceDirector.isEmpty() && sourceDirector.equalsIgnoreCase(
+                    m.getDirector() == null ? "" : m.getDirector().trim())) {
+                score += 3;
+            }
+            scored.add(new ScoredMovie(m, score));
+        }
+
+        scored.sort((a, b) -> {
+            int cmp = Integer.compare(b.score(), a.score());
+            if (cmp != 0) return cmp;
+            cmp = Double.compare(popularityOf(b.movie()), popularityOf(a.movie()));
+            if (cmp != 0) return cmp;
+            cmp = Double.compare(ratingOf(b.movie()), ratingOf(a.movie()));
+            if (cmp != 0) return cmp;
+            return Long.compare(a.movie().getId(), b.movie().getId());
+        });
+
+        return scored.stream()
                 .limit(20)
+                .map(ScoredMovie::movie)
                 .collect(Collectors.toList());
+    }
+
+    /** One scored candidate for the similarity ranking above. */
+    private record ScoredMovie(Movie movie, int score) {
+    }
+
+    /** Comma-separated field ("Action, Drama" / "English, Telugu") as a
+     * lower-cased token set. The junk literal "None" (TMDB import artefact)
+     * is dropped so genre-less rows never "match" each other. */
+    private static Set<String> tokensLower(String csv) {
+        if (csv == null) return Set.of();
+        return java.util.Arrays.stream(csv.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty() && !s.equalsIgnoreCase("None"))
+                .map(String::toLowerCase)
+                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    private static double popularityOf(Movie m) {
+        return m.getPopularity() != null ? m.getPopularity() : 0.0;
+    }
+
+    private static double ratingOf(Movie m) {
+        return m.getTmdbRating() != null ? m.getTmdbRating() : 0.0;
     }
 
     private User getAuthenticatedUser(Authentication authentication) {

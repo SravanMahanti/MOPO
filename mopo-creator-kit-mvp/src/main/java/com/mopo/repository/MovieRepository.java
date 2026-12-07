@@ -56,6 +56,10 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId")
     List<Movie> findByLanguageAndIdNot(@Param("language") String language, @Param("excludeId") Long excludeId);
 
+    /** Movies whose comma-separated language list contains the given token (case-insensitive) — covers multi-language values like "English, Telugu". Used by the similar-movies finder (NB-8) so a Telugu source matches "Telugu" and "English, Telugu" rows alike. */
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.language) LIKE LOWER(CONCAT('%', :language, '%')) AND m.id <> :excludeId")
+    List<Movie> findByLanguageContainingAndIdNot(@Param("language") String language, @Param("excludeId") Long excludeId);
+
     @Query("SELECT m FROM Movie m WHERE m.id NOT IN :excludeIds ORDER BY COALESCE(m.popularity, 0) DESC")
     List<Movie> findTopMoviesExcluding(@Param("excludeIds") List<Long> excludeIds);
 

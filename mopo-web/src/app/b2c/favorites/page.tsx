@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { Heart, Film, Star, X } from "lucide-react";
@@ -13,14 +14,24 @@ import { EmptyState } from "@/components/ui/empty-state";
 export default function FavoritesPage() {
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["favorites"],
     queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/social/favorites"),
   });
 
+  // NB-6: there is no DELETE favorite endpoint — the toggle POST under
+  // /api/v1/social removes it (the item is favorited on this page, so
+  // toggling takes it off). The old DELETE /api/v1/movies/{id}/favorite
+  // path is unmapped and 404d silently.
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const removeMutation = useMutation({
-    mutationFn: (movieId: number) => api.delete(`/api/v1/movies/${movieId}/favorite`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["favorites"] }),
+    mutationFn: (movieId: number) => api.post(`/api/v1/social/movies/${movieId}/favorite`),
+    onSuccess: () => {
+      setRemoveError(null);
+      queryClient.invalidateQueries({ queryKey: ["favorites"] });
+    },
+    onError: (e: Error) =>
+      setRemoveError(e.message || "Could not remove that favorite. Please try again."),
   });
 
   const movies = data?.data ?? [];
@@ -37,6 +48,12 @@ export default function FavoritesPage() {
         </p>
       </div>
 
+      {removeError && (
+        <p className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+          {removeError}
+        </p>
+      )}
+
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -46,6 +63,14 @@ export default function FavoritesPage() {
             </div>
           ))}
         </div>
+      ) : isError ? (
+        // BR-17 class: a failed fetch must not render as "No favorites yet".
+        <EmptyState
+          icon={Heart}
+          title="Couldn't load your favorites"
+          description="Something went wrong loading your list. Your favorites are still saved — try again."
+          action={{ label: "Try again", onClick: () => refetch() }}
+        />
       ) : movies.length === 0 ? (
         <EmptyState
           icon={Heart}

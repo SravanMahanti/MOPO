@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Play, Video, ExternalLink, BadgeCheck, Instagram, Trash2, Plus, X } from "lucide-react";
+import { Play, Video, ExternalLink, BadgeCheck, Instagram, Trash2, Plus, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, publicGet } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { Button } from "@/components/ui/button";
@@ -33,9 +33,14 @@ const CONTENT_TYPES = [
  * Dedupes by youtubeKey (the MovieContent version wins when it carries
  * extra metadata). The section renders ONLY when there is at least one
  * video — otherwise it returns null (clean empty state, no placeholder
- * cards). MOPO never hosts, re-streams, or re-uploads video: YouTube
- * plays inline in the card via the iframe embed, Instagram renders via
- * Meta's tokenless oEmbed HTML, and both link out to the source.
+ * cards). Cards sit in a horizontally scrollable rail (swipe on phones,
+ * arrow buttons on desktop): every TMDB video type is shown — Trailer,
+ * Teaser, Clip, Behind the Scenes, Featurette, Bloopers — plus any
+ * producer-pasted content (INTERVIEW, SONG, TV appearances, Instagram),
+ * each with its type badge. MOPO never hosts, re-streams, or re-uploads
+ * video: YouTube plays inline in the card via the iframe embed,
+ * Instagram renders via Meta's tokenless oEmbed HTML, and both link out
+ * to the source.
  */
 
 interface TmdbVideo {
@@ -94,6 +99,15 @@ function formatDuration(seconds?: number | null): string | null {
   const s = seconds % 60;
   return `${m}:${String(s).padStart(2, "0")}`;
 }
+
+/**
+ * Fixed card width inside the horizontal videos rail: near-full-width on
+ * phones (with a peek of the next card, so it is obvious there is more
+ * to swipe to) and a fixed 320–340px card on larger screens. Cards are
+ * flex items of the rail, so shrink-0 + snap-start keep each card whole
+ * while scrolling.
+ */
+const RAIL_CARD_CLASS = "w-[85%] shrink-0 snap-start sm:w-[320px] lg:w-[340px]";
 
 /** "Behind the Scenes" -> "BTS", "TRAILER" -> "Trailer", anything else as-is. */
 function typeLabel(raw: string): string {
@@ -185,7 +199,7 @@ function YouTubeCard({
 }) {
   const duration = formatDuration(item.durationSeconds);
   return (
-    <article className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)]">
+    <article className={`flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] ${RAIL_CARD_CLASS}`}>
       <div className="relative aspect-video w-full overflow-hidden bg-black">
         {playing ? (
           <iframe
@@ -336,7 +350,7 @@ function InstagramCard({
   if (failed || !html) {
     if (!html && !failed) return null; // still loading — don't flash a broken card
     return (
-      <article className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] p-4">
+      <article className={`flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] p-4 ${RAIL_CARD_CLASS}`}>
         <div className="flex flex-wrap items-center gap-1.5">
           <TypeBadge label={item.typeLabel} />
           {item.verifiedActor && (
@@ -371,7 +385,7 @@ function InstagramCard({
   }
 
   return (
-    <article className="min-w-0 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)]">
+    <article className={`min-w-0 overflow-hidden rounded-[var(--radius-lg)] border border-[var(--mopo-border)] bg-[var(--mopo-card-bg-start)] ${RAIL_CARD_CLASS}`}>
       <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
         <TypeBadge label={item.typeLabel} />
         {item.verifiedActor && (
@@ -402,6 +416,15 @@ function InstagramCard({
 export default function MovieVideosSection({ movieId }: { movieId: string }) {
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // Horizontal rail: swipe/scroll right on phones, arrow buttons on
+  // desktop. Before this the section was a vertical grid, so a movie
+  // with many videos (RRR: 10+ on TMDB) buried them down the page and
+  // a movie with one video showed a single full-width card with no
+  // hint of anything else.
+  const railRef = useRef<HTMLDivElement>(null);
+  const scrollRail = (dir: 1 | -1) => {
+    railRef.current?.scrollBy({ left: dir * 360, behavior: "smooth" });
+  };
   // BU-5: the section had a Remove button but no way to add a video, so
   // no studio could ever create owner content to remove. Add-video form
   // state (B2B_USER / ADMIN only — fans and anonymous visitors never see
@@ -492,6 +515,33 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
         <h2 className="flex items-center gap-2 text-xl font-bold">
           <Video className="h-5 w-5 text-[var(--mopo-primary)]" /> Videos &amp; interviews
         </h2>
+        {items.length > 0 && (
+          <span className="text-sm text-[var(--mopo-muted)]">
+            {items.length} {items.length === 1 ? "video" : "videos"}
+          </span>
+        )}
+        {items.length > 1 && (
+          <span className="ml-auto hidden gap-1 sm:inline-flex">
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label="Scroll videos left"
+              onClick={() => scrollRail(-1)}
+              className="px-2"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              aria-label="Scroll videos right"
+              onClick={() => scrollRail(1)}
+              className="px-2"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </span>
+        )}
         {canAddVideo && (
           <Button
             size="sm"
@@ -567,7 +617,11 @@ export default function MovieVideosSection({ movieId }: { movieId: string }) {
           No videos yet — add the first one above.
         </p>
       ) : (
-      <div className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-3">
+      <div
+        ref={railRef}
+        data-testid="videos-rail"
+        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
+      >
         {items.map((item) =>
           item.kind === "youtube" ? (
             <YouTubeCard

@@ -359,43 +359,47 @@ export default function HomePage() {
             </motion.div>
           </AnimatePresence>
           {heroSlides.length > 1 && (
-            <div className="mt-6 flex items-center gap-2" aria-label="Choose a latest release">
-              {heroSlides.map((m, i) => (
+            <div className="mt-6 flex items-center justify-between gap-2" aria-label="Choose a latest release">
+              <div className="flex items-center gap-2">
+                {heroSlides.map((m, i) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setHeroIndex(i)}
+                    aria-label={`Show ${m.title}`}
+                    aria-current={i === heroIndex}
+                    className={`h-2 rounded-full transition-all ${
+                      i === heroIndex ? "w-8 bg-[#E50914]" : "w-2 bg-white/40 hover:bg-white/70"
+                    }`}
+                  />
+                ))}
+              </div>
+              {/* NB-7: the chevrons used to sit vertically centered
+                  (absolute left/right-2 top-1/2), which put the prev button
+                  right on top of the first letter of the huge hero title
+                  ("V" of "Vrushakarma"). They now live in the bottom row
+                  with the dots, clear of the title at every width. */}
+              <div className="flex items-center gap-2">
                 <button
-                  key={m.id}
                   type="button"
-                  onClick={() => setHeroIndex(i)}
-                  aria-label={`Show ${m.title}`}
-                  aria-current={i === heroIndex}
-                  className={`h-2 rounded-full transition-all ${
-                    i === heroIndex ? "w-8 bg-[#E50914]" : "w-2 bg-white/40 hover:bg-white/70"
-                  }`}
-                />
-              ))}
+                  onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
+                  aria-label="Previous latest release"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
+                  aria-label="Next latest release"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              </div>
             </div>
           )}
         </div>
-
-        {heroSlides.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => setHeroIndex((i) => (i - 1 + heroSlides.length) % heroSlides.length)}
-              aria-label="Previous latest release"
-              className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80 md:left-4"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setHeroIndex((i) => (i + 1) % heroSlides.length)}
-              aria-label="Next latest release"
-              className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition-colors hover:bg-black/80 md:right-4"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          </>
-        )}
       </section>
 
       <main className="mx-auto max-w-7xl px-4">

@@ -155,6 +155,11 @@ export default function MovieDetailPage() {
   // send someone to login.
   const [authHint, setAuthHint] = useState<{ where: "actions" | "review" | "comment"; text: string } | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
+  // NB-6: favorite/watchlist failures used to fail silently (the mutations
+  // had no onError), so the button spun and reverted with no explanation.
+  // A failed save now shows this inline, in the same style as the lists
+  // page's addError.
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Share copies the movie's link. (It had no handler before — a button
   // that did nothing.)
@@ -210,14 +215,31 @@ export default function MovieDetailPage() {
       publicGet<ApiResponse<Movie[]>>(`/api/v1/recommendations/movies/${id}/similar`),
   });
 
+  // NB-6: the favorite/watchlist endpoints live under /api/v1/social —
+  // SocialApiController is @RequestMapping("/api/v1/social"), so the real
+  // paths are /api/v1/social/movies/{id}/favorite|watchlist. The old
+  // /api/v1/movies/{id}/favorite|watchlist paths are unmapped (MovieApiController
+  // has no such endpoints), so the backend answered 404 and the buttons
+  // spun and reverted with no error. Proven live Dec 7: the old path 404s,
+  // the /social path toggles and the lists update.
   const favoriteMutation = useMutation({
-    mutationFn: () => api.post(`/api/v1/movies/${id}/favorite`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["movie", id] }),
+    mutationFn: () => api.post(`/api/v1/social/movies/${id}/favorite`),
+    onSuccess: () => {
+      setSaveError(null);
+      queryClient.invalidateQueries({ queryKey: ["movie", id] });
+    },
+    onError: (e: Error) =>
+      setSaveError(e.message || "Could not save that favorite. Please try again."),
   });
 
   const watchlistMutation = useMutation({
-    mutationFn: () => api.post(`/api/v1/movies/${id}/watchlist`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["movie", id] }),
+    mutationFn: () => api.post(`/api/v1/social/movies/${id}/watchlist`),
+    onSuccess: () => {
+      setSaveError(null);
+      queryClient.invalidateQueries({ queryKey: ["movie", id] });
+    },
+    onError: (e: Error) =>
+      setSaveError(e.message || "Could not update your watchlist. Please try again."),
   });
 
   const reviewMutation = useMutation({
@@ -411,6 +433,11 @@ export default function MovieDetailPage() {
                     <Link href="/auth/login" className="font-semibold text-[var(--mopo-primary)] hover:underline">
                       Sign in
                     </Link>
+                  </p>
+                )}
+                {saveError && (
+                  <p className="mt-3 rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+                    {saveError}
                   </p>
                 )}
               </div>

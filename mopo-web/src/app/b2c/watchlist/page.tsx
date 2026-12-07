@@ -22,14 +22,24 @@ export default function WatchlistPage() {
   const queryClient = useQueryClient();
   const [sortBy, setSortBy] = useState("added");
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["watchlist"],
     queryFn: () => api.get<ApiResponse<Movie[]>>("/api/v1/social/watchlist"),
   });
 
+  // NB-6: there is no DELETE watchlist endpoint — the toggle POST under
+  // /api/v1/social removes it (the item is saved on this page, so toggling
+  // takes it off). The old DELETE /api/v1/movies/{id}/watchlist path is
+  // unmapped and 404d silently.
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const removeMutation = useMutation({
-    mutationFn: (movieId: number) => api.delete(`/api/v1/movies/${movieId}/watchlist`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["watchlist"] }),
+    mutationFn: (movieId: number) => api.post(`/api/v1/social/movies/${movieId}/watchlist`),
+    onSuccess: () => {
+      setRemoveError(null);
+      queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+    },
+    onError: (e: Error) =>
+      setRemoveError(e.message || "Could not remove that movie. Please try again."),
   });
 
   let movies = data?.data ?? [];
@@ -66,6 +76,12 @@ export default function WatchlistPage() {
         </div>
       </div>
 
+      {removeError && (
+        <p className="rounded-[var(--radius-md)] border border-red-500/30 bg-red-500/5 px-3 py-2 text-sm text-red-300">
+          {removeError}
+        </p>
+      )}
+
       {isLoading ? (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -75,6 +91,14 @@ export default function WatchlistPage() {
             </div>
           ))}
         </div>
+      ) : isError ? (
+        // BR-17 class: a failed fetch must not render as "Your watchlist is empty".
+        <EmptyState
+          icon={Bookmark}
+          title="Couldn't load your watchlist"
+          description="Something went wrong loading your list. Your saved movies are still there — try again."
+          action={{ label: "Try again", onClick: () => refetch() }}
+        />
       ) : movies.length === 0 ? (
         <EmptyState
           icon={Bookmark}

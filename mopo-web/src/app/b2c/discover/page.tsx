@@ -182,6 +182,8 @@ function DiscoverPageContent() {
   const {
     data: moviesData,
     isLoading,
+    isError,
+    refetch,
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
@@ -200,25 +202,24 @@ function DiscoverPageContent() {
         // browser defaults to Telugu, like the homepage rails.
         language: "Telugu",
       });
-      // Empty page shape keeps getNextPageParam safe when the fetch fails.
-      return (
-        data ?? {
-          success: false,
-          data: {
-            items: [],
-            page: pageParam,
-            size: 18,
-            totalItems: 0,
-            totalPages: 0,
-            hasNext: false,
-            hasPrevious: false,
-          },
-        }
-      );
+      // BR-17: publicGet returns null on ANY failure (cold-start timeout,
+      // proxy abort, network error). The old code turned that null into an
+      // empty page, so a failed first load settled on "No movies found"
+      // with no filters — and "Clear Filters" could not fix it, because
+      // the filters were already the defaults (no query-key change, no
+      // refetch); only a full reload repopulated the grid. A failed fetch
+      // is an error, not an empty result: throw so React Query reports
+      // isError and the page shows a retry state instead of lying.
+      if (!data) throw new Error("Could not load movies. Please try again.");
+      return data;
     },
     getNextPageParam: (lastPage) =>
       lastPage.data.hasNext ? lastPage.data.page + 1 : undefined,
     initialPageParam: 0,
+    // One automatic retry: a transient cold-start blip usually succeeds
+    // on the second attempt (the backend is awake by then). After that,
+    // show the error state with a manual retry instead of spinning.
+    retry: 1,
   });
 
   const allMovies = moviesData?.pages.flatMap((p) => p.data.items) ?? [];
@@ -380,6 +381,13 @@ function DiscoverPageContent() {
       {/* Movie Grid */}
       {isLoading ? (
         <GridSkeleton />
+      ) : isError ? (
+        <EmptyState
+          icon={Film}
+          title="Couldn't load movies"
+          description="Something went wrong loading the list. Please try again."
+          action={{ label: "Try again", onClick: () => refetch() }}
+        />
       ) : allMovies.length === 0 ? (
         <EmptyState
           icon={Film}
