@@ -74,6 +74,10 @@ export default function ListDetailPage() {
   const [editTitle, setEditTitle] = useState("");
   const [editDesc, setEditDesc] = useState("");
   const [draggingId, setDraggingId] = useState<number | null>(null);
+  // BR-10 — the Share button had no onClick at all. It now copies the
+  // list's URL to the clipboard (same pattern as the campaign page's
+  // copy-link button) and shows "Copied!" for 2s as feedback.
+  const [copied, setCopied] = useState(false);
   // BU-10 — add-movie picker state.
   const [showAddMovies, setShowAddMovies] = useState(false);
   const [addSearch, setAddSearch] = useState("");
@@ -330,9 +334,17 @@ export default function ListDetailPage() {
                   />
                   {list.likeCount}
                 </Button>
-                <Button variant="secondary" className="gap-2">
+                <Button
+                  variant="secondary"
+                  className="gap-2"
+                  onClick={() => {
+                    navigator.clipboard.writeText(window.location.href);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }}
+                >
                   <Share2 className="h-4 w-4" />
-                  Share
+                  {copied ? "Copied!" : "Share"}
                 </Button>
                 {isOwner && (
                   <Button
