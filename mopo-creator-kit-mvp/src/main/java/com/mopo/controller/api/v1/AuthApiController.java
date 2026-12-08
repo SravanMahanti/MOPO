@@ -46,7 +46,7 @@ import java.util.Optional;
 public class AuthApiController {
 
     private static final Logger log = LoggerFactory.getLogger(AuthApiController.class);
-    private static final String GOOGLE_TOKENINFO_BASE = "https://www.googleapis.com/oauth2/v1/tokeninfo";
+    private static final String GOOGLE_TOKENINFO_BASE = "https://oauth2.googleapis.com/tokeninfo";
 
     /** Phase 1 single auth transport: HttpOnly SameSite=Lax cookies. No Bearer tokens. */
     public static final String ACCESS_COOKIE = "mopo_token";
@@ -484,7 +484,14 @@ public class AuthApiController {
             if (googleWebClientId != null && !googleWebClientId.isBlank()) {
                 String aud = node.path("aud").asText("");
                 if (!googleWebClientId.equals(aud)) {
-                    log.warn("Google ID token aud does not match configured google.web-client-id: token aud={} configured={} azp={}", aud, googleWebClientId, node.path("azp").asText(""));
+                    // Diagnostic (no token values logged): whether the received
+                    // token looks like a JWT (2 dots) and which fields tokeninfo
+                    // returned, so a future mismatch is diagnosable.
+                    boolean tokenLooksLikeJwt = idToken != null
+                            && idToken.chars().filter(c -> c == '.').count() == 2;
+                    java.util.List<String> tokeninfoKeys = new java.util.ArrayList<>();
+                    node.fieldNames().forEachRemaining(tokeninfoKeys::add);
+                    log.warn("Google ID token aud does not match configured google.web-client-id: token aud={} configured={} azp={} tokenLooksLikeJwt={} tokeninfoKeys={}", aud, googleWebClientId, node.path("azp").asText(""), tokenLooksLikeJwt, tokeninfoKeys);
                     return null;
                 }
             }
