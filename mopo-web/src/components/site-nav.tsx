@@ -85,11 +85,12 @@ export function SiteNav() {
           {/* N5: until hydration finishes the session state is unknown —
               never show "Sign in" to a signed-in visitor while /auth/me is
               still in flight (cold backend: minutes). A neutral pill
-              holds the space instead. */}
+              holds the space instead — on mobile too, so the header does
+              not shift when the sign-in link appears. */}
           {!hydrated ? (
             <span
               aria-hidden="true"
-              className="hidden h-9 w-20 rounded-full bg-[#1A1A1A] sm:block"
+              className="h-9 w-14 rounded-full bg-[#1A1A1A] sm:w-20"
             />
           ) : isAuthenticated && user ? (
             <>
@@ -109,9 +110,14 @@ export function SiteNav() {
               </button>
             </>
           ) : (
+            // Mobile sign-in entry: the header link used to be
+            // `hidden sm:flex`, so on a phone there was no sign-in
+            // affordance in the header at all — only the hamburger
+            // menu, and only after hydration. Desktop shows it in the
+            // header; mobile does now too.
             <Link
               href="/auth/login"
-              className="hidden h-9 items-center rounded-full px-3 text-sm font-medium text-[#F5F1E8] transition-colors hover:text-[#E8B84B] sm:flex"
+              className="flex h-9 items-center rounded-full px-2 text-sm font-medium text-[#F5F1E8] transition-colors hover:text-[#E8B84B] sm:px-3"
             >
               Sign in
             </Link>

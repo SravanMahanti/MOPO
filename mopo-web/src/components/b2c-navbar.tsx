@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   Film, Search, Bell, Compass, Trophy, Users, Heart, Bookmark,
-  Award, Menu, X, Home, User as UserIcon, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
+  Award, Menu, X, Home, User as UserIcon, LogIn, LogOut, Sparkles, Brain, Shield, TrendingUp, List,
   Swords, BarChart3, Star, Link2, Tv
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -249,9 +249,26 @@ export function B2CNavbar() {
                   </div>
                 </div>
               </div>
-            ) : null}
+            ) : (
+              // Mobile sign-in entry: B2C pages had NO sign-in affordance
+              // at all — no header link, no menu link, no tab. Desktop
+              // fans sign in from the homepage header; B2C fans get the
+              // same entry here, on all widths. Gated on hydration (N5):
+              // never show "Sign in" while the session state is unknown.
+              <Link
+                href="/auth/login"
+                className="flex h-9 items-center rounded-lg px-3 text-sm font-medium text-[var(--mopo-text-secondary)] transition-colors hover:text-[var(--mopo-primary)]"
+              >
+                Sign in
+              </Link>
+            )}
 
-            <button onClick={() => setMenuOpen(!menuOpen)} className="md:hidden p-2 text-[var(--mopo-muted)] hover:text-white">
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              aria-label={menuOpen ? "Close menu" : "Open menu"}
+              aria-expanded={menuOpen}
+              className="md:hidden p-2 text-[var(--mopo-muted)] hover:text-white"
+            >
               {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
@@ -259,7 +276,7 @@ export function B2CNavbar() {
 
         {/* Mobile menu */}
         {menuOpen && (
-          <nav className="md:hidden border-t border-[var(--mopo-border)] px-4 py-3 space-y-1">
+          <nav className="md:hidden border-t border-[var(--mopo-border)] px-4 py-3 space-y-1" aria-label="Mobile">
             {/* Mobile search — the hamburger menu had no search at all,
                 and the header search icon only reveals the desktop input.
                 Full-width form, same submit as desktop. */}
@@ -273,6 +290,20 @@ export function B2CNavbar() {
                 className="h-10 w-full rounded-lg border border-[var(--mopo-border)] bg-[var(--mopo-input-bg)] pl-9 pr-3 text-sm text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:border-[var(--mopo-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--mopo-primary)]"
               />
             </form>
+            {/* Mobile sign-in entry: the B2C hamburger menu had no
+                sign-in link at all — fans on phones could not reach
+                /auth/login from any B2C page. First item in the menu,
+                gated on hydration (N5). */}
+            {hydrated && !user && (
+              <Link
+                href="/auth/login"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-3 rounded-lg bg-[var(--mopo-primary)]/20 px-3 py-2.5 text-sm font-medium text-[var(--mopo-primary)]"
+              >
+                <LogIn className="h-5 w-5" />
+                Sign in
+              </Link>
+            )}
             {navLinks.map((link) => {
               const submenu = getSubmenu(link.label);
               return (
