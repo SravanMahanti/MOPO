@@ -123,7 +123,11 @@ public class RecommendationApiController {
             Authentication authentication) {
         try {
             var movieOpt = movieRepository.findById(movieId);
-            if (movieOpt.isEmpty()) {
+            // Hidden tier is excluded everywhere, including as a similar
+            // source. Candidate pools are display-tier only via the
+            // MovieRepository finder queries (V45).
+            if (movieOpt.isEmpty()
+                    || Movie.TIER_HIDDEN.equals(movieOpt.get().getVisibilityTier())) {
                 return ResponseEntity.ok(ApiResponse.error("NOT_FOUND", "Movie not found"));
             }
 
@@ -191,6 +195,14 @@ public class RecommendationApiController {
      *     qualify (score 0), so a genre-less source still gets same-language
      *     titles by popularity instead of an empty or foreign list.
      *  A source with no language recorded degrades to genre-only matching.
+     *
+     *  Two-tier catalog (V45): candidate pools are display-tier only —
+     *  enforced in the MovieRepository finder queries, so context_only /
+     *  hidden films are never recommended. NOTE (known flaw, deliberately
+     *  not fixed here): language matching still uses the display
+     *  `language` string, not originalLanguage, so a Telugu-original film
+     *  whose spoken-language list lacks "Telugu" won't match Telugu
+     *  sources. Changing that semantics is a separate decision.
      */
     private List<Movie> findSimilarMoviesInline(Movie source, Set<Long> excludeIds) {
         Set<String> sourceLangs = tokensLower(source.getLanguage());

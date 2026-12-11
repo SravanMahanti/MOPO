@@ -58,6 +58,31 @@ export interface Movie {
   popularity?: number;
   isFavorited?: boolean;
   isInWatchlist?: boolean;
+  /**
+   * Two-tier catalogue (all optional / backward compatible — older
+   * backend responses omit them):
+   *  - "display":      shown on dashboard / discover / rails.
+   *  - "context_only": old / poster-less historical record — excluded
+   *                    from rails, but returned by search (q=...) and
+   *                    rendered with a placeholder + badge.
+   *  - "hidden":       never shown (backend must not return these).
+   * The `(string & {})` keeps autocomplete for the known tiers while
+   * tolerating a future tier value without a type break.
+   */
+  visibilityTier?: "display" | "context_only" | "hidden" | (string & {});
+  qualityScore?: number | null;
+  catalogSource?: string | null;
+  wikidataQid?: string | null;
+  releaseStatus?: string | null;
+  /** Alternate titles; array from the DTO, string tolerated defensively. */
+  titleAliases?: string[] | string | null;
+  /** ISO code of the film's original language, e.g. "te" for Telugu. */
+  originalLanguage?: string | null;
+}
+
+/** True for historical context-only records (case-insensitive on the tier). */
+export function isHistoricalRecord(movie: Pick<Movie, "visibilityTier">): boolean {
+  return movie.visibilityTier?.toLowerCase() === "context_only";
 }
 
 export interface Campaign {

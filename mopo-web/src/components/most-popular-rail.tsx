@@ -22,7 +22,12 @@ export function MostPopularRail() {
         // NB-2: the rail used to query the whole catalogue, so "Trending"
         // was Hollywood blockbusters only. MOPO is Telugu-first — the
         // rail shows Telugu films, like the homepage rails.
-        language: "Telugu",
+        // originalLanguage=te = Telugu-ORIGINAL films. The old
+        // language=Telugu matched the spoken-languages field (dubbed-in
+        // films in, some Telugu originals out); `language` is only for
+        // spoken-availability semantics, which a rail does not want.
+        // No q => display tier only, no context_only historical records.
+        originalLanguage: "te",
       }),
   });
 

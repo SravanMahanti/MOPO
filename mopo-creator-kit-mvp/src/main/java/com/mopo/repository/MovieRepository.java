@@ -50,20 +50,21 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
 
     Optional<Movie> findByImdbId(String imdbId);
 
-    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%')) AND m.id <> :excludeId")
+    /** Recommendation/similar candidate pool: display-tier only (V45) — context_only/hidden never recommended. */
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.genre) LIKE LOWER(CONCAT('%', :genre, '%')) AND m.id <> :excludeId AND (m.visibilityTier IS NULL OR m.visibilityTier = 'display')")
     List<Movie> findByGenreContainingAndIdNot(@Param("genre") String genre, @Param("excludeId") Long excludeId);
 
-    @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId")
+    @Query("SELECT m FROM Movie m WHERE m.language = :language AND m.id <> :excludeId AND (m.visibilityTier IS NULL OR m.visibilityTier = 'display')")
     List<Movie> findByLanguageAndIdNot(@Param("language") String language, @Param("excludeId") Long excludeId);
 
     /** Movies whose comma-separated language list contains the given token (case-insensitive) — covers multi-language values like "English, Telugu". Used by the similar-movies finder (NB-8) so a Telugu source matches "Telugu" and "English, Telugu" rows alike. */
-    @Query("SELECT m FROM Movie m WHERE LOWER(m.language) LIKE LOWER(CONCAT('%', :language, '%')) AND m.id <> :excludeId")
+    @Query("SELECT m FROM Movie m WHERE LOWER(m.language) LIKE LOWER(CONCAT('%', :language, '%')) AND m.id <> :excludeId AND (m.visibilityTier IS NULL OR m.visibilityTier = 'display')")
     List<Movie> findByLanguageContainingAndIdNot(@Param("language") String language, @Param("excludeId") Long excludeId);
 
-    @Query("SELECT m FROM Movie m WHERE m.id NOT IN :excludeIds ORDER BY COALESCE(m.popularity, 0) DESC")
+    @Query("SELECT m FROM Movie m WHERE m.id NOT IN :excludeIds AND (m.visibilityTier IS NULL OR m.visibilityTier = 'display') ORDER BY COALESCE(m.popularity, 0) DESC")
     List<Movie> findTopMoviesExcluding(@Param("excludeIds") List<Long> excludeIds);
 
-    @Query("SELECT m FROM Movie m ORDER BY COALESCE(m.popularity, 0) DESC")
+    @Query("SELECT m FROM Movie m WHERE (m.visibilityTier IS NULL OR m.visibilityTier = 'display') ORDER BY COALESCE(m.popularity, 0) DESC")
     List<Movie> findAllByPopularity();
 
     @Query("SELECT DISTINCT m.genre FROM Movie m WHERE m.genre IS NOT NULL")
@@ -72,6 +73,6 @@ public interface MovieRepository extends JpaRepository<Movie, Long>, JpaSpecific
     @Query("SELECT DISTINCT m.language FROM Movie m WHERE m.language IS NOT NULL")
     List<String> findDistinctLanguageStrings();
 
-    @Query("SELECT m FROM Movie m WHERE m.director = :director AND m.id <> :excludeId")
+    @Query("SELECT m FROM Movie m WHERE m.director = :director AND m.id <> :excludeId AND (m.visibilityTier IS NULL OR m.visibilityTier = 'display')")
     List<Movie> findByDirectorAndIdNot(@Param("director") String director, @Param("excludeId") Long excludeId);
 }

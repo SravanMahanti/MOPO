@@ -25,6 +25,13 @@ public class MovieDto {
     private Double popularity;
     private Boolean isFavorited;
     private Boolean isInWatchlist;
+    // Two-tier catalog (V45)
+    private String visibilityTier;
+    private Double qualityScore;
+    private String catalogSource;
+    private String wikidataQid;
+    private String releaseStatus;
+    private String titleAliases;
 
     public static MovieDto from(Movie movie) {
         MovieDto dto = new MovieDto();
@@ -45,6 +52,12 @@ public class MovieDto {
         dto.tmdbRating = movie.getTmdbRating();
         dto.tmdbVoteCount = movie.getTmdbVoteCount();
         dto.popularity = movie.getPopularity();
+        dto.visibilityTier = movie.getVisibilityTier();
+        dto.qualityScore = movie.getQualityScore();
+        dto.catalogSource = movie.getCatalogSource();
+        dto.wikidataQid = movie.getWikidataQid();
+        dto.releaseStatus = movie.getReleaseStatus();
+        dto.titleAliases = movie.getTitleAliases();
         return dto;
     }
 
@@ -86,4 +99,16 @@ public class MovieDto {
     public void setIsFavorited(Boolean isFavorited) { this.isFavorited = isFavorited; }
     public Boolean getIsInWatchlist() { return isInWatchlist; }
     public void setIsInWatchlist(Boolean isInWatchlist) { this.isInWatchlist = isInWatchlist; }
+    public String getVisibilityTier() { return visibilityTier; }
+    public void setVisibilityTier(String visibilityTier) { this.visibilityTier = visibilityTier; }
+    public Double getQualityScore() { return qualityScore; }
+    public void setQualityScore(Double qualityScore) { this.qualityScore = qualityScore; }
+    public String getCatalogSource() { return catalogSource; }
+    public void setCatalogSource(String catalogSource) { this.catalogSource = catalogSource; }
+    public String getWikidataQid() { return wikidataQid; }
+    public void setWikidataQid(String wikidataQid) { this.wikidataQid = wikidataQid; }
+    public String getReleaseStatus() { return releaseStatus; }
+    public void setReleaseStatus(String releaseStatus) { this.releaseStatus = releaseStatus; }
+    public String getTitleAliases() { return titleAliases; }
+    public void setTitleAliases(String titleAliases) { this.titleAliases = titleAliases; }
 }

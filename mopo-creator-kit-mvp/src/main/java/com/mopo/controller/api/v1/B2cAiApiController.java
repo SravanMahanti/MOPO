@@ -57,7 +57,12 @@ public class B2cAiApiController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Mood is required"));
             }
 
-            MoodJourney journey = moodJourneyService.generateJourney(mood.trim(), user.getId());
+            // Mood text may be a spoken-story transcript (Telugu/English mix).
+            // It is processed transiently; only the structured intent summary
+            // is persisted (see MoodJourneyService privacy note).
+            MoodJourneyService.JourneyResult result =
+                    moodJourneyService.generateJourneyWithIntent(mood.trim(), user.getId());
+            MoodJourney journey = result.journey();
 
             if (journey == null) {
                 return ResponseEntity.badRequest()
@@ -67,6 +72,15 @@ public class B2cAiApiController {
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("journeyId", journey.getId());
             response.put("mood", journey.getMoodDescription());
+            response.put("acknowledgement", result.intent().acknowledgement());
+            Map<String, Object> intentMap = new LinkedHashMap<>();
+            intentMap.put("currentMood", result.intent().currentMood());
+            intentMap.put("desiredFeeling", result.intent().desiredFeeling());
+            intentMap.put("avoidThemes", result.intent().avoidThemes());
+            intentMap.put("languagePreference", result.intent().languagePreference());
+            intentMap.put("eraPreference", result.intent().eraPreference());
+            intentMap.put("maxDurationMinutes", result.intent().maxDurationMinutes());
+            response.put("intent", intentMap);
             response.put("filmCount", journey.getFilmCount());
             response.put("createdAt", journey.getCreatedAt().toString());
 

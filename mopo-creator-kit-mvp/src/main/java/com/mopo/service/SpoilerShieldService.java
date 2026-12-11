@@ -13,6 +13,14 @@ import java.util.regex.Pattern;
 /**
  * AI Spoiler Shield: analyzes text for spoiler content and generates personalized reviews.
  * Uses AI for sophisticated spoiler detection, falls back to keyword-based heuristics.
+ *
+ * <p>Grounding (Dec 11, 2026): prompts are built only from
+ * {@link CatalogContextService} — the movie's CC0/user context record (or an
+ * explicit "no verified context" instruction), minimal title/year, and the
+ * user's own taste activity. TMDB description/tagline/rating/director/cast/
+ * genre are never prompted (TMDB free API bans AI/ML use). The heuristic
+ * fallback below is not AI: it may show the catalog description to the user
+ * exactly as the movie page does, and computes genre match internally.
  */
 @Service
 public class SpoilerShieldService {
@@ -22,6 +30,7 @@ public class SpoilerShieldService {
     private final AiProviderService aiProviderService;
     private final MovieRepository movieRepository;
     private final FanSocialService fanSocialService;
+    private final CatalogContextService catalogContextService;
     private final ObjectMapper objectMapper;
 
     private static final Pattern SPOILER_PATTERNS = Pattern.compile(
@@ -39,10 +48,12 @@ public class SpoilerShieldService {
     public SpoilerShieldService(AiProviderService aiProviderService,
                                 MovieRepository movieRepository,
                                 FanSocialService fanSocialService,
+                                CatalogContextService catalogContextService,
                                 ObjectMapper objectMapper) {
         this.aiProviderService = aiProviderService;
         this.movieRepository = movieRepository;
         this.fanSocialService = fanSocialService;
+        this.catalogContextService = catalogContextService;
         this.objectMapper = objectMapper;
     }
 
@@ -67,14 +78,44 @@ public class SpoilerShieldService {
     }
 
     /**
-     * Analyze spoiler content using AI (CHEAP tier).
+     * Analyze spoiler content using AI (CHEAP tier), grounded in the movie's
+     * stored CC0/user context record. When no context record exists, related
+     * catalog context (display + context_only tiers) is supplied as clearly
+     * labelled supplementary material and the model is told to say "unknown"
+     * rather than invent plot or cast details.
      */
     private Optional<String> analyzeSpoilerWithAi(String text, Long movieId) {
-        Movie movie = movieRepository.findById(movieId).orElse(null);
-        String movieContext = movie != null ? String.format("Movie: %s (%s)", movie.getTitle(), movie.getGenre()) : "Unknown movie";
+        Movie movie = movieId != null ? movieRepository.findById(movieId).orElse(null) : null;
+        String identity = movie != null ? catalogContextService.identify(movie) : "Unknown movie";
+        String context = movie != null ? catalogContextService.contextForMovie(movie) : "";
+
+        StringBuilder grounding = new StringBuilder();
+        grounding.append("Movie: ").append(identity).append('\n');
+        if (!context.isBlank()) {
+            grounding.append("Verified catalog context (the ONLY facts you may use about this film):\n")
+                    .append(context).append('\n');
+        } else {
+            grounding.append("Verified catalog context: NONE available for this film.\n");
+            List<CatalogContextService.Candidate> related =
+                    catalogContextService.retrieveSimilar(identity, false, 3);
+            if (!related.isEmpty()) {
+                grounding.append("Related catalog entries (may NOT describe this film; "
+                        + "use only to recognise names/terms, never attribute their plot to this film):\n");
+                for (CatalogContextService.Candidate c : related) {
+                    grounding.append("- ").append(c.label());
+                    if (!c.contextSnippet().isBlank()) {
+                        grounding.append(": ").append(c.contextSnippet());
+                    }
+                    grounding.append('\n');
+                }
+            }
+        }
 
         String systemPrompt = """
                 You are a spoiler detection expert. Analyze text for spoiler intensity and specific spoilers.
+                Grounding rules (strict):
+                - Use ONLY the verified catalog context provided about the film. Do not invent plot, cast, or ending details beyond it.
+                - If the provided context is insufficient to judge whether a claim is a spoiler, treat the claim's spoiler status as unknown: score based on the text's own spoiler signals (twist/death/ending language) and do not assert film facts.
                 Your response MUST be valid JSON with this exact structure:
                 {
                   "spoilerScore": 0-100,
@@ -86,11 +127,11 @@ public class SpoilerShieldService {
 
         String userMessage = String.format("""
                 %s
-
                 Analyze this text for spoilers:
                 "%s"
 
-                Rate spoiler intensity 0-100. Extract specific spoilers. Suggest redactions.""", movieContext, text);
+                Rate spoiler intensity 0-100. Extract specific spoilers. Suggest redactions.""",
+                grounding.toString().trim(), text);
 
         return aiProviderService.sendMessageCheap(systemPrompt, userMessage);
     }
@@ -187,31 +228,43 @@ public class SpoilerShieldService {
     }
 
     /**
-     * Generate personalized review using AI (MEDIUM tier for better quality).
+     * Generate personalized review using AI (MEDIUM tier), grounded in the
+     * user's actual taste (favorites/watchlist/ratings/reviews) and the
+     * movie's CC0/user context record. No TMDB description, rating, director,
+     * cast, or genre is prompted; with no context record the model is told
+     * not to invent plot details and to ground the pitch in taste overlap.
      */
     private Optional<String> generatePersonalizedReviewWithAi(Movie movie, Long userId) {
+        String identity = catalogContextService.identify(movie);
+        String context = catalogContextService.contextForMovie(movie);
+        String taste = catalogContextService.tasteProfile(userId);
+
         String systemPrompt = """
                 You are a film critic specializing in personalized movie recommendations.
                 Write a brief (2-3 sentences) personalized review that explains why THIS user should watch THIS movie.
-                Consider the user's watch history and taste in your review.""";
+                Grounding rules (strict):
+                - Base the review on the user's taste profile and the verified catalog context provided.
+                - Do not invent plot, cast, director, or reception details that are not in the provided context.
+                - If no verified context is provided, say what kind of viewer it suits based on taste overlap only, without describing the plot.
+                - Reference at least one specific film or rating from the user's taste profile when one is provided.""";
 
-        String userMessage = String.format("""
-                Movie: %s
-                Genre: %s
-                Director: %s
-                Rating: %.1f/10
-                Description: %s
+        StringBuilder userMessage = new StringBuilder();
+        userMessage.append("Movie: ").append(identity).append('\n');
+        if (!context.isBlank()) {
+            userMessage.append("Verified catalog context:\n").append(context).append('\n');
+        } else {
+            userMessage.append("Verified catalog context: NONE available — do not invent plot details.\n");
+        }
+        if (!taste.isBlank()) {
+            userMessage.append("\nThis user's taste profile (from their own activity):\n")
+                    .append(taste).append('\n');
+        } else {
+            userMessage.append("\nThis user has no favorites, ratings, or watchlist yet; "
+                    + "write a general (not personalized) recommendation and do not pretend otherwise.\n");
+        }
+        userMessage.append("\nWrite a brief personalized review for this user.");
 
-                Write a brief personalized review for user %d.""",
-                movie.getTitle(),
-                movie.getGenre() != null ? movie.getGenre() : "Unknown",
-                movie.getDirector() != null ? movie.getDirector() : "Unknown",
-                movie.getTmdbRating() != null ? movie.getTmdbRating() : 0.0,
-                movie.getDescription() != null ? movie.getDescription().substring(0, Math.min(200, movie.getDescription().length())) : "",
-                userId
-        );
-
-        return aiProviderService.sendMessageMedium(systemPrompt, userMessage);
+        return aiProviderService.sendMessageMedium(systemPrompt, userMessage.toString());
     }
 
     /**

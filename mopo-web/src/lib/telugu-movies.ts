@@ -4,10 +4,16 @@ import { API_BASE } from "@/lib/api";
 /**
  * Telugu movie buckets for the public homepage.
  *
- * The backend does NOT (yet) support the `originalLanguage` / `category`
- * query params, so the homepage filters client-side: it pages through
- * `GET /api/v1/movies?language=Telugu&sort=newest` (server-side language
- * filter works — 3,777 Telugu films) and buckets by releaseDate.
+ * The homepage pages through
+ * `GET /api/v1/movies?originalLanguage=te&sort=newest` and buckets by
+ * releaseDate. `originalLanguage=te` (Telugu-ORIGINAL films) is used
+ * deliberately instead of the old `language=Telugu`: `language` matches
+ * the spoken-languages display field, so it missed Telugu originals
+ * whose spoken field lacked "Telugu" and included dubbed-in films.
+ * `language` is kept only where spoken-availability is the intent —
+ * that is not the case for these Telugu rails. With no `q`, the
+ * backend returns display-tier films only, so context_only historical
+ * records never leak into the homepage buckets.
  *
  * Caveat (fixed by R3-1): `sort=newest` used to put NULL releaseDate rows
  * first (Postgres DESC nulls-first). The backend now orders nulls last
@@ -42,7 +48,7 @@ function fetchWithTimeout(url: string, timeoutMs: number): Promise<Response> {
 async function fetchTeluguPage(page: number, timeoutMs: number): Promise<PagedResponse<Movie> | null> {
   try {
     const res = await fetchWithTimeout(
-      `${API_BASE}/api/v1/movies?language=Telugu&sort=newest&page=${page}&size=${PAGE_SIZE}`,
+      `${API_BASE}/api/v1/movies?originalLanguage=te&sort=newest&page=${page}&size=${PAGE_SIZE}`,
       timeoutMs
     );
     if (!res.ok) return null;
@@ -138,7 +144,7 @@ export async function fetchTeluguBuckets(): Promise<TeluguBuckets> {
 export async function fetchHeroMovie(): Promise<Movie | null> {
   try {
     const res = await fetchWithTimeout(
-      `${API_BASE}/api/v1/movies?q=RRR&size=5&sort=popular`,
+      `${API_BASE}/api/v1/movies?q=RRR&originalLanguage=te&size=5&sort=popular`,
       240_000
     );
     if (!res.ok) return null;

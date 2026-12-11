@@ -53,6 +53,8 @@ public class MovieApiController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String genre,
             @RequestParam(required = false) String language,
+            @RequestParam(required = false) String originalLanguage,
+            @RequestParam(defaultValue = "false") boolean includeContext,
             @RequestParam(defaultValue = "popular") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
@@ -75,13 +77,27 @@ public class MovieApiController {
             // therefore uses the dedicated Criteria-API repository method
             // (MovieRepositoryCustomImpl), which only adds a LIKE predicate
             // for non-null filters and orders by an explicit CASE expression.
+            // Two-tier catalog (V45): rails/browse (no q) are display-tier
+            // only, so poster-less context_only records never land on the
+            // dashboard/discover. Search (non-blank q) automatically
+            // includes context_only — finding an old film by name is the
+            // whole point of that tier. includeContext=true forces
+            // context inclusion for browse calls (e.g. an "all Telugu
+            // films ever" listing). "hidden" is excluded in every case.
+            // originalLanguage is the exact ISO-code filter (e.g. "te");
+            // the legacy `language` LIKE filter misses Telugu-original
+            // films whose spoken-language list lacks the "Telugu" token.
+            boolean includeContextOnly = includeContext || (q != null && !q.isBlank());
+
             Page<Movie> moviesPage;
             if ("newest".equals(sort)) {
                 moviesPage = movieRepository.findNewest(
                         blankToNull(q), blankToNull(genre), blankToNull(language),
+                        blankToNull(originalLanguage), includeContextOnly,
                         PageRequest.of(page, Math.min(size, 36)));
             } else {
-                Specification<Movie> spec = MovieSpecifications.withFilters(q, genre, language);
+                Specification<Movie> spec = MovieSpecifications.withFilters(
+                        q, genre, language, originalLanguage, includeContextOnly);
                 Sort sortOrder = switch (sort) {
                     case "rating" -> Sort.by(Sort.Direction.DESC, "tmdbRating", "id");
                     case "title" -> Sort.by(Sort.Direction.ASC, "title", "id");
@@ -129,7 +145,10 @@ public class MovieApiController {
             @PathVariable Long id, Authentication authentication) {
         try {
             Movie movie = movieRepository.findById(id).orElse(null);
-            if (movie == null) {
+            // Hidden tier is excluded everywhere, including direct detail
+            // access; context_only detail pages ARE served (search lands
+            // here). Same 404 as a missing id — no existence leak.
+            if (movie == null || Movie.TIER_HIDDEN.equals(movie.getVisibilityTier())) {
                 return ResponseEntity.status(404)
                         .body(ApiResponse.error("Movie not found"));
             }
@@ -193,7 +212,7 @@ public class MovieApiController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return searchMovies(q, null, null, "popular", page, size, null);
+        return searchMovies(q, null, null, null, false, "popular", page, size, null);
     }
 
     @GetMapping("/autocomplete")
@@ -207,6 +226,7 @@ public class MovieApiController {
 
             List<Movie> matches = movieRepository.findByTitleContainingIgnoreCase(q);
             List<Map<String, Object>> results = matches.stream()
+                    .filter(m -> !Movie.TIER_HIDDEN.equals(m.getVisibilityTier()))
                     .limit(8)
                     .map(m -> {
                         Map<String, Object> map = new LinkedHashMap<>();

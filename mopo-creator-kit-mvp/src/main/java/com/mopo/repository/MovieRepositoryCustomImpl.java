@@ -45,11 +45,20 @@ public class MovieRepositoryCustomImpl implements MovieRepositoryCustom {
 
     @Override
     public Page<Movie> findNewest(String q, String genre, String language, Pageable pageable) {
+        // Legacy callers are rails: display-tier only.
+        return findNewest(q, genre, language, null, false, pageable);
+    }
+
+    @Override
+    public Page<Movie> findNewest(String q, String genre, String language,
+                                  String originalLanguage, boolean includeContextOnly,
+                                  Pageable pageable) {
         CriteriaBuilder cb = entityManager.getCriteriaBuilder();
 
         CriteriaQuery<Movie> cq = cb.createQuery(Movie.class);
         Root<Movie> root = cq.from(Movie.class);
-        Predicate where = MovieSpecifications.withFilters(q, genre, language)
+        Predicate where = MovieSpecifications
+                .withFilters(q, genre, language, originalLanguage, includeContextOnly)
                 .toPredicate(root, cq, cb);
         cq.where(where);
         cq.orderBy(
@@ -63,7 +72,8 @@ public class MovieRepositoryCustomImpl implements MovieRepositoryCustom {
         CriteriaQuery<Long> countCq = cb.createQuery(Long.class);
         Root<Movie> countRoot = countCq.from(Movie.class);
         countCq.select(cb.count(countRoot));
-        countCq.where(MovieSpecifications.withFilters(q, genre, language)
+        countCq.where(MovieSpecifications
+                .withFilters(q, genre, language, originalLanguage, includeContextOnly)
                 .toPredicate(countRoot, countCq, cb));
         long total = entityManager.createQuery(countCq).getSingleResult();
 

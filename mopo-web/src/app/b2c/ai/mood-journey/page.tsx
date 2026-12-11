@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import type { ApiResponse } from "@/lib/types";
 import Link from "next/link";
 import { useAuthStore } from "@/stores/auth-store";
+import { MoodVoiceInput } from "@/components/mood-voice-input";
 import { cn } from "@/lib/utils";
 
 interface Movie {
@@ -181,12 +182,18 @@ export default function MoodJourneyPage() {
               keeps its own h-32 height. */}
           <div className="rounded-lg bg-gradient-to-r from-[var(--mopo-primary)]/50 to-[var(--mopo-accent)]/50 p-[2px]">
             <textarea
+              id="mood-input"
+              aria-label="Your mood — type it, or use the Speak button below"
               value={moodInput}
               onChange={(e) => setMoodInput(e.target.value)}
-              placeholder="Tell me how you're feeling right now..."
+              placeholder="Tell me how you're feeling right now — type it, or tap Speak below and tell your story..."
               className="h-32 w-full rounded-[6px] border-0 bg-[var(--mopo-navbar-start)] p-4 text-[var(--mopo-text-primary)] placeholder:text-[var(--mopo-muted)] focus:outline-none resize-none"
             />
           </div>
+
+          {/* Voice input (Web Speech API): dictation streams into the same
+              text box above and stays editable before submit. */}
+          <MoodVoiceInput value={moodInput} onChange={setMoodInput} disabled={isLoading} />
 
           {/* Quick mood buttons */}
           <div>

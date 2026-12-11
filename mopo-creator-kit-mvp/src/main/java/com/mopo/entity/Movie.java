@@ -54,6 +54,54 @@ public class Movie {
     private Double tmdbRating;
     private Integer tmdbVoteCount;
 
+    // ---- Two-tier catalog (V45) ----
+    // "display": poster/rich record, shown on dashboard/discover/rails/
+    // recommendations. "context_only": old/poster-less/basic record (CC0
+    // Wikidata) — excluded from dashboard/rails/recommendations but visible
+    // in search. "hidden": excluded everywhere.
+    public static final String TIER_DISPLAY = "display";
+    public static final String TIER_CONTEXT_ONLY = "context_only";
+    public static final String TIER_HIDDEN = "hidden";
+
+    @Column(name = "visibility_tier", nullable = false, length = 20)
+    private String visibilityTier = TIER_DISPLAY;
+
+    /** 0..1 richness/quality of this catalog record (poster, metadata depth). */
+    private Double qualityScore;
+
+    /** 0..1 confidence that this record is a real, correctly-merged film. */
+    private Double confidenceScore;
+
+    /** Where this record came from, e.g. "tmdb", "wikidata". */
+    @Column(length = 50)
+    private String catalogSource;
+
+    /** License of the catalog data, e.g. "CC0" for Wikidata-sourced rows. */
+    @Column(length = 100)
+    private String catalogLicense;
+
+    /** Wikidata QID (e.g. "Q12345") when this record is linked to Wikidata. */
+    @Column(length = 32)
+    private String wikidataQid;
+
+    /** Alternate titles (transliterations, working titles), one per line or comma-separated. Searchable. */
+    @Column(columnDefinition = "TEXT")
+    private String titleAliases;
+
+    /**
+     * Free-text context for AI grounding. CC0 / user-generated content ONLY —
+     * never copy a TMDB overview in here (TMDB terms forbid AI/ML use).
+     */
+    @Column(columnDefinition = "TEXT")
+    private String contextText;
+
+    /** 0..1 confidence in {@link #originalLanguage} (lower for inferred values). */
+    private Double originalLanguageConfidence;
+
+    /** e.g. "released", "announced", "unreleased", "certified_unreleased". */
+    @Column(length = 30)
+    private String releaseStatus;
+
     public Movie() {
     }
 
@@ -247,5 +295,85 @@ public class Movie {
 
     public void setTmdbVoteCount(Integer tmdbVoteCount) {
         this.tmdbVoteCount = tmdbVoteCount;
+    }
+
+    public String getVisibilityTier() {
+        return visibilityTier;
+    }
+
+    public void setVisibilityTier(String visibilityTier) {
+        this.visibilityTier = visibilityTier;
+    }
+
+    public Double getQualityScore() {
+        return qualityScore;
+    }
+
+    public void setQualityScore(Double qualityScore) {
+        this.qualityScore = qualityScore;
+    }
+
+    public Double getConfidenceScore() {
+        return confidenceScore;
+    }
+
+    public void setConfidenceScore(Double confidenceScore) {
+        this.confidenceScore = confidenceScore;
+    }
+
+    public String getCatalogSource() {
+        return catalogSource;
+    }
+
+    public void setCatalogSource(String catalogSource) {
+        this.catalogSource = catalogSource;
+    }
+
+    public String getCatalogLicense() {
+        return catalogLicense;
+    }
+
+    public void setCatalogLicense(String catalogLicense) {
+        this.catalogLicense = catalogLicense;
+    }
+
+    public String getWikidataQid() {
+        return wikidataQid;
+    }
+
+    public void setWikidataQid(String wikidataQid) {
+        this.wikidataQid = wikidataQid;
+    }
+
+    public String getTitleAliases() {
+        return titleAliases;
+    }
+
+    public void setTitleAliases(String titleAliases) {
+        this.titleAliases = titleAliases;
+    }
+
+    public String getContextText() {
+        return contextText;
+    }
+
+    public void setContextText(String contextText) {
+        this.contextText = contextText;
+    }
+
+    public Double getOriginalLanguageConfidence() {
+        return originalLanguageConfidence;
+    }
+
+    public void setOriginalLanguageConfidence(Double originalLanguageConfidence) {
+        this.originalLanguageConfidence = originalLanguageConfidence;
+    }
+
+    public String getReleaseStatus() {
+        return releaseStatus;
+    }
+
+    public void setReleaseStatus(String releaseStatus) {
+        this.releaseStatus = releaseStatus;
     }
 }

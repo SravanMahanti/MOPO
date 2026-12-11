@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { publicGet } from "@/lib/api";
-import type { ApiResponse, PagedResponse, Movie } from "@/lib/types";
+import { isHistoricalRecord, type ApiResponse, type PagedResponse, type Movie } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -58,31 +58,60 @@ const fadeUp = {
 };
 
 function MovieCard({ movie }: { movie: Movie }) {
+  // context_only = old / poster-less historical record. Search returns
+  // these alongside display films (ranked by the API — order is kept
+  // as returned); they get a styled placeholder instead of a poster
+  // image (never a broken <img>) plus a "Historical record" badge.
+  // Display-tier cards are unchanged.
+  const historical = isHistoricalRecord(movie);
+  const year = movie.releaseDate?.slice(0, 4);
   return (
-    <Link href={`/b2c/movies/${movie.id}`} className="group">
+    <Link href={`/b2c/movies/${movie.id}`} className="group block min-w-0">
       <motion.div
         variants={fadeUp}
         whileHover={{ scale: 1.03 }}
         transition={{ duration: 0.2 }}
-        className="relative"
+        className="relative min-w-0"
       >
         <div className="relative aspect-[2/3] rounded-[var(--radius-lg)] overflow-hidden bg-[var(--mopo-input-bg)]">
-          {movie.posterUrl ? (
+          {movie.posterUrl && !historical ? (
             <img
               src={movie.posterUrl}
               alt={movie.title}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
             />
+          ) : historical ? (
+            <div
+              data-testid="movie-poster-placeholder"
+              className="flex h-full w-full min-w-0 flex-col items-center justify-center gap-2 bg-gradient-to-b from-[var(--mopo-input-bg)] to-black/40 p-3 text-center"
+            >
+              <Film className="h-8 w-8 shrink-0 text-[var(--mopo-muted)]" />
+              <p className="line-clamp-3 max-w-full break-words text-sm font-semibold leading-snug text-[var(--mopo-text-primary)]">
+                {movie.title}
+              </p>
+              {year && <p className="text-xs text-[var(--mopo-muted)]">{year}</p>}
+            </div>
           ) : (
             <div className="flex h-full items-center justify-center">
               <Film className="h-12 w-12 text-[var(--mopo-muted)]" />
+            </div>
+          )}
+          {historical && (
+            <div className="absolute left-2 top-2 max-w-[calc(100%-1rem)]">
+              <Badge
+                variant="secondary"
+                data-testid="historical-record-badge"
+                className="max-w-full truncate px-2 py-0.5 text-[9px] normal-case tracking-normal backdrop-blur-sm sm:text-[10px]"
+              >
+                Historical record
+              </Badge>
             </div>
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
           <div className="absolute bottom-0 left-0 right-0 p-3 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
             <p className="text-xs text-white/80 line-clamp-2">{movie.description}</p>
           </div>
-          {movie.tmdbRating ? (
+          {movie.tmdbRating && !historical ? (
             <div className="absolute top-2 right-2">
               <Badge variant="accent" className="text-[10px] backdrop-blur-sm">
                 <Star className="mr-0.5 h-3 w-3" /> {movie.tmdbRating.toFixed(1)}
@@ -100,9 +129,11 @@ function MovieCard({ movie }: { movie: Movie }) {
         <p className="mt-2 text-sm font-semibold truncate group-hover:text-[var(--mopo-primary)] transition-colors">
           {movie.title}
         </p>
-        <div className="flex items-center gap-2 text-xs text-[var(--mopo-muted)]">
-          {movie.releaseDate && <span>{movie.releaseDate.slice(0, 4)}</span>}
-          {movie.genre && <span>· {movie.genre.split(",")[0].trim()}</span>}
+        <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--mopo-muted)]">
+          {movie.releaseDate && <span className="shrink-0">{movie.releaseDate.slice(0, 4)}</span>}
+          {movie.genre && (
+            <span className="min-w-0 truncate">· {movie.genre.split(",")[0].trim()}</span>
+          )}
         </div>
       </motion.div>
     </Link>
@@ -175,7 +206,10 @@ function DiscoverPageContent() {
         sort: "popular",
         // NB-2: Telugu-first, like the grid below — otherwise the hero
         // features a Hollywood blockbuster on a Telugu movie page.
-        language: "Telugu",
+        // originalLanguage=te = Telugu-ORIGINAL (language=Telugu matched
+        // spoken languages: dubbed-in in, some originals out). No q, so
+        // display tier only — never a context_only historical record.
+        originalLanguage: "te",
       }),
   });
 
@@ -200,7 +234,16 @@ function DiscoverPageContent() {
         // "Popular" grid was Hollywood blockbusters (highest TMDB
         // popularity) and no Telugu titles. MOPO is Telugu-first — the
         // browser defaults to Telugu, like the homepage rails.
-        language: "Telugu",
+        // originalLanguage=te = Telugu-ORIGINAL films; the old
+        // language=Telugu matched the spoken-languages display field,
+        // missing Telugu originals and including dubbed-in films.
+        // `language` stays only for spoken-availability semantics.
+        // Two-tier catalogue: browsing (no q) is display-tier only;
+        // searching (q set) includes context_only historical records
+        // automatically on the backend — no includeContext param is
+        // sent, and results render in API order with a placeholder
+        // poster + "Historical record" badge (see MovieCard).
+        originalLanguage: "te",
       });
       // BR-17: publicGet returns null on ANY failure (cold-start timeout,
       // proxy abort, network error). The old code turned that null into an

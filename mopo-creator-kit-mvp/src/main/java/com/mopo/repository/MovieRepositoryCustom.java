@@ -18,4 +18,13 @@ public interface MovieRepositoryCustom {
      * an UNSORTED Pageable — the ORDER BY here governs.
      */
     Page<Movie> findNewest(String q, String genre, String language, Pageable pageable);
+
+    /**
+     * Two-tier variant (V45): exact originalLanguage match plus visibility
+     * tier. includeContextOnly=false (rails) returns display-tier only;
+     * true (search) also returns context_only. "hidden" is never returned.
+     */
+    Page<Movie> findNewest(String q, String genre, String language,
+                           String originalLanguage, boolean includeContextOnly,
+                           Pageable pageable);
 }
