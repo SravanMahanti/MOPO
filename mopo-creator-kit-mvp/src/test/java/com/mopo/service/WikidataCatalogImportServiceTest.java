@@ -569,8 +569,10 @@ class WikidataCatalogImportServiceTest {
         assertEquals(List.of(2), progress);
         // Catalog preload happens once for the whole run, not per chunk.
         verify(lookupRepository, times(1)).findAllDedupeRows();
-        // Child rows go through batchUpdate, never per-row repository saves.
-        verify(jdbc, atLeast(4)).batchUpdate(anyString(), anyList());
+        // Child rows go through multi-row VALUES inserts (one round trip
+        // per table chunk), never batchUpdate/per-row repository saves.
+        verify(jdbc, atLeast(4)).update(contains("ON CONFLICT"), any(Object[].class));
+        verify(jdbc, never()).batchUpdate(anyString(), anyList());
         verify(movieRepository, never()).save(any());
         verify(personRepository, never()).save(any());
         verify(externalIdRepository, never()).save(any());

@@ -677,7 +677,7 @@ public class WikidataCatalogImportService {
     // saveAll would not have helped. This path preloads all dedupe /
     // existence state ONCE per job run into in-memory maps, then writes
     // each 500-film batch with a handful of multi-row JDBC inserts
-    // (RETURNING id) and batchUpdate child rows: ~15 round trips per
+    // (RETURNING id) and multi-row child inserts: ~15 round trips per
     // batch instead of ~25,000. Semantics (matching tiers,
     // classification, counts, idempotency) mirror importFilms exactly;
     // dry-run stays on the synchronous path above.
@@ -734,6 +734,7 @@ public class WikidataCatalogImportService {
         long nextTempId = -1;
 
         for (int from = 0; from < films.size(); from += BULK_BATCH_SIZE) {
+            long batchStartNanos = System.nanoTime();
             List<WikidataFilm> batch = films.subList(
                     from, Math.min(films.size(), from + BULK_BATCH_SIZE));
             List<Work> works = new ArrayList<>();
@@ -783,8 +784,9 @@ public class WikidataCatalogImportService {
             if (progress != null) {
                 progress.onProgress(processed, cumulative);
             }
-            logger.info("Wikidata bulk import progress {}/{}: {}",
-                    processed, films.size(), cumulative);
+            logger.info("Wikidata bulk import progress {}/{}: {} (batch {} films in {} ms)",
+                    processed, films.size(), cumulative, batch.size(),
+                    (System.nanoTime() - batchStartNanos) / 1_000_000);
         }
 
         ImportResult result = new ImportResult(false, films.size(), byTmdb, byQid,
@@ -959,62 +961,118 @@ public class WikidataCatalogImportService {
             }
         }
 
-        // 4) Flush: one batchUpdate per table + link updates.
+        // 4) Flush: one multi-row insert per table + link updates.
         if (insertLanguageTe) {
             jdbc.update("INSERT INTO language (code, name) VALUES ('te', 'Telugu') "
                     + "ON CONFLICT (code) DO NOTHING");
         }
-        batchInsert("INSERT INTO movie_field_source "
-                + "(movie_id, field_name, source, license, source_id) VALUES (?,?,?,?,?) "
-                + "ON CONFLICT (movie_id, field_name, source) DO NOTHING",
-                fieldSourceRows);
-        batchInsert("INSERT INTO movie_external_id (movie_id, source, external_id) "
-                + "VALUES (?,?,?) ON CONFLICT (source, external_id) DO NOTHING",
-                externalIdRows);
-        batchInsert("INSERT INTO movie_person "
-                + "(movie_id, person_id, role, billing_order, source) VALUES (?,?,?,?,?) "
-                + "ON CONFLICT (movie_id, person_id, role) DO NOTHING",
-                moviePersonRows);
-        batchInsert("INSERT INTO movie_genre (movie_id, genre_id, source) "
-                + "VALUES (?,?,?) ON CONFLICT (movie_id, genre_id) DO NOTHING",
-                movieGenreRows);
-        batchInsert("INSERT INTO movie_language "
-                + "(movie_id, language_code, role, is_primary, source) VALUES (?,?,?,?,?) "
-                + "ON CONFLICT (movie_id, language_code, role) DO NOTHING",
-                movieLanguageRows);
-        batchInsert("INSERT INTO movie_version "
+        multiRowInsert("INSERT INTO movie_field_source "
+                + "(movie_id, field_name, source, license, source_id)",
+                fieldSourceRows,
+                " ON CONFLICT (movie_id, field_name, source) DO NOTHING");
+        multiRowInsert("INSERT INTO movie_external_id (movie_id, source, external_id)",
+                externalIdRows,
+                " ON CONFLICT (source, external_id) DO NOTHING");
+        multiRowInsert("INSERT INTO movie_person "
+                + "(movie_id, person_id, role, billing_order, source)",
+                moviePersonRows,
+                " ON CONFLICT (movie_id, person_id, role) DO NOTHING");
+        multiRowInsert("INSERT INTO movie_genre (movie_id, genre_id, source)",
+                movieGenreRows,
+                " ON CONFLICT (movie_id, genre_id) DO NOTHING");
+        multiRowInsert("INSERT INTO movie_language "
+                + "(movie_id, language_code, role, is_primary, source)",
+                movieLanguageRows,
+                " ON CONFLICT (movie_id, language_code, role) DO NOTHING");
+        multiRowInsert("INSERT INTO movie_version "
                 + "(movie_id, version_type, language_code, release_status, "
-                + "release_date, title, source) VALUES (?,?,?,?,?,?,?) "
-                + "ON CONFLICT (movie_id, version_type, language_code) DO NOTHING",
-                movieVersionRows);
+                + "release_date, title, source)",
+                movieVersionRows,
+                " ON CONFLICT (movie_id, version_type, language_code) DO NOTHING");
 
         List<Object[]> linkUpdates = new ArrayList<>();
         for (Map.Entry<Long, LinkState> e : s.linkStates.entrySet()) {
             LinkState state = e.getValue();
             if (state.dirty) {
-                linkUpdates.add(new Object[]{state.newQid, state.newQid,
-                        state.newContext, state.newContext,
-                        state.newAliases, state.newAliases,
-                        state.newConfidence, state.newConfidence, e.getKey()});
+                linkUpdates.add(new Object[]{e.getKey(), state.newQid,
+                        state.newContext, state.newAliases, state.newConfidence});
                 state.dirty = false;
                 state.newQid = state.newContext = state.newAliases = null;
                 state.newConfidence = null;
             }
         }
-        batchInsert("UPDATE movie SET "
-                + "wikidata_qid = CASE WHEN ? IS NOT NULL THEN ? ELSE wikidata_qid END, "
-                + "context_text = CASE WHEN ? IS NOT NULL THEN ? ELSE context_text END, "
-                + "title_aliases = CASE WHEN ? IS NOT NULL THEN ? ELSE title_aliases END, "
-                + "original_language_confidence = CASE WHEN ? IS NOT NULL THEN ? "
-                + "ELSE original_language_confidence END "
-                + "WHERE id = ?", linkUpdates);
+        multiRowLinkUpdate(linkUpdates);
         return updated;
     }
 
-    private void batchInsert(String sql, List<Object[]> rows) {
-        if (!rows.isEmpty()) {
-            jdbc.batchUpdate(sql, rows);
+    /**
+     * Multi-row VALUES insert, chunked under Postgres' 65,535-parameter
+     * limit. Why not JdbcTemplate.batchUpdate: without
+     * reWriteBatchedInserts, pgjdbc executes a batch as one statement
+     * execution per row, and ON CONFLICT DO NOTHING inserts are not
+     * rewritten even with it — live Dec 12, 2026 child-row batches
+     * degraded past 10 min per 500 films over the Oregon -> Singapore
+     * link. One multi-row statement per chunk is one round trip.
+     */
+    private void multiRowInsert(String insertPrefix, List<Object[]> rows,
+                                String suffix) {
+        if (rows.isEmpty()) {
+            return;
         }
+        long startNanos = System.nanoTime();
+        int cols = rows.get(0).length;
+        int chunkRows = Math.max(1, 20_000 / cols);
+        String tuple = "(" + String.join(",",
+                java.util.Collections.nCopies(cols, "?")) + ")";
+        for (int from = 0; from < rows.size(); from += chunkRows) {
+            List<Object[]> chunk = rows.subList(
+                    from, Math.min(rows.size(), from + chunkRows));
+            StringBuilder sql = new StringBuilder(insertPrefix).append(" VALUES ");
+            List<Object> args = new ArrayList<>(chunk.size() * cols);
+            for (int i = 0; i < chunk.size(); i++) {
+                sql.append(i == 0 ? tuple : "," + tuple);
+                args.addAll(java.util.Arrays.asList(chunk.get(i)));
+            }
+            jdbc.update(sql.append(suffix).toString(), args.toArray());
+        }
+        logger.info("Wikidata bulk insert {}: {} rows in {} ms",
+                insertPrefix, rows.size(),
+                (System.nanoTime() - startNanos) / 1_000_000);
+    }
+
+    /** Link-existing movie updates as one UPDATE ... FROM (VALUES ...). */
+    private void multiRowLinkUpdate(List<Object[]> rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+        long startNanos = System.nanoTime();
+        int chunkRows = 20_000 / 5;
+        for (int from = 0; from < rows.size(); from += chunkRows) {
+            List<Object[]> chunk = rows.subList(
+                    from, Math.min(rows.size(), from + chunkRows));
+            StringBuilder sql = new StringBuilder(
+                    "UPDATE movie m SET "
+                    + "wikidata_qid = CASE WHEN v.qid IS NOT NULL "
+                    + "THEN CAST(v.qid AS varchar) ELSE m.wikidata_qid END, "
+                    + "context_text = CASE WHEN v.ctx IS NOT NULL "
+                    + "THEN CAST(v.ctx AS text) ELSE m.context_text END, "
+                    + "title_aliases = CASE WHEN v.aliases IS NOT NULL "
+                    + "THEN CAST(v.aliases AS text) ELSE m.title_aliases END, "
+                    + "original_language_confidence = CASE WHEN v.conf IS NOT NULL "
+                    + "THEN CAST(v.conf AS double precision) "
+                    + "ELSE m.original_language_confidence END "
+                    + "FROM (VALUES ");
+            List<Object> args = new ArrayList<>(chunk.size() * 5);
+            for (int i = 0; i < chunk.size(); i++) {
+                sql.append(i == 0 ? "(?,?,?,?,?)" : ",(?,?,?,?,?)");
+                args.addAll(java.util.Arrays.asList(chunk.get(i)));
+            }
+            sql.append(") AS v(id, qid, ctx, aliases, conf) "
+                    + "WHERE m.id = CAST(v.id AS bigint)");
+            jdbc.update(sql.toString(), args.toArray());
+        }
+        logger.info("Wikidata bulk link update: {} rows in {} ms",
+                rows.size(), (System.nanoTime() - startNanos) / 1_000_000);
     }
 
     private static java.sql.Date sqlDate(LocalDate date) {
