@@ -35,10 +35,12 @@ import java.util.function.Supplier;
  * 500/chunk ~8s) stays synchronous; the write now starts a job and
  * returns immediately, and the admin page polls for status.
  *
- * <p>The job processes the payload in {@link #CHUNK_SIZE}-film chunks,
- * each chunk one {@code importFilms} transaction, so progress is real
- * and a failure mid-job leaves earlier chunks committed. Matching is
- * idempotent, so re-running after a failure is safe.
+ * <p>The job delegates to the bulk import path, which preloads all
+ * dedupe/existence state once and writes in 500-film transactional
+ * batches with progress callbacks, so progress is real and a failure
+ * mid-job leaves earlier batches committed. Matching is idempotent,
+ * so re-running after a failure is safe. (The original per-film JPA
+ * chunk path ran ~50 films/10 min live Dec 12, 2026.)
  *
  * <p>Job state is in-memory only (single backend instance). A restart
  * loses job status — the import itself remains rerunnable. Only one
@@ -50,12 +52,6 @@ public class WikidataImportJobService {
 
     private static final Logger logger =
             LoggerFactory.getLogger(WikidataImportJobService.class);
-
-    /** Films per transactional chunk inside the job. Small enough that
-     *  each chunk commits in reasonable time across the cross-region
-     *  DB link; chunking here is about transaction size/progress, not
-     *  proxy timeouts (the job runs server-side). */
-    static final int CHUNK_SIZE = 50;
 
     public enum Status { RUNNING, COMPLETED, FAILED }
 
@@ -235,21 +231,13 @@ public class WikidataImportJobService {
         try {
             List<WikidataFilm> films = payloadSupplier.get();
             job.totalFilms = films.size();
-            WikidataCatalogImportService.ImportResult total = null;
-            for (int i = 0; i < films.size(); i += CHUNK_SIZE) {
-                List<WikidataFilm> chunk = films.subList(
-                        i, Math.min(films.size(), i + CHUNK_SIZE));
-                WikidataCatalogImportService.ImportResult part =
-                        importService.importFilms(chunk, false);
-                total = total == null ? part : add(total, part);
-                job.processedFilms = Math.min(films.size(), i + CHUNK_SIZE);
-                job.report = total;
-            }
-            if (total == null) {
-                total = new WikidataCatalogImportService.ImportResult(
-                        false, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-                job.report = total;
-            }
+            WikidataCatalogImportService.ImportResult total =
+                    importService.importFilmsBulk(films, (processed, partial) -> {
+                        job.processedFilms = processed;
+                        job.report = partial;
+                    });
+            job.processedFilms = films.size();
+            job.report = total;
             job.status = Status.COMPLETED;
             logger.info("Wikidata import job {} completed: {}",
                     job.id, total);
@@ -264,20 +252,4 @@ public class WikidataImportJobService {
         }
     }
 
-    private static WikidataCatalogImportService.ImportResult add(
-            WikidataCatalogImportService.ImportResult a,
-            WikidataCatalogImportService.ImportResult b) {
-        return new WikidataCatalogImportService.ImportResult(
-                false,
-                a.totalFilms() + b.totalFilms(),
-                a.matchedByTmdbId() + b.matchedByTmdbId(),
-                a.matchedByQid() + b.matchedByQid(),
-                a.matchedByImdbId() + b.matchedByImdbId(),
-                a.matchedFuzzyStrong() + b.matchedFuzzyStrong(),
-                a.matchedFuzzyMedium() + b.matchedFuzzyMedium(),
-                a.createdContextOnly() + b.createdContextOnly(),
-                a.createdHidden() + b.createdHidden(),
-                a.updatedExisting() + b.updatedExisting(),
-                a.skippedNoTitle() + b.skippedNoTitle());
-    }
 }

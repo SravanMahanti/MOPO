@@ -25,7 +25,10 @@ import com.mopo.repository.WikidataMovieLookupRepository;
 import com.mopo.repository.WikidataMovieLookupRepository.MovieDedupeRow;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
@@ -94,6 +97,8 @@ public class WikidataCatalogImportService {
     private final LanguageRepository languageRepository;
     private final MovieLanguageRepository movieLanguageRepository;
     private final MovieVersionRepository movieVersionRepository;
+    private final JdbcTemplate jdbc;
+    private final PlatformTransactionManager transactionManager;
 
     public WikidataCatalogImportService(MovieRepository movieRepository,
                                         WikidataMovieLookupRepository lookupRepository,
@@ -105,7 +110,9 @@ public class WikidataCatalogImportService {
                                         MovieGenreRepository movieGenreRepository,
                                         LanguageRepository languageRepository,
                                         MovieLanguageRepository movieLanguageRepository,
-                                        MovieVersionRepository movieVersionRepository) {
+                                        MovieVersionRepository movieVersionRepository,
+                                        JdbcTemplate jdbc,
+                                        PlatformTransactionManager transactionManager) {
         this.movieRepository = movieRepository;
         this.lookupRepository = lookupRepository;
         this.fieldSourceRepository = fieldSourceRepository;
@@ -117,6 +124,8 @@ public class WikidataCatalogImportService {
         this.languageRepository = languageRepository;
         this.movieLanguageRepository = movieLanguageRepository;
         this.movieVersionRepository = movieVersionRepository;
+        this.jdbc = jdbc;
+        this.transactionManager = transactionManager;
     }
 
     public enum MatchMethod { TMDB_ID, QID, IMDB_ID, FUZZY_STRONG, FUZZY_MEDIUM, NONE }
@@ -655,6 +664,635 @@ public class WikidataCatalogImportService {
             }
             return medium != null ? medium : Match.NONE;
         }
+    }
+
+
+    // ---- Bulk write path (job) ----
+    //
+    // Why: live Dec 12, 2026 the per-film JPA path ran ~50 films/10 min
+    // (~12s/film, ~24h for 7,311). Each film cost 40-60 DB round trips
+    // (exists-checks + saves for field sources, external IDs, people,
+    // genres, language, version) across the Oregon backend -> Singapore
+    // DB link, and IDENTITY keys disable Hibernate insert batching, so
+    // saveAll would not have helped. This path preloads all dedupe /
+    // existence state ONCE per job run into in-memory maps, then writes
+    // each 500-film batch with a handful of multi-row JDBC inserts
+    // (RETURNING id) and batchUpdate child rows: ~15 round trips per
+    // batch instead of ~25,000. Semantics (matching tiers,
+    // classification, counts, idempotency) mirror importFilms exactly;
+    // dry-run stays on the synchronous path above.
+
+    static final int BULK_BATCH_SIZE = 500;
+
+    @FunctionalInterface
+    public interface ProgressListener {
+        void onProgress(int processedFilms, ImportResult cumulative);
+    }
+
+    /** Mutable per-movie link state, preloaded once per bulk run. */
+    private static final class LinkState {
+        String qid;
+        boolean contextBlank;
+        boolean aliasesBlank;
+        String originalLanguage;
+        Double confidence;
+        String releaseStatus;
+        LocalDate releaseDate;
+        String title;
+        // Pending update values (null = leave column as-is).
+        String newQid, newContext, newAliases;
+        Double newConfidence;
+        boolean dirty;
+    }
+
+    private static final class BulkSession {
+        CatalogIndex index;
+        final Map<Long, LinkState> linkStates = new HashMap<>();
+        final Set<String> externalIds = new HashSet<>();      // source|id
+        final Set<String> fieldSources = new HashSet<>();     // movieId|field
+        final Map<String, Long> personByNormalized = new HashMap<>();
+        final Map<String, Long> genreByLowerName = new HashMap<>();
+        final Set<String> moviePersonKeys = new HashSet<>();  // m|p|role
+        final Set<String> movieGenreKeys = new HashSet<>();   // m|g
+        final Set<String> movieLanguageKeys = new HashSet<>();// m|te|original
+        final Set<String> movieVersionKeys = new HashSet<>(); // m|original|te
+        boolean languageTeExists;
+    }
+
+    private record Work(WikidataFilm film, long movieId, boolean create) { }
+
+    /**
+     * Write-import the full payload with preloaded caches and batched
+     * JDBC writes. Each batch commits in its own transaction; progress
+     * is reported after every batch. Idempotent like {@link #importFilms}.
+     */
+    public ImportResult importFilmsBulk(List<WikidataFilm> films,
+                                        ProgressListener progress) {
+        BulkSession session = preloadBulkSession();
+        int byTmdb = 0, byQid = 0, byImdb = 0, fuzzyStrong = 0, fuzzyMedium = 0;
+        int createdContext = 0, createdHidden = 0, updated = 0, skipped = 0;
+        long nextTempId = -1;
+
+        for (int from = 0; from < films.size(); from += BULK_BATCH_SIZE) {
+            List<WikidataFilm> batch = films.subList(
+                    from, Math.min(films.size(), from + BULK_BATCH_SIZE));
+            List<Work> works = new ArrayList<>();
+            Map<Long, Movie> pendingCreates = new LinkedHashMap<>();
+
+            for (WikidataFilm film : batch) {
+                Match match = session.index.match(film);
+                switch (match.method()) {
+                    case TMDB_ID -> byTmdb++;
+                    case QID -> byQid++;
+                    case IMDB_ID -> byImdb++;
+                    case FUZZY_STRONG -> fuzzyStrong++;
+                    case FUZZY_MEDIUM -> fuzzyMedium++;
+                    case NONE -> { }
+                }
+                if (match.method() != MatchMethod.NONE) {
+                    works.add(new Work(film, match.movieId(), false));
+                    continue;
+                }
+                if (film.bestTitle() == null) {
+                    skipped++;
+                    continue;
+                }
+                String tier = classify(film);
+                if (Movie.TIER_CONTEXT_ONLY.equals(tier)) {
+                    createdContext++;
+                } else {
+                    createdHidden++;
+                }
+                Movie movie = toMovie(film, tier);
+                long tempId = nextTempId--;
+                movie.setId(tempId);
+                pendingCreates.put(tempId, movie);
+                session.index.add(movie);
+                session.linkStates.put(tempId, linkStateOf(movie));
+                works.add(new Work(film, tempId, true));
+            }
+
+            int batchUpdated = new TransactionTemplate(transactionManager)
+                    .execute(status -> writeBatch(session, works, pendingCreates));
+            updated += batchUpdated;
+
+            int processed = from + batch.size();
+            ImportResult cumulative = new ImportResult(false, processed, byTmdb,
+                    byQid, byImdb, fuzzyStrong, fuzzyMedium, createdContext,
+                    createdHidden, updated, skipped);
+            if (progress != null) {
+                progress.onProgress(processed, cumulative);
+            }
+            logger.info("Wikidata bulk import progress {}/{}: {}",
+                    processed, films.size(), cumulative);
+        }
+
+        ImportResult result = new ImportResult(false, films.size(), byTmdb, byQid,
+                byImdb, fuzzyStrong, fuzzyMedium, createdContext, createdHidden,
+                updated, skipped);
+        logger.info("Wikidata bulk import complete: {}", result);
+        return result;
+    }
+
+    private static LinkState linkStateOf(Movie movie) {
+        LinkState s = new LinkState();
+        s.qid = movie.getWikidataQid();
+        s.contextBlank = isBlank(movie.getContextText());
+        s.aliasesBlank = isBlank(movie.getTitleAliases());
+        s.originalLanguage = movie.getOriginalLanguage();
+        s.confidence = movie.getOriginalLanguageConfidence();
+        s.releaseStatus = movie.getReleaseStatus();
+        s.releaseDate = movie.getReleaseDate();
+        s.title = movie.getTitle();
+        return s;
+    }
+
+    /** One bulk preload: ~10 queries total, regardless of payload size. */
+    private BulkSession preloadBulkSession() {
+        BulkSession s = new BulkSession();
+        s.index = CatalogIndex.of(lookupRepository.findAllDedupeRows());
+        jdbc.query("SELECT id, wikidata_qid, context_text, title_aliases, "
+                + "original_language, original_language_confidence, "
+                + "release_status, release_date, title FROM movie", rs -> {
+            LinkState state = new LinkState();
+            state.qid = rs.getString(2);
+            state.contextBlank = isBlank(rs.getString(3));
+            state.aliasesBlank = isBlank(rs.getString(4));
+            state.originalLanguage = rs.getString(5);
+            double conf = rs.getDouble(6);
+            state.confidence = rs.wasNull() ? null : conf;
+            state.releaseStatus = rs.getString(7);
+            java.sql.Date date = rs.getDate(8);
+            state.releaseDate = date == null ? null : date.toLocalDate();
+            state.title = rs.getString(9);
+            s.linkStates.put(rs.getLong(1), state);
+        });
+        jdbc.query("SELECT source, external_id FROM movie_external_id",
+                rs -> { s.externalIds.add(rs.getString(1) + "|" + rs.getString(2)); });
+        jdbc.query("SELECT movie_id, field_name FROM movie_field_source "
+                        + "WHERE source = '" + SOURCE + "'",
+                rs -> { s.fieldSources.add(rs.getLong(1) + "|" + rs.getString(2)); });
+        // First (lowest id) person wins per normalized name, mirroring
+        // findFirstByNormalizedNameOrderByIdAsc.
+        jdbc.query("SELECT id, normalized_name FROM person ORDER BY id",
+                rs -> { s.personByNormalized.putIfAbsent(rs.getString(2), rs.getLong(1)); });
+        jdbc.query("SELECT id, name FROM genre",
+                rs -> { s.genreByLowerName.putIfAbsent(
+                        rs.getString(2).toLowerCase(), rs.getLong(1)); });
+        jdbc.query("SELECT movie_id, person_id, role FROM movie_person",
+                rs -> { s.moviePersonKeys.add(
+                        rs.getLong(1) + "|" + rs.getLong(2) + "|" + rs.getString(3)); });
+        jdbc.query("SELECT movie_id, genre_id FROM movie_genre",
+                rs -> { s.movieGenreKeys.add(rs.getLong(1) + "|" + rs.getLong(2)); });
+        jdbc.query("SELECT movie_id FROM movie_language "
+                        + "WHERE language_code = 'te' AND role = 'original'",
+                rs -> { s.movieLanguageKeys.add(rs.getLong(1) + "|te|original"); });
+        jdbc.query("SELECT movie_id FROM movie_version "
+                        + "WHERE version_type = 'original' AND language_code = 'te'",
+                rs -> { s.movieVersionKeys.add(rs.getLong(1) + "|original|te"); });
+        s.languageTeExists = !jdbc.queryForList(
+                "SELECT code FROM language WHERE code = 'te'").isEmpty();
+        return s;
+    }
+
+    /**
+     * Write one batch inside the caller's transaction.
+     *
+     * @return number of matched-existing films changed (updatedExisting)
+     */
+    private int writeBatch(BulkSession s, List<Work> works,
+                           Map<Long, Movie> pendingCreates) {
+        // 1) Create missing people/genres for the whole batch first, so
+        //    child-row planning below has real IDs.
+        ensurePeople(s, works);
+        ensureGenres(s, works);
+        // 2) Insert new movies, remap temp IDs to real IDs everywhere.
+        Map<Long, Long> realIds = insertMovies(pendingCreates);
+        for (Map.Entry<Long, Long> e : realIds.entrySet()) {
+            LinkState state = s.linkStates.remove(e.getKey());
+            if (state != null) {
+                s.linkStates.put(e.getValue(), state);
+            }
+            pendingCreates.get(e.getKey()).setId(e.getValue());
+        }
+
+        // 3) Plan child rows + link updates in original film order,
+        //    consulting/updating the in-memory existence caches.
+        List<Object[]> fieldSourceRows = new ArrayList<>();
+        List<Object[]> externalIdRows = new ArrayList<>();
+        List<Object[]> moviePersonRows = new ArrayList<>();
+        List<Object[]> movieGenreRows = new ArrayList<>();
+        List<Object[]> movieLanguageRows = new ArrayList<>();
+        List<Object[]> movieVersionRows = new ArrayList<>();
+        boolean insertLanguageTe = false;
+        int updated = 0;
+
+        for (Work work : works) {
+            WikidataFilm film = work.film();
+            long movieId = realIds.getOrDefault(work.movieId(), work.movieId());
+            LinkState state = s.linkStates.get(movieId);
+            boolean changed = false;
+            if (!work.create()) {
+                if (state == null) {
+                    continue; // matched row vanished; mirror linkExisting
+                }
+                if (state.qid == null && film.qid() != null) {
+                    state.qid = film.qid();
+                    state.newQid = film.qid();
+                    changed = true;
+                }
+                if (state.contextBlank) {
+                    state.newContext = buildContextText(film);
+                    state.contextBlank = false;
+                    changed = true;
+                }
+                if (state.aliasesBlank && film.hasVariant()) {
+                    state.newAliases = aliasesText(film);
+                    state.aliasesBlank = false;
+                    changed = true;
+                }
+                if (state.confidence == null
+                        && "te".equals(state.originalLanguage)) {
+                    state.confidence = ORIGINAL_LANGUAGE_CONFIDENCE;
+                    state.newConfidence = ORIGINAL_LANGUAGE_CONFIDENCE;
+                    changed = true;
+                }
+                if (changed) {
+                    state.dirty = true;
+                }
+            }
+            boolean added = planFieldSources(s, movieId, film, fieldSourceRows);
+            added |= planExternalId(s, movieId, SOURCE, film.qid(), externalIdRows);
+            added |= planExternalId(s, movieId, "tmdb",
+                    film.tmdbId() == null ? null : String.valueOf(film.tmdbId()),
+                    externalIdRows);
+            added |= planExternalId(s, movieId, "imdb", film.imdbId(), externalIdRows);
+            added |= planPeople(s, movieId, film.directors(), "director", false,
+                    moviePersonRows);
+            added |= planPeople(s, movieId, film.cast(), "actor", true,
+                    moviePersonRows);
+            added |= planGenres(s, movieId, film, movieGenreRows);
+            if (!s.languageTeExists) {
+                s.languageTeExists = true;
+                insertLanguageTe = true;
+                added = true;
+            }
+            if (s.movieLanguageKeys.add(movieId + "|te|original")) {
+                movieLanguageRows.add(new Object[]{movieId, "te", "original",
+                        true, SOURCE});
+                added = true;
+            }
+            if (s.movieVersionKeys.add(movieId + "|original|te")) {
+                String status = releaseStatus(film);
+                movieVersionRows.add(new Object[]{movieId, "original", "te",
+                        status != null ? status
+                                : (state == null ? null : state.releaseStatus),
+                        sqlDate(state != null && state.releaseDate != null
+                                ? state.releaseDate : parseReleaseDate(film)),
+                        truncate(state != null && state.title != null
+                                ? state.title : film.bestTitle(), 500),
+                        SOURCE});
+                added = true;
+            }
+            if (!work.create() && (changed || added)) {
+                updated++;
+            }
+        }
+
+        // 4) Flush: one batchUpdate per table + link updates.
+        if (insertLanguageTe) {
+            jdbc.update("INSERT INTO language (code, name) VALUES ('te', 'Telugu') "
+                    + "ON CONFLICT (code) DO NOTHING");
+        }
+        batchInsert("INSERT INTO movie_field_source "
+                + "(movie_id, field_name, source, license, source_id) VALUES (?,?,?,?,?) "
+                + "ON CONFLICT (movie_id, field_name, source) DO NOTHING",
+                fieldSourceRows);
+        batchInsert("INSERT INTO movie_external_id (movie_id, source, external_id) "
+                + "VALUES (?,?,?) ON CONFLICT (source, external_id) DO NOTHING",
+                externalIdRows);
+        batchInsert("INSERT INTO movie_person "
+                + "(movie_id, person_id, role, billing_order, source) VALUES (?,?,?,?,?) "
+                + "ON CONFLICT (movie_id, person_id, role) DO NOTHING",
+                moviePersonRows);
+        batchInsert("INSERT INTO movie_genre (movie_id, genre_id, source) "
+                + "VALUES (?,?,?) ON CONFLICT (movie_id, genre_id) DO NOTHING",
+                movieGenreRows);
+        batchInsert("INSERT INTO movie_language "
+                + "(movie_id, language_code, role, is_primary, source) VALUES (?,?,?,?,?) "
+                + "ON CONFLICT (movie_id, language_code, role) DO NOTHING",
+                movieLanguageRows);
+        batchInsert("INSERT INTO movie_version "
+                + "(movie_id, version_type, language_code, release_status, "
+                + "release_date, title, source) VALUES (?,?,?,?,?,?,?) "
+                + "ON CONFLICT (movie_id, version_type, language_code) DO NOTHING",
+                movieVersionRows);
+
+        List<Object[]> linkUpdates = new ArrayList<>();
+        for (Map.Entry<Long, LinkState> e : s.linkStates.entrySet()) {
+            LinkState state = e.getValue();
+            if (state.dirty) {
+                linkUpdates.add(new Object[]{state.newQid, state.newQid,
+                        state.newContext, state.newContext,
+                        state.newAliases, state.newAliases,
+                        state.newConfidence, state.newConfidence, e.getKey()});
+                state.dirty = false;
+                state.newQid = state.newContext = state.newAliases = null;
+                state.newConfidence = null;
+            }
+        }
+        batchInsert("UPDATE movie SET "
+                + "wikidata_qid = CASE WHEN ? IS NOT NULL THEN ? ELSE wikidata_qid END, "
+                + "context_text = CASE WHEN ? IS NOT NULL THEN ? ELSE context_text END, "
+                + "title_aliases = CASE WHEN ? IS NOT NULL THEN ? ELSE title_aliases END, "
+                + "original_language_confidence = CASE WHEN ? IS NOT NULL THEN ? "
+                + "ELSE original_language_confidence END "
+                + "WHERE id = ?", linkUpdates);
+        return updated;
+    }
+
+    private void batchInsert(String sql, List<Object[]> rows) {
+        if (!rows.isEmpty()) {
+            jdbc.batchUpdate(sql, rows);
+        }
+    }
+
+    private static java.sql.Date sqlDate(LocalDate date) {
+        return date == null ? null : java.sql.Date.valueOf(date);
+    }
+
+    private boolean planFieldSources(BulkSession s, long movieId, WikidataFilm film,
+                                     List<Object[]> rows) {
+        Map<String, Boolean> present = new LinkedHashMap<>();
+        present.put("title", film.bestTitle() != null);
+        present.put("titleAliases", film.hasVariant());
+        present.put("director", !film.directors().isEmpty());
+        present.put("cast", !film.cast().isEmpty());
+        present.put("genre", !film.genres().isEmpty());
+        present.put("releaseDate", film.year() != null);
+        present.put("contextText", true);
+        present.put("originalLanguage", true);
+        boolean added = false;
+        for (Map.Entry<String, Boolean> e : present.entrySet()) {
+            if (e.getValue() && s.fieldSources.add(movieId + "|" + e.getKey())) {
+                rows.add(new Object[]{movieId, e.getKey(), SOURCE, LICENSE, film.qid()});
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    private boolean planExternalId(BulkSession s, long movieId, String source,
+                                   String externalId, List<Object[]> rows) {
+        if (isBlank(externalId)) {
+            return false;
+        }
+        String id = truncate(externalId.trim(), 255);
+        if (!s.externalIds.add(source + "|" + id)) {
+            return false;
+        }
+        rows.add(new Object[]{movieId, source, id});
+        return true;
+    }
+
+    private boolean planPeople(BulkSession s, long movieId, List<String> names,
+                               String role, boolean withBillingOrder,
+                               List<Object[]> rows) {
+        boolean added = false;
+        Set<String> seen = new HashSet<>();
+        int billing = 0;
+        for (String raw : names) {
+            if (withBillingOrder && billing >= CAST_CAP) {
+                break;
+            }
+            if (isBlank(raw)) {
+                continue;
+            }
+            billing++;
+            String name = truncate(raw.trim(), 255);
+            String normalized = name.toLowerCase().replaceAll("\\s+", " ");
+            if (!seen.add(normalized)) {
+                continue;
+            }
+            Long personId = s.personByNormalized.get(normalized);
+            if (personId != null
+                    && s.moviePersonKeys.add(movieId + "|" + personId + "|" + role)) {
+                rows.add(new Object[]{movieId, personId, role,
+                        withBillingOrder ? billing : null, SOURCE});
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    private boolean planGenres(BulkSession s, long movieId, WikidataFilm film,
+                               List<Object[]> rows) {
+        boolean added = false;
+        Set<String> seen = new HashSet<>();
+        for (String raw : film.genres()) {
+            if (isBlank(raw) || !seen.add(raw.trim().toLowerCase())) {
+                continue;
+            }
+            String name = truncate(raw.trim(), 100);
+            Long genreId = s.genreByLowerName.get(name.toLowerCase());
+            if (genreId != null
+                    && s.movieGenreKeys.add(movieId + "|" + genreId)) {
+                rows.add(new Object[]{movieId, genreId, SOURCE});
+                added = true;
+            }
+        }
+        return added;
+    }
+
+    /** Insert every person this batch references that the cache lacks. */
+    private void ensurePeople(BulkSession s, List<Work> works) {
+        Map<String, String> missing = new LinkedHashMap<>(); // normalized -> name
+        for (Work work : works) {
+            collectPeople(s, work.film().directors(), false, missing);
+            collectPeople(s, work.film().cast(), true, missing);
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder(
+                "INSERT INTO person (name, normalized_name) VALUES ");
+        boolean first = true;
+        for (Map.Entry<String, String> e : missing.entrySet()) {
+            sql.append(first ? "(?,?)" : ",(?,?)");
+            first = false;
+            args.add(e.getValue());
+            args.add(e.getKey());
+        }
+        sql.append(" RETURNING id, normalized_name");
+        jdbc.query(sql.toString(), (rs, row) -> {
+            s.personByNormalized.putIfAbsent(rs.getString(2), rs.getLong(1));
+            return null;
+        }, args.toArray());
+    }
+
+    private void collectPeople(BulkSession s, List<String> names,
+                               boolean withBillingOrder,
+                               Map<String, String> missing) {
+        int billing = 0;
+        for (String raw : names) {
+            if (withBillingOrder && billing >= CAST_CAP) {
+                break;
+            }
+            if (isBlank(raw)) {
+                continue;
+            }
+            billing++;
+            String name = truncate(raw.trim(), 255);
+            String normalized = name.toLowerCase().replaceAll("\\s+", " ");
+            if (!s.personByNormalized.containsKey(normalized)) {
+                missing.putIfAbsent(normalized, name);
+            }
+        }
+    }
+
+    private void ensureGenres(BulkSession s, List<Work> works) {
+        Map<String, String> missing = new LinkedHashMap<>(); // lower -> name
+        for (Work work : works) {
+            Set<String> seen = new HashSet<>();
+            for (String raw : work.film().genres()) {
+                if (isBlank(raw) || !seen.add(raw.trim().toLowerCase())) {
+                    continue;
+                }
+                String name = truncate(raw.trim(), 100);
+                if (!s.genreByLowerName.containsKey(name.toLowerCase())) {
+                    missing.putIfAbsent(name.toLowerCase(), name);
+                }
+            }
+        }
+        if (missing.isEmpty()) {
+            return;
+        }
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("INSERT INTO genre (name) VALUES ");
+        boolean first = true;
+        for (String name : missing.values()) {
+            sql.append(first ? "(?)" : ",(?)");
+            first = false;
+            args.add(name);
+        }
+        sql.append(" ON CONFLICT (name) DO NOTHING RETURNING id, name");
+        jdbc.query(sql.toString(), (rs, row) -> {
+            s.genreByLowerName.putIfAbsent(rs.getString(2).toLowerCase(), rs.getLong(1));
+            return null;
+        }, args.toArray());
+        // A concurrent insert could have won the conflict; fetch any
+        // genre whose ID we still do not know.
+        List<String> stillMissing = missing.keySet().stream()
+                .filter(k -> !s.genreByLowerName.containsKey(k)).toList();
+        if (!stillMissing.isEmpty()) {
+            String placeholders = String.join(",",
+                    stillMissing.stream().map(k -> "?").toList());
+            jdbc.query("SELECT id, name FROM genre WHERE LOWER(name) IN ("
+                            + placeholders + ")",
+                    (rs, row) -> {
+                        s.genreByLowerName.putIfAbsent(
+                                rs.getString(2).toLowerCase(), rs.getLong(1));
+                        return null;
+                    }, stillMissing.toArray());
+        }
+    }
+
+    /** Multi-row movie insert; returns tempId -> real id. */
+    private Map<Long, Long> insertMovies(Map<Long, Movie> pendingCreates) {
+        Map<Long, Long> realIds = new HashMap<>();
+        if (pendingCreates.isEmpty()) {
+            return realIds;
+        }
+        List<Map.Entry<Long, Movie>> withQid = new ArrayList<>();
+        for (Map.Entry<Long, Movie> e : pendingCreates.entrySet()) {
+            if (e.getValue().getWikidataQid() == null) {
+                realIds.put(e.getKey(), insertMovieSingle(e.getValue()));
+            } else {
+                withQid.add(e);
+            }
+        }
+        if (withQid.isEmpty()) {
+            return realIds;
+        }
+        String columns = "(title, title_aliases, director, movie_cast, genre, "
+                + "language, original_language, original_language_confidence, "
+                + "release_date, release_status, tmdb_id, imdb_id, visibility_tier, "
+                + "catalog_source, catalog_license, wikidata_qid, context_text, "
+                + "quality_score, confidence_score)";
+        String tuple = "(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        List<Object> args = new ArrayList<>();
+        StringBuilder sql = new StringBuilder("INSERT INTO movie ")
+                .append(columns).append(" VALUES ");
+        boolean first = true;
+        for (Map.Entry<Long, Movie> e : withQid) {
+            sql.append(first ? tuple : "," + tuple);
+            first = false;
+            args.addAll(movieArgs(e.getValue()));
+        }
+        sql.append(" RETURNING id, wikidata_qid");
+        Map<String, Long> idByQid = new HashMap<>();
+        jdbc.query(sql.toString(), (rs, row) -> {
+            idByQid.put(rs.getString(2), rs.getLong(1));
+            return null;
+        }, args.toArray());
+        for (Map.Entry<Long, Movie> e : withQid) {
+            Long realId = idByQid.get(e.getValue().getWikidataQid());
+            if (realId == null) {
+                throw new IllegalStateException(
+                        "movie insert returned no id for " + e.getValue().getWikidataQid());
+            }
+            realIds.put(e.getKey(), realId);
+        }
+        return realIds;
+    }
+
+    private long insertMovieSingle(Movie movie) {
+        org.springframework.jdbc.support.KeyHolder keys =
+                new org.springframework.jdbc.support.GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            java.sql.PreparedStatement ps = connection.prepareStatement(
+                    "INSERT INTO movie (title, title_aliases, director, movie_cast, "
+                            + "genre, language, original_language, "
+                            + "original_language_confidence, release_date, "
+                            + "release_status, tmdb_id, imdb_id, visibility_tier, "
+                            + "catalog_source, catalog_license, wikidata_qid, "
+                            + "context_text, quality_score, confidence_score) "
+                            + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    new String[]{"id"});
+            List<Object> args = movieArgs(movie);
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+            return ps;
+        }, keys);
+        return keys.getKey().longValue();
+    }
+
+    private static List<Object> movieArgs(Movie m) {
+        // Truncate to V1 column widths so one over-long credit string
+        // cannot fail a whole 500-film batch. Nulls stay null.
+        List<Object> args = new ArrayList<>();
+        args.add(truncate(m.getTitle(), 255));
+        args.add(m.getTitleAliases());
+        args.add(truncate(m.getDirector(), 255));
+        args.add(truncate(m.getCast(), 1000));
+        args.add(truncate(m.getGenre(), 255));
+        args.add(m.getLanguage());
+        args.add(m.getOriginalLanguage());
+        args.add(m.getOriginalLanguageConfidence());
+        args.add(sqlDate(m.getReleaseDate()));
+        args.add(m.getReleaseStatus());
+        args.add(m.getTmdbId());
+        args.add(m.getImdbId());
+        args.add(m.getVisibilityTier());
+        args.add(m.getCatalogSource());
+        args.add(m.getCatalogLicense());
+        args.add(m.getWikidataQid());
+        args.add(m.getContextText());
+        args.add(m.getQualityScore());
+        args.add(m.getConfidenceScore());
+        return args;
     }
 
     private record SimpleRow(Long id, String title, LocalDate releaseDate, String director,

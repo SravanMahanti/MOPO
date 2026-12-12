@@ -57,6 +57,8 @@ class WikidataCatalogImportServiceTest {
     @Mock private LanguageRepository languageRepository;
     @Mock private MovieLanguageRepository movieLanguageRepository;
     @Mock private MovieVersionRepository movieVersionRepository;
+    @Mock private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Mock private org.springframework.transaction.PlatformTransactionManager transactionManager;
 
     private WikidataCatalogImportService service;
 
@@ -66,7 +68,11 @@ class WikidataCatalogImportServiceTest {
                 movieRepository, lookupRepository, fieldSourceRepository,
                 externalIdRepository, personRepository, moviePersonRepository,
                 genreRepository, movieGenreRepository, languageRepository,
-                movieLanguageRepository, movieVersionRepository);
+                movieLanguageRepository, movieVersionRepository, jdbc,
+                transactionManager);
+        lenient().when(transactionManager.getTransaction(any()))
+                .thenReturn(mock(org.springframework.transaction.TransactionStatus.class));
+        lenient().when(jdbc.queryForList(anyString())).thenReturn(List.of());
         // Normalized-table saves return the entity with a generated id,
         // like JPA; exists-checks/find default to absent (false/empty).
         AtomicLong personIds = new AtomicLong(1000);
@@ -499,5 +505,74 @@ class WikidataCatalogImportServiceTest {
         verify(languageRepository, never()).save(any());
         verify(movieLanguageRepository, never()).save(any());
         verify(movieVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void bulkImportPreloadsOnceAndBatchesWrites() {
+        when(lookupRepository.findAllDedupeRows()).thenReturn(List.of());
+        // RETURNING-id queries: person/genre/movie inserts.
+        lenient().when(jdbc.query(contains("RETURNING id, normalized_name"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    org.springframework.jdbc.core.RowMapper<?> mapper = inv.getArgument(1);
+                    Object[] args = java.util.Arrays.copyOfRange(inv.getArguments(), 2, inv.getArguments().length);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    long id = 5000;
+                    for (int i = 1; i < args.length; i += 2) {
+                        when(rs.getString(2)).thenReturn((String) args[i]);
+                        when(rs.getLong(1)).thenReturn(++id);
+                        mapper.mapRow(rs, 0);
+                    }
+                    return List.of();
+                });
+        lenient().when(jdbc.query(contains("RETURNING id, name"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    org.springframework.jdbc.core.RowMapper<?> mapper = inv.getArgument(1);
+                    Object[] args = java.util.Arrays.copyOfRange(inv.getArguments(), 2, inv.getArguments().length);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    long id = 6000;
+                    for (Object arg : args) {
+                        when(rs.getString(2)).thenReturn((String) arg);
+                        when(rs.getLong(1)).thenReturn(++id);
+                        mapper.mapRow(rs, 0);
+                    }
+                    return List.of();
+                });
+        lenient().when(jdbc.query(contains("RETURNING id, wikidata_qid"),
+                any(org.springframework.jdbc.core.RowMapper.class), any(Object[].class)))
+                .thenAnswer(inv -> {
+                    org.springframework.jdbc.core.RowMapper<?> mapper = inv.getArgument(1);
+                    Object[] args = java.util.Arrays.copyOfRange(inv.getArguments(), 2, inv.getArguments().length);
+                    java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                    long id = 7000;
+                    // wikidata_qid is arg index 15 of each 19-arg movie tuple.
+                    for (int i = 15; i < args.length; i += 19) {
+                        when(rs.getString(2)).thenReturn((String) args[i]);
+                        when(rs.getLong(1)).thenReturn(++id);
+                        mapper.mapRow(rs, 0);
+                    }
+                    return List.of();
+                });
+
+        List<WikidataFilm> films = List.of(
+                film("Q14", "Old Classic", "పాతది", List.of(), 1962,
+                        List.of("Some Director"), List.of("First Actor"), 4242, "tt0056000"),
+                film("Q15", "Another Classic", "మరొకటి", List.of(), 1970,
+                        List.of("Some Director"), List.of("First Actor"), null, null));
+        java.util.List<Integer> progress = new java.util.ArrayList<>();
+        ImportResult r = service.importFilmsBulk(films,
+                (processed, partial) -> progress.add(processed));
+
+        assertEquals(2, r.totalFilms());
+        assertEquals(2, r.createdContextOnly());
+        assertEquals(List.of(2), progress);
+        // Catalog preload happens once for the whole run, not per chunk.
+        verify(lookupRepository, times(1)).findAllDedupeRows();
+        // Child rows go through batchUpdate, never per-row repository saves.
+        verify(jdbc, atLeast(4)).batchUpdate(anyString(), anyList());
+        verify(movieRepository, never()).save(any());
+        verify(personRepository, never()).save(any());
+        verify(externalIdRepository, never()).save(any());
     }
 }

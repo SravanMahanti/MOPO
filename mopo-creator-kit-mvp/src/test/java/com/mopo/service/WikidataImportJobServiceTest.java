@@ -61,12 +61,16 @@ class WikidataImportJobServiceTest {
     }
 
     @Test
-    void startRunsChunksAndAggregatesReport() throws Exception {
-        // 120 films = 3 chunks of 50/50/20.
-        when(importService.importFilms(anyList(), eq(false)))
+    void startRunsBulkAndReportsProgress() throws Exception {
+        // Bulk path reports progress per batch; simulate two callbacks.
+        when(importService.importFilmsBulk(anyList(), any()))
                 .thenAnswer(inv -> {
-                    List<?> chunk = inv.getArgument(0);
-                    return result(chunk.size(), chunk.size());
+                    List<?> all = inv.getArgument(0);
+                    WikidataCatalogImportService.ProgressListener progress =
+                            inv.getArgument(1);
+                    progress.onProgress(60, result(60, 60));
+                    progress.onProgress(all.size(), result(all.size(), all.size()));
+                    return result(all.size(), all.size());
                 });
         var jobs = new WikidataImportJobService(importService,
                 Executors.newSingleThreadExecutor());
@@ -82,13 +86,13 @@ class WikidataImportJobServiceTest {
         assertEquals(120, done.report().totalFilms());
         assertEquals(120, done.report().createdContextOnly());
         assertNull(done.error());
-        verify(importService, times(3)).importFilms(anyList(), eq(false));
+        verify(importService, times(1)).importFilmsBulk(anyList(), any());
     }
 
     @Test
     void secondStartWhileRunningIsRejected() throws Exception {
         CountDownLatch release = new CountDownLatch(1);
-        when(importService.importFilms(anyList(), eq(false)))
+        when(importService.importFilmsBulk(anyList(), any()))
                 .thenAnswer(inv -> {
                     release.await(10, TimeUnit.SECONDS);
                     return result(1, 1);
@@ -110,7 +114,7 @@ class WikidataImportJobServiceTest {
 
     @Test
     void failureSurfacesInJobView() throws Exception {
-        when(importService.importFilms(anyList(), eq(false)))
+        when(importService.importFilmsBulk(anyList(), any()))
                 .thenThrow(new IllegalStateException("db down"));
         var jobs = new WikidataImportJobService(importService,
                 Executors.newSingleThreadExecutor());
@@ -128,7 +132,7 @@ class WikidataImportJobServiceTest {
         // not wait for fetch/parse/import. Block the fetcher and
         // assert start() still returns with a RUNNING job.
         CountDownLatch release = new CountDownLatch(1);
-        when(importService.importFilms(anyList(), eq(false)))
+        when(importService.importFilmsBulk(anyList(), any()))
                 .thenAnswer(inv -> result(((List<?>) inv.getArgument(0)).size(), 1));
         var jobs = new WikidataImportJobService(importService,
                 Executors.newSingleThreadExecutor(),
