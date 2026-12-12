@@ -40,7 +40,7 @@ class MoodJourneyServiceTest {
         catalogContext = mock(CatalogContextService.class);
         service = new MoodJourneyService(aiProvider, journeyRepo, catalogContext, new ObjectMapper());
         when(journeyRepo.save(any(MoodJourney.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(catalogContext.retrieveCandidatesForMood(anyString(), anyList(), anyInt()))
+        when(catalogContext.retrieveCandidatesForMood(anyString(), anyList(), anyInt(), any()))
                 .thenReturn(candidates);
         // AI unavailable by default; tests opt in.
         when(aiProvider.sendMessageCheap(anyString(), anyString())).thenReturn(Optional.empty());

@@ -83,6 +83,32 @@ public class CatalogContextService {
     private static final Set<String> AI_SAFE_LICENSE_MARKERS =
             Set.of("cc0", "public domain", "user", "mopo");
 
+    /** MOPO is Telugu-first: mood/recommendation retrieval defaults to Telugu. */
+    static final String DEFAULT_LANGUAGE = "te";
+    /** Below this many language-filtered candidates, retrieval relaxes the filter. */
+    static final int MIN_LANGUAGE_POOL = 5;
+
+    private static final Map<String, String> LANGUAGE_CODES = Map.of(
+            "telugu", "te", "hindi", "hi", "english", "en",
+            "tamil", "ta", "kannada", "kn", "malayalam", "ml");
+
+    /**
+     * Stated language preference (name or ISO code) to catalog
+     * {@code original_language} code. No/unknown preference defaults to
+     * Telugu — the Dec 11, 2026 bug was mood journeys returning English seed
+     * films because no language filter existed at all.
+     */
+    static String languageCode(String languagePreference) {
+        if (languagePreference == null || languagePreference.isBlank()) {
+            return DEFAULT_LANGUAGE;
+        }
+        String key = languagePreference.trim().toLowerCase(Locale.ROOT);
+        if (LANGUAGE_CODES.containsValue(key)) {
+            return key;
+        }
+        return LANGUAGE_CODES.getOrDefault(key, DEFAULT_LANGUAGE);
+    }
+
     private final CatalogContextRepository catalogContextRepository;
     private final MovieRepository movieRepository;
     private final FanFavoriteRepository fanFavoriteRepository;
@@ -164,15 +190,35 @@ public class CatalogContextService {
      * present yet.
      */
     public List<Candidate> retrieveCandidates(List<String> genreKeywords, int limit) {
+        return retrieveCandidates(genreKeywords, limit, DEFAULT_LANGUAGE);
+    }
+
+    /**
+     * As above, restricted to one {@code original_language} (null = no
+     * restriction). When the language-filtered pool is too small to build a
+     * journey from (&lt; {@link #MIN_LANGUAGE_POOL}), the filter is relaxed and
+     * unfiltered candidates are merged in AFTER the language matches, so a
+     * thin language catalog degrades gracefully instead of returning nothing.
+     */
+    public List<Candidate> retrieveCandidates(List<String> genreKeywords, int limit, String language) {
         Map<Long, Candidate> byId = new LinkedHashMap<>();
+        collectGenreCandidates(byId, genreKeywords, limit, language);
+        if (language != null && byId.size() < MIN_LANGUAGE_POOL) {
+            collectGenreCandidates(byId, genreKeywords, limit, null);
+        }
+        return new ArrayList<>(byId.values());
+    }
+
+    private void collectGenreCandidates(Map<Long, Candidate> byId, List<String> genreKeywords,
+                                        int limit, String language) {
         if (genreKeywords != null) {
             for (String keyword : genreKeywords) {
                 if (byId.size() >= limit) {
                     break;
                 }
                 for (Candidate c : queryCandidates(
-                        () -> catalogContextRepository.findDisplayCandidatesByGenre(keyword, limit),
-                        () -> legacyGenreCandidates(keyword))) {
+                        () -> catalogContextRepository.findDisplayCandidatesByGenre(keyword, language, limit),
+                        () -> legacyGenreCandidates(keyword, language))) {
                     byId.putIfAbsent(c.movieId(), c);
                     if (byId.size() >= limit) {
                         break;
@@ -183,15 +229,14 @@ public class CatalogContextService {
         if (byId.size() < limit) {
             // Backfill with top display-tier titles so a journey can always be built.
             for (Candidate c : queryCandidates(
-                    () -> catalogContextRepository.findTopDisplayCandidates(limit),
-                    this::legacyTopCandidates)) {
+                    () -> catalogContextRepository.findTopDisplayCandidates(language, limit),
+                    () -> legacyTopCandidates(language))) {
                 byId.putIfAbsent(c.movieId(), c);
                 if (byId.size() >= limit) {
                     break;
                 }
             }
         }
-        return new ArrayList<>(byId.values());
     }
 
     /**
@@ -305,7 +350,7 @@ public class CatalogContextService {
         if (queryText == null || queryText.isBlank() || limit <= 0) {
             return List.of();
         }
-        List<Candidate> vectorResults = vectorRetrieve(queryText, displayOnly, limit);
+        List<Candidate> vectorResults = vectorRetrieve(queryText, displayOnly, limit, null);
         if (!vectorResults.isEmpty()) {
             return vectorResults;
         }
@@ -331,12 +376,35 @@ public class CatalogContextService {
      * degrades to its heuristic.
      */
     public List<Candidate> retrieveCandidatesForMood(String moodText, List<String> genreKeywords, int limit) {
+        return retrieveCandidatesForMood(moodText, genreKeywords, limit, null);
+    }
+
+    /**
+     * Mood candidates in the user's language: explicit preference honored,
+     * no preference defaults to Telugu (MOPO is Telugu-first). Vector and
+     * genre retrieval are both language-filtered; the filter relaxes only
+     * when the filtered pool is too small (see
+     * {@link #retrieveCandidates(List, int, String)}).
+     */
+    public List<Candidate> retrieveCandidatesForMood(String moodText, List<String> genreKeywords,
+                                                     int limit, String languagePreference) {
+        String language = languageCode(languagePreference);
         Map<Long, Candidate> byId = new LinkedHashMap<>();
-        for (Candidate c : vectorRetrieve(moodText, true, limit)) {
+        for (Candidate c : vectorRetrieve(moodText, true, limit, language)) {
             byId.putIfAbsent(c.movieId(), c);
         }
         if (byId.size() < limit) {
-            for (Candidate c : retrieveCandidates(genreKeywords, limit)) {
+            for (Candidate c : retrieveCandidates(genreKeywords, limit, language)) {
+                byId.putIfAbsent(c.movieId(), c);
+                if (byId.size() >= limit) {
+                    break;
+                }
+            }
+        }
+        if (byId.size() < MIN_LANGUAGE_POOL) {
+            // Vector pool was language-thin and genre relax already applied;
+            // last resort: unfiltered vector matches after language matches.
+            for (Candidate c : vectorRetrieve(moodText, true, limit, null)) {
                 byId.putIfAbsent(c.movieId(), c);
                 if (byId.size() >= limit) {
                     break;
@@ -347,7 +415,7 @@ public class CatalogContextService {
     }
 
     /** Pure vector path; empty on any unavailability/failure. Never throws. */
-    private List<Candidate> vectorRetrieve(String queryText, boolean displayOnly, int limit) {
+    private List<Candidate> vectorRetrieve(String queryText, boolean displayOnly, int limit, String language) {
         try {
             if (queryText == null || queryText.isBlank() || !embeddingProvider.isAvailable()) {
                 return List.of();
@@ -358,7 +426,7 @@ public class CatalogContextService {
             }
             String literal = toVectorLiteral(queryVector.get());
             List<Object[]> rows = displayOnly
-                    ? catalogContextRepository.findSimilarDisplayTier(literal, embeddingProvider.model(), limit)
+                    ? catalogContextRepository.findSimilarDisplayTier(literal, embeddingProvider.model(), language, limit)
                     : catalogContextRepository.findSimilarAllVisibleTiers(literal, embeddingProvider.model(), limit);
             List<Candidate> candidates = new ArrayList<>();
             for (Object[] row : rows) {
@@ -541,16 +609,18 @@ public class CatalogContextService {
 
     // Legacy fallbacks (pre-catalog-columns environments): title/year only,
     // never description/rating/director/cast/genre values.
-    private List<Candidate> legacyGenreCandidates(String genreKeyword) {
+    private List<Candidate> legacyGenreCandidates(String genreKeyword, String language) {
         return movieRepository.findByGenreContainingIgnoreCase(genreKeyword).stream()
+                .filter(m -> language == null || language.equals(m.getOriginalLanguage()))
                 .limit(50)
                 .map(m -> new Candidate(m.getId(), m.getTitle(),
                         m.getReleaseDate() != null ? m.getReleaseDate().getYear() : null, ""))
                 .toList();
     }
 
-    private List<Candidate> legacyTopCandidates() {
+    private List<Candidate> legacyTopCandidates(String language) {
         return movieRepository.findAllByPopularity().stream()
+                .filter(m -> language == null || language.equals(m.getOriginalLanguage()))
                 .limit(50)
                 .map(m -> new Candidate(m.getId(), m.getTitle(),
                         m.getReleaseDate() != null ? m.getReleaseDate().getYear() : null, ""))

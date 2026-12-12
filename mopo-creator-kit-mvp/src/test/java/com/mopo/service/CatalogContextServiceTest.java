@@ -137,14 +137,14 @@ class CatalogContextServiceTest {
     void vectorRetrievalDisplayOnlyUsesDisplayTierQuery() {
         when(embeddingProvider.isAvailable()).thenReturn(true);
         when(embeddingProvider.embed(anyString())).thenReturn(Optional.of(new float[]{0.1f, 0.2f, 0.3f}));
-        when(catalogRepo.findSimilarDisplayTier(anyString(), eq("test-embed-model"), eq(5)))
+        when(catalogRepo.findSimilarDisplayTier(anyString(), eq("test-embed-model"), isNull(), eq(5)))
                 .thenReturn(List.<Object[]>of(candidateRow(10, "Comedy One", 2021, "CC0 context", "CC0")));
 
         List<CatalogContextService.Candidate> results = service.retrieveSimilar("feel happy", true, 5);
 
         assertEquals(1, results.size());
         assertEquals("Comedy One", results.get(0).title());
-        verify(catalogRepo).findSimilarDisplayTier(anyString(), eq("test-embed-model"), eq(5));
+        verify(catalogRepo).findSimilarDisplayTier(anyString(), eq("test-embed-model"), isNull(), eq(5));
         verify(catalogRepo, never()).findSimilarAllVisibleTiers(anyString(), anyString(), anyInt());
     }
 
@@ -159,7 +159,7 @@ class CatalogContextServiceTest {
 
         assertEquals(1, results.size());
         verify(catalogRepo).findSimilarAllVisibleTiers(anyString(), eq("test-embed-model"), eq(5));
-        verify(catalogRepo, never()).findSimilarDisplayTier(anyString(), anyString(), anyInt());
+        verify(catalogRepo, never()).findSimilarDisplayTier(anyString(), anyString(), any(), anyInt());
     }
 
     @Test
@@ -180,7 +180,7 @@ class CatalogContextServiceTest {
         // e.g. pgvector extension/column absent in this environment.
         when(embeddingProvider.isAvailable()).thenReturn(true);
         when(embeddingProvider.embed(anyString())).thenReturn(Optional.of(new float[]{0.1f, 0.2f, 0.3f}));
-        when(catalogRepo.findSimilarDisplayTier(anyString(), anyString(), anyInt()))
+        when(catalogRepo.findSimilarDisplayTier(anyString(), anyString(), any(), anyInt()))
                 .thenThrow(new RuntimeException("type \"vector\" does not exist"));
         when(catalogRepo.searchContextByKeyword("happy", "display", 5))
                 .thenReturn(List.<Object[]>of(candidateRow(12, "Happy Days", 2007, "", "CC0")));
@@ -292,5 +292,105 @@ class CatalogContextServiceTest {
         assertEquals(1, report.embedded());
         verify(catalogRepo).upsertEmbeddingTextOnly(eq(9L), anyString(), anyString(),
                 anyInt(), anyString(), anyString());
+    }
+
+    // ─── Telugu-first mood retrieval (Dec 11, 2026 English-movies bug) ───
+
+    @Test
+    void languageCodeDefaultsToTeluguAndHonorsExplicitPreference() {
+        assertEquals("te", CatalogContextService.languageCode(null));
+        assertEquals("te", CatalogContextService.languageCode(""));
+        assertEquals("te", CatalogContextService.languageCode("telugu"));
+        assertEquals("te", CatalogContextService.languageCode("te"));
+        assertEquals("hi", CatalogContextService.languageCode("Hindi"));
+        assertEquals("en", CatalogContextService.languageCode("english"));
+        assertEquals("te", CatalogContextService.languageCode("klingon"));
+    }
+
+    @Test
+    void moodRetrievalDefaultsToTeluguFilter() {
+        when(catalogRepo.findDisplayCandidatesByGenre("comedy", "te", 15))
+                .thenReturn(List.<Object[]>of(
+                        candidateRow(1, "Telugu Comedy 1", 2020, "", "CC0"),
+                        candidateRow(2, "Telugu Comedy 2", 2021, "", "CC0"),
+                        candidateRow(3, "Telugu Comedy 3", 2022, "", "CC0"),
+                        candidateRow(4, "Telugu Comedy 4", 2023, "", "CC0"),
+                        candidateRow(5, "Telugu Comedy 5", 2024, "", "CC0")));
+        when(catalogRepo.findTopDisplayCandidates("te", 15)).thenReturn(List.of());
+
+        List<CatalogContextService.Candidate> results =
+                service.retrieveCandidatesForMood("feel happy", List.of("comedy"), 15, null);
+
+        assertEquals(5, results.size());
+        verify(catalogRepo).findDisplayCandidatesByGenre("comedy", "te", 15);
+        // Pool met the minimum: filter must NOT relax to unfiltered.
+        verify(catalogRepo, never()).findDisplayCandidatesByGenre(eq("comedy"), isNull(), anyInt());
+        verify(catalogRepo, never()).findTopDisplayCandidates(isNull(), anyInt());
+    }
+
+    @Test
+    void moodRetrievalHonorsExplicitLanguagePreference() {
+        when(catalogRepo.findDisplayCandidatesByGenre("comedy", "hi", 15))
+                .thenReturn(List.<Object[]>of(
+                        candidateRow(1, "Hindi Comedy 1", 2020, "", "CC0"),
+                        candidateRow(2, "Hindi Comedy 2", 2021, "", "CC0"),
+                        candidateRow(3, "Hindi Comedy 3", 2022, "", "CC0"),
+                        candidateRow(4, "Hindi Comedy 4", 2023, "", "CC0"),
+                        candidateRow(5, "Hindi Comedy 5", 2024, "", "CC0")));
+        when(catalogRepo.findTopDisplayCandidates("hi", 15)).thenReturn(List.of());
+
+        List<CatalogContextService.Candidate> results =
+                service.retrieveCandidatesForMood("feel happy", List.of("comedy"), 15, "hindi");
+
+        assertEquals(5, results.size());
+        verify(catalogRepo).findDisplayCandidatesByGenre("comedy", "hi", 15);
+        verify(catalogRepo, never()).findDisplayCandidatesByGenre(eq("comedy"), eq("te"), anyInt());
+    }
+
+    @Test
+    void moodRetrievalRelaxesFilterWhenLanguagePoolTooSmall() {
+        // Only 2 Telugu candidates: unfiltered candidates merge in AFTER them.
+        when(catalogRepo.findDisplayCandidatesByGenre("comedy", "te", 15))
+                .thenReturn(List.<Object[]>of(
+                        candidateRow(1, "Telugu Comedy 1", 2020, "", "CC0"),
+                        candidateRow(2, "Telugu Comedy 2", 2021, "", "CC0")));
+        when(catalogRepo.findTopDisplayCandidates("te", 15)).thenReturn(List.of());
+        when(catalogRepo.findDisplayCandidatesByGenre(eq("comedy"), isNull(), eq(15)))
+                .thenReturn(List.<Object[]>of(
+                        candidateRow(3, "Other Comedy 1", 2019, "", "CC0"),
+                        candidateRow(4, "Other Comedy 2", 2018, "", "CC0"),
+                        candidateRow(5, "Other Comedy 3", 2017, "", "CC0"),
+                        candidateRow(6, "Other Comedy 4", 2016, "", "CC0")));
+        when(catalogRepo.findTopDisplayCandidates(isNull(), eq(15))).thenReturn(List.of());
+
+        List<CatalogContextService.Candidate> results =
+                service.retrieveCandidatesForMood("feel happy", List.of("comedy"), 15, null);
+
+        assertEquals(6, results.size());
+        assertEquals("Telugu Comedy 1", results.get(0).title());
+        assertEquals("Telugu Comedy 2", results.get(1).title());
+        verify(catalogRepo).findDisplayCandidatesByGenre(eq("comedy"), isNull(), eq(15));
+    }
+
+    @Test
+    void moodVectorRetrievalIsLanguageFiltered() {
+        when(embeddingProvider.isAvailable()).thenReturn(true);
+        when(embeddingProvider.embed(anyString())).thenReturn(Optional.of(new float[]{0.1f, 0.2f, 0.3f}));
+        when(catalogRepo.findSimilarDisplayTier(anyString(), eq("test-embed-model"), eq("te"), eq(15)))
+                .thenReturn(List.<Object[]>of(
+                        candidateRow(1, "Telugu One", 2020, "CC0 context", "CC0"),
+                        candidateRow(2, "Telugu Two", 2021, "CC0 context", "CC0"),
+                        candidateRow(3, "Telugu Three", 2022, "CC0 context", "CC0"),
+                        candidateRow(4, "Telugu Four", 2023, "CC0 context", "CC0"),
+                        candidateRow(5, "Telugu Five", 2024, "CC0 context", "CC0")));
+        when(catalogRepo.findDisplayCandidatesByGenre(anyString(), eq("te"), anyInt()))
+                .thenReturn(List.of());
+        when(catalogRepo.findTopDisplayCandidates(eq("te"), anyInt())).thenReturn(List.of());
+
+        List<CatalogContextService.Candidate> results =
+                service.retrieveCandidatesForMood("feel happy", List.of("comedy"), 15, null);
+
+        assertEquals(5, results.size());
+        verify(catalogRepo).findSimilarDisplayTier(anyString(), eq("test-embed-model"), eq("te"), eq(15));
     }
 }

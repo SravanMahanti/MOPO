@@ -26,7 +26,8 @@ import java.util.List;
  * </ul>
  * TMDB-sourced columns (description/overview, tagline, poster_url, tmdb_rating,
  * popularity, director, cast, genre) are NEVER selected for prompt use. The one
- * exception is {@code genre} appearing in a WHERE clause of the candidate
+ * exception is {@code genre} / {@code original_language} appearing in WHERE
+ * clauses and {@code popularity} / {@code release_date} in ORDER BY of the candidate
  * retrieval below: it is an internal retrieval filter only (like a search
  * index), its values are never sent to a model. Genre facts reach a prompt
  * only when they are part of the CC0 {@code context_text} or derived from the
@@ -58,10 +59,13 @@ public interface CatalogContextRepository extends Repository<Movie, Long> {
             FROM movie
             WHERE (visibility_tier IS NULL OR visibility_tier = 'display')
               AND LOWER(genre) LIKE LOWER(CONCAT('%', :genreKeyword, '%'))
-            ORDER BY quality_score DESC NULLS LAST, id ASC
+              AND (:language IS NULL OR original_language = :language)
+            ORDER BY quality_score DESC NULLS LAST, popularity DESC NULLS LAST,
+                     release_date DESC NULLS LAST, id ASC
             LIMIT :limit
             """, nativeQuery = true)
     List<Object[]> findDisplayCandidatesByGenre(@Param("genreKeyword") String genreKeyword,
+                                                @Param("language") String language,
                                                 @Param("limit") int limit);
 
     /**
@@ -76,7 +80,8 @@ public interface CatalogContextRepository extends Repository<Movie, Long> {
               AND (LOWER(title) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(COALESCE(title_aliases, '')) LIKE LOWER(CONCAT('%', :keyword, '%'))
                    OR LOWER(COALESCE(context_text, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
-            ORDER BY quality_score DESC NULLS LAST, id ASC
+            ORDER BY quality_score DESC NULLS LAST, popularity DESC NULLS LAST,
+                     release_date DESC NULLS LAST, id ASC
             LIMIT :limit
             """, nativeQuery = true)
     List<Object[]> searchContextByKeyword(@Param("keyword") String keyword,
@@ -88,10 +93,13 @@ public interface CatalogContextRepository extends Repository<Movie, Long> {
             SELECT id, title, release_date, context_text, catalog_license
             FROM movie
             WHERE (visibility_tier IS NULL OR visibility_tier = 'display')
-            ORDER BY quality_score DESC NULLS LAST, id ASC
+              AND (:language IS NULL OR original_language = :language)
+            ORDER BY quality_score DESC NULLS LAST, popularity DESC NULLS LAST,
+                     release_date DESC NULLS LAST, id ASC
             LIMIT :limit
             """, nativeQuery = true)
-    List<Object[]> findTopDisplayCandidates(@Param("limit") int limit);
+    List<Object[]> findTopDisplayCandidates(@Param("language") String language,
+                                            @Param("limit") int limit);
 
     // ─── pgvector retrieval (V46) ───
     // Cosine distance (<=>) over embeddings of context_text ONLY. These fail
@@ -107,11 +115,13 @@ public interface CatalogContextRepository extends Repository<Movie, Long> {
             JOIN movie_embedding e ON e.movie_id = m.id AND e.model = :model
             WHERE e.embedding_vector IS NOT NULL
               AND (m.visibility_tier IS NULL OR m.visibility_tier = 'display')
+              AND (:language IS NULL OR m.original_language = :language)
             ORDER BY e.embedding_vector <=> CAST(:queryVector AS vector)
             LIMIT :limit
             """, nativeQuery = true)
     List<Object[]> findSimilarDisplayTier(@Param("queryVector") String queryVector,
                                           @Param("model") String model,
+                                          @Param("language") String language,
                                           @Param("limit") int limit);
 
     /** Vector similarity, display + context_only (never hidden) — factual/spoiler grounding. */

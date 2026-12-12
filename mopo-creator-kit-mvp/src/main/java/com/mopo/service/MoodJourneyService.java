@@ -355,7 +355,11 @@ public class MoodJourneyService {
         List<String> genres = genresForIntent(intent);
         // Vector query uses the structured intent, never the raw story.
         String vectorQuery = intent.summary().replace(':', ' ').replace(',', ' ');
-        return catalogContextService.retrieveCandidatesForMood(vectorQuery, genres, CANDIDATE_LIMIT);
+        // Language preference drives retrieval (Telugu-first default inside);
+        // before Dec 11, 2026 it was parsed but never used, so journeys
+        // came back with English seed films.
+        return catalogContextService.retrieveCandidatesForMood(
+                vectorQuery, genres, CANDIDATE_LIMIT, intent.languagePreference());
     }
 
     static List<String> genresForIntent(MoodIntent intent) {
@@ -440,7 +444,8 @@ public class MoodJourneyService {
                 User's current mood: %s
                 They want to feel: %s
                 Avoid these themes: %s
-                Preferences (only if stated): language=%s, era=%s, maxDurationMinutes=%s
+                Language (hard constraint): %s — every film you pick must be in this language; the candidate list is already filtered for it, do not substitute films in another language.
+                Preferences (only if stated): era=%s, maxDurationMinutes=%s
 
                 Candidate films (choose 3-5 of these, by movieId, in journey order):
                 %s
@@ -448,7 +453,8 @@ public class MoodJourneyService {
                 intent.currentMood(), intent.desiredFeeling(),
                 intent.avoidThemes() == null || intent.avoidThemes().isEmpty()
                         ? "none" : String.join(", ", intent.avoidThemes()),
-                intent.languagePreference(), intent.eraPreference(), intent.maxDurationMinutes(),
+                intent.languagePreference() != null ? intent.languagePreference() : "telugu",
+                intent.eraPreference(), intent.maxDurationMinutes(),
                 candidateList.toString().trim());
 
         return aiProviderService.sendMessageCheap(systemPrompt, userMessage);
