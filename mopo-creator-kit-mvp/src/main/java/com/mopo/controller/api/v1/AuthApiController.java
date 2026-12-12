@@ -23,7 +23,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -48,7 +47,9 @@ public class AuthApiController {
     private static final Logger log = LoggerFactory.getLogger(AuthApiController.class);
     private static final String GOOGLE_TOKENINFO_BASE = "https://oauth2.googleapis.com/tokeninfo";
 
-    /** Phase 1 single auth transport: HttpOnly SameSite=Lax cookies. No Bearer tokens. */
+    /** Phase 1 single auth transport: HttpOnly SameSite=None; Secure cookies
+     * (frontend and API are cross-site: Vercel -> Render, so Lax cookies
+     * would never be sent). No Bearer tokens. */
     public static final String ACCESS_COOKIE = "mopo_token";
     public static final String REFRESH_COOKIE = "mopo_refresh";
     /** Refresh cookie is only sent to the auth endpoints that need it, not every API call. */
@@ -99,7 +100,7 @@ public class AuthApiController {
 
     /**
      * Issue a fresh access + refresh pair for an already-authenticated user.
-     * Tokens travel ONLY in HttpOnly SameSite=Lax cookies — the JSON body carries
+     * Tokens travel ONLY in HttpOnly SameSite=None; Secure cookies (cross-site frontend) — the JSON body carries
      * no tokens (expiresIn + user only), so JS/XSS can never read them. The refresh
      * token is also recorded server-side (by jti) so logout/rotation can revoke it.
      * Works for Google users too: no password is involved.
@@ -119,8 +120,8 @@ public class AuthApiController {
     private ResponseCookie accessCookie(String token) {
         return ResponseCookie.from(ACCESS_COOKIE, token)
                 .httpOnly(true)
-                .secure(isProd())
-                .sameSite("Lax")
+                .secure(true)
+                .sameSite("None")
                 .path("/")
                 .maxAge(jwtExpirationMs / 1000)
                 .build();
@@ -129,8 +130,8 @@ public class AuthApiController {
     private ResponseCookie refreshCookie(String token) {
         return ResponseCookie.from(REFRESH_COOKIE, token)
                 .httpOnly(true)
-                .secure(isProd())
-                .sameSite("Lax")
+                .secure(true)
+                .sameSite("None")
                 .path(REFRESH_COOKIE_PATH)
                 .maxAge(refreshExpirationMs / 1000)
                 .build();
@@ -139,17 +140,15 @@ public class AuthApiController {
     private ResponseCookie clearCookie(String name, String path) {
         return ResponseCookie.from(name, "")
                 .httpOnly(true)
-                .secure(isProd())
-                .sameSite("Lax")
+                .secure(true)
+                .sameSite("None")
                 .path(path)
                 .maxAge(0)
                 .build();
     }
 
-    /** Cookies are Secure only in prod — local dev runs over plain http://localhost. */
-    private boolean isProd() {
-        return environment.acceptsProfiles(Profiles.of("prod"));
-    }
+    // Cookies are always Secure: SameSite=None requires it, and browsers
+    // treat http://localhost as a secure context for local dev.
 
     @PostMapping("/login")
     @Operation(summary = "Authenticate user and return JWT tokens")

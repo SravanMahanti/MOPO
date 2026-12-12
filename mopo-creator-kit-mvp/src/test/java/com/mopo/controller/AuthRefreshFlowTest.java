@@ -131,11 +131,11 @@ class AuthRefreshFlowTest {
 
         List<String> setCookie = result.getResponse().getHeaders("Set-Cookie");
         assertTrue(setCookie.stream().anyMatch(h ->
-                h.startsWith("mopo_token=") && h.contains("HttpOnly") && h.contains("SameSite=Lax")),
-                "access cookie must be HttpOnly + SameSite=Lax: " + setCookie);
+                h.startsWith("mopo_token=") && h.contains("HttpOnly") && h.contains("SameSite=None") && h.contains("Secure")),
+                "access cookie must be HttpOnly + SameSite=None + Secure (cross-site frontend): " + setCookie);
         assertTrue(setCookie.stream().anyMatch(h ->
-                h.startsWith("mopo_refresh=") && h.contains("HttpOnly") && h.contains("SameSite=Lax")),
-                "refresh cookie must be HttpOnly + SameSite=Lax: " + setCookie);
+                h.startsWith("mopo_refresh=") && h.contains("HttpOnly") && h.contains("SameSite=None") && h.contains("Secure")),
+                "refresh cookie must be HttpOnly + SameSite=None + Secure (cross-site frontend): " + setCookie);
         assertEquals(1, refreshTokenRepository.count(), "login must record the refresh token server-side");
     }
 

@@ -22,6 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -140,9 +143,18 @@ class ApiSecurityRulesTest {
 
     @Test
     void csrfEndpointIssuesToken() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/csrf"))
+        var result = mockMvc.perform(get("/api/v1/auth/csrf"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.csrfToken").exists())
-                .andExpect(cookie().exists("XSRF-TOKEN"));
+                .andExpect(cookie().exists("XSRF-TOKEN"))
+                .andReturn();
+        // Cross-site frontend (Vercel -> Render): without SameSite=None +
+        // Secure the browser never sends this cookie on POSTs and every
+        // sign-in 403s. (Assert on the cookie object: MockMvc's Set-Cookie
+        // header does not serialize cookie attributes.)
+        Cookie xsrf = result.getResponse().getCookie("XSRF-TOKEN");
+        assertNotNull(xsrf);
+        assertEquals("None", xsrf.getAttribute("SameSite"));
+        assertTrue(xsrf.getSecure());
     }
 }

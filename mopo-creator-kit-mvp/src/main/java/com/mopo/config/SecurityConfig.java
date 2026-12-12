@@ -69,8 +69,12 @@ public class SecurityConfig {
             // token from /auth/csrf), which 403'd every signed-in mutation
             // (watchlist, favorite, review, lists, campaign enter) in the
             // browser. With the plain handler the cookie value is valid.
+            // SameSite=None + Secure is required: the frontend
+            // (mopo-mu.vercel.app) and this API (onrender.com) are cross-site,
+            // so a default/Lax cookie is never sent on cross-site POSTs and
+            // every sign-in 403'd. The CSRF token check itself stays enforced.
             .csrf(csrf -> csrf
-                    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                    .csrfTokenRepository(csrfTokenRepository())
                     .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
@@ -188,6 +192,13 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    /** XSRF-TOKEN cookie must travel cross-site (Vercel frontend -> Render API). */
+    private CookieCsrfTokenRepository csrfTokenRepository() {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> cookie.sameSite("None").secure(true));
+        return repository;
     }
 
     @Bean
