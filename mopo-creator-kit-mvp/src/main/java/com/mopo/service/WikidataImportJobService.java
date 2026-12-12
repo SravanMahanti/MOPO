@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mopo.dto.WikidataFilm;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -105,6 +106,11 @@ public class WikidataImportJobService {
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final AtomicReference<Job> running = new AtomicReference<>();
 
+    // @Autowired is required: with multiple constructors and no
+    // default constructor, Spring cannot pick one and the context
+    // fails to start (Render deploys of f3a1c70b/7913776d failed
+    // Dec 12, 2026; old code kept serving, /jobs 404'd).
+    @Autowired
     public WikidataImportJobService(WikidataCatalogImportService importService,
                                     ObjectMapper objectMapper) {
         this(importService, Executors.newSingleThreadExecutor(r -> {
