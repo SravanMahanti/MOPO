@@ -1,0 +1,131 @@
+package com.mopo.service;
+
+import com.mopo.dto.WikidataFilm;
+import com.mopo.service.WikidataCatalogImportService.ImportResult;
+import com.mopo.service.WikidataImportJobService.JobView;
+import com.mopo.service.WikidataImportJobService.Status;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+/**
+ * Async write-job behavior: start returns immediately, chunks are
+ * aggregated, a second start while RUNNING is rejected, failures
+ * surface in the job view. The import service itself is mocked —
+ * its matching/write logic is covered by
+ * {@link WikidataCatalogImportServiceTest}.
+ */
+@ExtendWith(MockitoExtension.class)
+class WikidataImportJobServiceTest {
+
+    @Mock
+    private WikidataCatalogImportService importService;
+
+    private static List<WikidataFilm> films(int n) {
+        return IntStream.range(0, n)
+                .mapToObj(i -> new WikidataFilm(
+                        "Q" + i, "Film " + i, null, List.of(), null, 2000,
+                        List.of(), List.of(), List.of(), null, null))
+                .toList();
+    }
+
+    private static ImportResult result(int total, int createdContext) {
+        return new ImportResult(false, total, 0, 0, 0, 0, 0,
+                createdContext, 0, 0, 0);
+    }
+
+    private JobView awaitFinished(WikidataImportJobService jobs, String jobId)
+            throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            JobView view = jobs.get(jobId).orElseThrow();
+            if (view.status() != Status.RUNNING) {
+                return view;
+            }
+            Thread.sleep(10);
+        }
+        fail("job did not finish in 10s");
+        return null;
+    }
+
+    @Test
+    void startRunsChunksAndAggregatesReport() throws Exception {
+        // 120 films = 3 chunks of 50/50/20.
+        when(importService.importFilms(anyList(), eq(false)))
+                .thenAnswer(inv -> {
+                    List<?> chunk = inv.getArgument(0);
+                    return result(chunk.size(), chunk.size());
+                });
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor());
+
+        Optional<JobView> started = jobs.start(films(120));
+        assertTrue(started.isPresent());
+        assertEquals(120, started.get().totalFilms());
+
+        JobView done = awaitFinished(jobs, started.get().jobId());
+        assertEquals(Status.COMPLETED, done.status());
+        assertEquals(120, done.processedFilms());
+        assertNotNull(done.report());
+        assertEquals(120, done.report().totalFilms());
+        assertEquals(120, done.report().createdContextOnly());
+        assertNull(done.error());
+        verify(importService, times(3)).importFilms(anyList(), eq(false));
+    }
+
+    @Test
+    void secondStartWhileRunningIsRejected() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        when(importService.importFilms(anyList(), eq(false)))
+                .thenAnswer(inv -> {
+                    release.await(10, TimeUnit.SECONDS);
+                    return result(1, 1);
+                });
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor());
+
+        Optional<JobView> first = jobs.start(films(1));
+        assertTrue(first.isPresent());
+        assertTrue(jobs.start(films(1)).isEmpty(),
+                "concurrent write job must be rejected");
+
+        release.countDown();
+        assertEquals(Status.COMPLETED,
+                awaitFinished(jobs, first.get().jobId()).status());
+        // After completion a new job may start.
+        assertTrue(jobs.start(films(1)).isPresent());
+    }
+
+    @Test
+    void failureSurfacesInJobView() throws Exception {
+        when(importService.importFilms(anyList(), eq(false)))
+                .thenThrow(new IllegalStateException("db down"));
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor());
+
+        JobView done = awaitFinished(jobs,
+                jobs.start(films(10)).orElseThrow().jobId());
+        assertEquals(Status.FAILED, done.status());
+        assertTrue(done.error().contains("db down"));
+        assertEquals(0, done.processedFilms());
+    }
+
+    @Test
+    void unknownJobIsEmpty() {
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor());
+        assertTrue(jobs.get("no-such-job").isEmpty());
+    }
+}

@@ -11,20 +11,21 @@
  * chunks with dryRun=true, showing the aggregated JSON report. "Run
  * import (write)" stays disabled until a dry-run reports
  * createdContextOnly in [400, 1500] (the sanity gate agreed before the
- * first run), then POSTs dryRun=false chunk by chunk and shows the
- * aggregated report plus final catalog counts.
+ * first run), then POSTs the full payload once with dryRun=false,
+ * which starts a server-side background job (202 + jobId); the page
+ * polls the job status until it completes and shows the report plus
+ * final catalog counts.
  *
- * Chunking (Dec 12, 2026): a single write of all 7,311 films exceeded
- * the Vercel proxy timeout (~2 min, HTTP 502, nothing committed — the
- * backend runs one transaction per request). 500-film write chunks
- * still 502'd after ~60s: the write path does many per-film saves
- * against a DB in Singapore from a backend in Oregon, so per-film
- * cost is ~0.1–0.25s, not milliseconds. Dry-run (read-only matching)
- * is fast, so it stays at 500/chunk (~8s each, verified live); write
- * drops to 50/chunk (~6–12s each, ~147 chunks, ~15–30 min total).
- * Matching is idempotent (TMDB/IMDb/QID/fuzzy), so if a chunk fails
- * part-way, re-running the whole import is safe: already-imported
- * films match instead of duplicating.
+ * Why async (Dec 12, 2026): every synchronous write size exceeded
+ * the Vercel proxy timeout (~60s, HTTP 502, nothing committed) —
+ * 7,311 films in one request, 500-film chunks, and even a 50-film
+ * chunk. The write path does many per-film saves against a DB in
+ * Singapore from a backend in Oregon, so per-request fixed cost
+ * dominates. Dry-run (read-only matching) is fast and stays
+ * synchronous at 500/chunk (~8s each, verified live). The write job
+ * chunks internally server-side; matching is idempotent
+ * (TMDB/IMDb/QID/fuzzy), so re-running after a failure is safe:
+ * already-imported films match instead of duplicating.
  */
 
 import { useEffect, useState } from "react";
@@ -44,10 +45,17 @@ interface ImportReport {
  *  verified live Dec 12). */
 const DRY_RUN_CHUNK_SIZE = 500;
 
-/** Films per write POST. Write does many per-film saves across a
- *  cross-region DB link; 500/chunk 502'd at the proxy (~60s+), so
- *  50/chunk (~6–12s each, ~147 chunks) stays well under it. */
-const WRITE_CHUNK_SIZE = 50;
+/** How often to poll the write job status. */
+const JOB_POLL_MS = 10_000;
+
+interface ImportJob {
+  jobId: string;
+  status: "RUNNING" | "COMPLETED" | "FAILED";
+  totalFilms: number;
+  processedFilms: number;
+  report: ImportReport | null;
+  error: string | null;
+}
 
 function chunkFilms(films: unknown[], size: number): unknown[][] {
   const chunks: unknown[][] = [];
@@ -133,10 +141,7 @@ export default function AdminImportPage() {
    */
   async function runChunked(dryRun: boolean): Promise<ImportReport> {
     const films = await fetchPayload();
-    const chunks = chunkFilms(
-      films,
-      dryRun ? DRY_RUN_CHUNK_SIZE : WRITE_CHUNK_SIZE,
-    );
+    const chunks = chunkFilms(films, DRY_RUN_CHUNK_SIZE);
     const reports: ImportReport[] = [];
     const startedAt = Date.now();
     for (let i = 0; i < chunks.length; i++) {
@@ -190,8 +195,35 @@ export default function AdminImportPage() {
     setBusy("write");
     setWriteAttempted(true);
     setError(null);
+    const startedAt = Date.now();
     try {
-      setWriteResult(await runChunked(false));
+      const films = await fetchPayload();
+      setProgress(`Starting import job (${films.length} films)…`);
+      const started = await api.post<ApiResponse<ImportJob>>(
+        "/api/v1/admin/wikidata-import",
+        films,
+        { params: { dryRun: false } },
+      );
+      let job = started.data;
+      while (job.status === "RUNNING") {
+        setProgress(
+          `Import job running: ${job.processedFilms}/${job.totalFilms} ` +
+            `films processed, elapsed ${formatElapsed(startedAt)}… ` +
+            `(server-side job — safe to keep this tab open and watch)`,
+        );
+        await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
+        const polled = await api.get<ApiResponse<ImportJob>>(
+          `/api/v1/admin/wikidata-import/jobs/${job.jobId}`,
+        );
+        job = polled.data;
+      }
+      if (job.status === "FAILED") {
+        throw new Error(
+          `Import job failed after ${job.processedFilms}/` +
+            `${job.totalFilms} films: ${job.error ?? "unknown error"}`,
+        );
+      }
+      setWriteResult(job.report ?? {});
       const total = async (params: Record<string, string | number | boolean>) => {
         const page = await api.get<ApiResponse<PagedResponse<unknown>>>(
           "/api/v1/movies",
@@ -277,13 +309,13 @@ export default function AdminImportPage() {
       <p className="mt-2 text-sm opacity-80">
         Imports the committed Telugu payload (7,311 films) into the
         context-only catalog tier. Dry-run runs in {DRY_RUN_CHUNK_SIZE}
-        -film chunks; the write runs in {WRITE_CHUNK_SIZE}-film chunks
-        (~147 requests, roughly 15–30 minutes — keep this tab open and
-        watch the chunk progress) so no single request hits the proxy
-        timeout. Dry-run first; the write button unlocks only when the
-        dry-run reports 400–1,500 new context-only films. Matching is
-        idempotent, so re-running after a partial failure is safe.
-        Signed in as {user.email} (ADMIN).
+        -film chunks; the write runs as a server-side background job
+        (synchronous writes timed out at the proxy at every chunk
+        size) and this page polls its progress — keep this tab open
+        to watch it finish. Dry-run first; the write button unlocks
+        only when the dry-run reports 400–1,500 new context-only
+        films. Matching is idempotent, so re-running after a partial
+        failure is safe. Signed in as {user.email} (ADMIN).
       </p>
 
       <div className="mt-6 flex gap-3">

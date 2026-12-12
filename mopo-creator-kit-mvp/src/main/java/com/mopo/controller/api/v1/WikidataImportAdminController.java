@@ -6,10 +6,14 @@ import com.mopo.entity.User;
 import com.mopo.entity.UserRole;
 import com.mopo.repository.UserRepository;
 import com.mopo.service.WikidataCatalogImportService;
+import com.mopo.service.WikidataImportJobService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -25,6 +29,13 @@ import java.util.Optional;
  * Defaults to dry-run: pass {@code ?dryRun=false} to actually write.
  * The request body is the film list produced by
  * scripts/wikidata_telugu_dry_run.py (its /tmp cache format).
+ *
+ * <p>Dry-run is synchronous (read-only matching is fast). The write
+ * runs as a background job: every synchronous write size exceeded
+ * the proxy timeout live on Dec 12, 2026 (502, nothing committed),
+ * so {@code dryRun=false} returns 202 + jobId immediately and the
+ * caller polls {@code GET /wikidata-import/jobs/{jobId}}. Only one
+ * write job at a time; a concurrent start gets 409.
  */
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -32,17 +43,20 @@ import java.util.Optional;
 public class WikidataImportAdminController {
 
     private final WikidataCatalogImportService importService;
+    private final WikidataImportJobService jobService;
     private final UserRepository userRepository;
 
     public WikidataImportAdminController(WikidataCatalogImportService importService,
+                                         WikidataImportJobService jobService,
                                          UserRepository userRepository) {
         this.importService = importService;
+        this.jobService = jobService;
         this.userRepository = userRepository;
     }
 
     @PostMapping("/wikidata-import")
-    @Operation(summary = "Import Wikidata Telugu films into context tier (ADMIN only, dry-run by default)")
-    public ResponseEntity<ApiResponse<WikidataCatalogImportService.ImportResult>> wikidataImport(
+    @Operation(summary = "Import Wikidata Telugu films into context tier (ADMIN only, dry-run by default; write is async, 202 + jobId)")
+    public ResponseEntity<ApiResponse<?>> wikidataImport(
             @RequestBody List<WikidataFilm> films,
             @RequestParam(defaultValue = "true") boolean dryRun,
             Authentication authentication) {
@@ -50,9 +64,38 @@ public class WikidataImportAdminController {
             return ResponseEntity.status(403)
                     .body(ApiResponse.error("Admin access required"));
         }
-        WikidataCatalogImportService.ImportResult result =
-                importService.importFilms(films, dryRun);
-        return ResponseEntity.ok(ApiResponse.ok(result));
+        if (dryRun) {
+            WikidataCatalogImportService.ImportResult result =
+                    importService.importFilms(films, true);
+            return ResponseEntity.ok(ApiResponse.ok(result));
+        }
+        Optional<WikidataImportJobService.JobView> job =
+                jobService.start(films);
+        if (job.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.error(
+                            "A Wikidata import job is already running"));
+        }
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.ok(job.get()));
+    }
+
+    @GetMapping("/wikidata-import/jobs/{jobId}")
+    @Operation(summary = "Wikidata import job status (ADMIN only)")
+    public ResponseEntity<ApiResponse<?>> wikidataImportJob(
+            @PathVariable String jobId,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        Optional<WikidataImportJobService.JobView> job =
+                jobService.get(jobId);
+        if (job.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Unknown import job: " + jobId));
+        }
+        return ResponseEntity.ok(ApiResponse.ok(job.get()));
     }
 
     private boolean isAdmin(Authentication authentication) {
