@@ -14,8 +14,8 @@
  * and shows the report plus final catalog counts.
  */
 
-import { useState } from "react";
-import { api } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { api, rehydrateSession } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import type { ApiResponse, PagedResponse } from "@/lib/types";
 
@@ -40,6 +40,19 @@ export default function AdminImportPage() {
   const [writeResult, setWriteResult] = useState<ImportReport | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [checkTimedOut, setCheckTimedOut] = useState(false);
+
+  // /admin has no layout calling rehydrateSession() (only b2b/b2c layouts
+  // and the homepage nav do), so on a direct load/reload `hydrated` would
+  // stay false forever and this page would hang on "Checking sign-in…".
+  // Trigger hydration here; rehydrateSession always sets hydrated in its
+  // finally block. The timeout is a backstop so the page can never hang
+  // indefinitely (e.g. cold backend) — it resolves to an error state.
+  useEffect(() => {
+    void rehydrateSession();
+    const t = setTimeout(() => setCheckTimedOut(true), 20000);
+    return () => clearTimeout(t);
+  }, []);
 
   const gatePassed =
     dryResult != null &&
@@ -116,7 +129,28 @@ export default function AdminImportPage() {
   if (!hydrated) {
     return (
       <main className="mx-auto max-w-3xl px-4 py-10">
-        <p>Checking sign-in…</p>
+        {checkTimedOut ? (
+          <>
+            <h1 className="text-2xl font-bold">Admin import</h1>
+            <p className="mt-4 text-red-400">
+              Sign-in check timed out (backend may still be waking up).{" "}
+              <button
+                type="button"
+                className="underline"
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </button>{" "}
+              or{" "}
+              <a className="underline" href="/auth/login">
+                sign in
+              </a>{" "}
+              as admin first.
+            </p>
+          </>
+        ) : (
+          <p>Checking sign-in…</p>
+        )}
       </main>
     );
   }
