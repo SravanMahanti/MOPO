@@ -7,11 +7,20 @@
  * there was no UI to run it. ADMIN only — the backend enforces the role on
  * POST /api/v1/admin/wikidata-import regardless of what this page shows.
  *
- * Flow: "Run dry-run" fetches the committed payload and POSTs it with
- * dryRun=true, showing the full JSON report. "Run import (write)" stays
- * disabled until a dry-run reports createdContextOnly in [400, 1500] (the
- * sanity gate agreed before the first run), then POSTs dryRun=false once
- * and shows the report plus final catalog counts.
+ * Flow: "Run dry-run" fetches the committed payload and POSTs it in
+ * chunks with dryRun=true, showing the aggregated JSON report. "Run
+ * import (write)" stays disabled until a dry-run reports
+ * createdContextOnly in [400, 1500] (the sanity gate agreed before the
+ * first run), then POSTs dryRun=false chunk by chunk and shows the
+ * aggregated report plus final catalog counts.
+ *
+ * Chunking (Dec 12, 2026): a single write of all 7,311 films exceeded
+ * the Vercel proxy timeout (~2 min, HTTP 502, nothing committed — the
+ * backend runs one transaction per request). 500-film chunks are ~1/15
+ * of that work each, well under the timeout. Matching is idempotent
+ * (TMDB/IMDb/QID/fuzzy), so if a chunk fails part-way, re-running the
+ * whole import is safe: already-imported films match instead of
+ * duplicating.
  */
 
 import { useEffect, useState } from "react";
@@ -27,6 +36,31 @@ interface ImportReport {
   [key: string]: unknown;
 }
 
+/** Films per POST. Full-payload write timed out at the proxy (~2 min);
+ *  500/chunk keeps each request to seconds. */
+const CHUNK_SIZE = 500;
+
+function chunkFilms(films: unknown[]): unknown[][] {
+  const chunks: unknown[][] = [];
+  for (let i = 0; i < films.length; i += CHUNK_SIZE) {
+    chunks.push(films.slice(i, i + CHUNK_SIZE));
+  }
+  return chunks;
+}
+
+/** Sum every numeric report field across chunk reports. */
+function aggregateReports(reports: ImportReport[]): ImportReport {
+  const total: ImportReport = { chunks: reports.length };
+  for (const report of reports) {
+    for (const [key, value] of Object.entries(report)) {
+      if (typeof value === "number") {
+        total[key] = (typeof total[key] === "number" ? total[key] : 0) + value;
+      }
+    }
+  }
+  return total;
+}
+
 interface Counts {
   total: number;
   displayTelugu: number;
@@ -40,6 +74,11 @@ export default function AdminImportPage() {
   const [writeResult, setWriteResult] = useState<ImportReport | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  // After a write attempt that failed part-way, a fresh dry-run reports
+  // fewer new context films (some already landed), so the 400 lower
+  // bound no longer applies — only the 1,500 sanity ceiling does.
+  const [writeAttempted, setWriteAttempted] = useState(false);
   const [checkTimedOut, setCheckTimedOut] = useState(false);
 
   // /admin has no layout calling rehydrateSession() (only b2b/b2c layouts
@@ -57,15 +96,59 @@ export default function AdminImportPage() {
   const gatePassed =
     dryResult != null &&
     typeof dryResult.createdContextOnly === "number" &&
-    dryResult.createdContextOnly >= 400 &&
-    dryResult.createdContextOnly <= 1500;
+    dryResult.createdContextOnly <= 1500 &&
+    (dryResult.createdContextOnly >= 400 || writeAttempted);
 
-  async function fetchPayload(): Promise<unknown> {
+  async function fetchPayload(): Promise<unknown[]> {
     const res = await fetch(PAYLOAD_URL);
     if (!res.ok) {
       throw new Error(`Payload fetch failed: HTTP ${res.status}`);
     }
-    return res.json();
+    const films: unknown = await res.json();
+    if (!Array.isArray(films)) {
+      throw new Error("Payload is not a film array");
+    }
+    return films;
+  }
+
+  /**
+   * POST the payload chunk by chunk, aggregating numeric report fields.
+   * On a chunk failure, throws with the chunk position and the
+   * aggregated-so-far counts attached to the message.
+   */
+  async function runChunked(dryRun: boolean): Promise<ImportReport> {
+    const films = await fetchPayload();
+    const chunks = chunkFilms(films);
+    const reports: ImportReport[] = [];
+    for (let i = 0; i < chunks.length; i++) {
+      setProgress(
+        `${dryRun ? "Dry-run" : "Import"} chunk ${i + 1}/${chunks.length} ` +
+          `(${chunks[i].length} films)…`,
+      );
+      try {
+        const res = await api.post<ApiResponse<ImportReport>>(
+          "/api/v1/admin/wikidata-import",
+          chunks[i],
+          { params: { dryRun } },
+        );
+        reports.push(res.data);
+      } catch (e) {
+        const soFar =
+          reports.length > 0
+            ? ` Completed ${reports.length}/${chunks.length} chunks before ` +
+              `the failure; aggregated so far: ` +
+              JSON.stringify(aggregateReports(reports))
+            : " No chunks completed.";
+        throw new Error(
+          `Chunk ${i + 1}/${chunks.length} failed: ` +
+            (e instanceof Error ? e.message : "request failed") +
+            "." +
+            soFar,
+        );
+      }
+    }
+    setProgress(null);
+    return aggregateReports(reports);
   }
 
   async function runDryRun() {
@@ -74,32 +157,22 @@ export default function AdminImportPage() {
     setWriteResult(null);
     setCounts(null);
     try {
-      const films = await fetchPayload();
-      const res = await api.post<ApiResponse<ImportReport>>(
-        "/api/v1/admin/wikidata-import",
-        films,
-        { params: { dryRun: true } },
-      );
-      setDryResult(res.data);
+      setDryResult(await runChunked(true));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Dry-run failed");
     } finally {
       setBusy(null);
+      setProgress(null);
     }
   }
 
   async function runWrite() {
     if (!gatePassed || busy != null || writeResult != null) return;
     setBusy("write");
+    setWriteAttempted(true);
     setError(null);
     try {
-      const films = await fetchPayload();
-      const res = await api.post<ApiResponse<ImportReport>>(
-        "/api/v1/admin/wikidata-import",
-        films,
-        { params: { dryRun: false } },
-      );
-      setWriteResult(res.data);
+      setWriteResult(await runChunked(false));
       const total = async (params: Record<string, string | number | boolean>) => {
         const page = await api.get<ApiResponse<PagedResponse<unknown>>>(
           "/api/v1/movies",
@@ -119,10 +192,14 @@ export default function AdminImportPage() {
     } catch (e) {
       setError(
         (e instanceof Error ? e.message : "Import failed") +
-          " — note: a timeout may still have committed server-side; check catalog counts before retrying.",
+          " — re-running the import is safe: matching is idempotent, so " +
+          "already-imported films match instead of duplicating. Run the " +
+          "dry-run again first; the gate counts will drop by whatever " +
+          "already landed.",
       );
     } finally {
       setBusy(null);
+      setProgress(null);
     }
   }
 
@@ -180,9 +257,11 @@ export default function AdminImportPage() {
       <h1 className="text-2xl font-bold">Wikidata context import</h1>
       <p className="mt-2 text-sm opacity-80">
         Imports the committed Telugu payload (7,311 films) into the
-        context-only catalog tier. Dry-run first; the write button unlocks
-        only when the dry-run reports 400–1,500 new context-only films.
-        Signed in as {user.email} (ADMIN).
+        context-only catalog tier, in {CHUNK_SIZE}-film chunks so no
+        single request hits the proxy timeout. Dry-run first; the write
+        button unlocks only when the dry-run reports 400–1,500 new
+        context-only films. Matching is idempotent, so re-running after
+        a partial failure is safe. Signed in as {user.email} (ADMIN).
       </p>
 
       <div className="mt-6 flex gap-3">
@@ -211,6 +290,7 @@ export default function AdminImportPage() {
           stays disabled.
         </p>
       )}
+      {progress && <p className="mt-4 text-sm opacity-80">{progress}</p>}
       {error && <p className="mt-4 text-red-400">{error}</p>}
 
       {dryResult != null && (
