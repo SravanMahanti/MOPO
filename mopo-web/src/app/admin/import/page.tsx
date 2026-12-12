@@ -11,8 +11,10 @@
  * chunks with dryRun=true, showing the aggregated JSON report. "Run
  * import (write)" stays disabled until a dry-run reports
  * createdContextOnly in [400, 1500] (the sanity gate agreed before the
- * first run), then POSTs the full payload once with dryRun=false,
- * which starts a server-side background job (202 + jobId); the page
+ * first run), then POSTs just the payload URL to
+ * /wikidata-import/jobs, which starts a server-side background job
+ * (202 + jobId; backend fetches the payload itself — POSTing the
+ * full 2.25MB body through the proxy 502'd before returning); the page
  * polls the job status until it completes and shows the report plus
  * final catalog counts.
  *
@@ -197,19 +199,24 @@ export default function AdminImportPage() {
     setError(null);
     const startedAt = Date.now();
     try {
-      const films = await fetchPayload();
-      setProgress(`Starting import job (${films.length} films)…`);
+      // Send only the payload URL: POSTing the full 2.25MB payload
+      // through the Vercel rewrite proxy never returned the 202
+      // (502 after ~2 min, live Dec 12, 2026). The backend fetches
+      // the committed payload server-side on the job thread.
+      setProgress("Starting import job…");
       const started = await api.post<ApiResponse<ImportJob>>(
-        "/api/v1/admin/wikidata-import",
-        films,
-        { params: { dryRun: false } },
+        "/api/v1/admin/wikidata-import/jobs",
+        { payloadUrl: PAYLOAD_URL },
       );
       let job = started.data;
       while (job.status === "RUNNING") {
         setProgress(
-          `Import job running: ${job.processedFilms}/${job.totalFilms} ` +
-            `films processed, elapsed ${formatElapsed(startedAt)}… ` +
-            `(server-side job — safe to keep this tab open and watch)`,
+          job.totalFilms > 0
+            ? `Import job running: ${job.processedFilms}/${job.totalFilms} ` +
+                `films processed, elapsed ${formatElapsed(startedAt)}… ` +
+                `(server-side job — safe to keep this tab open and watch)`
+            : `Import job fetching payload server-side, ` +
+                `elapsed ${formatElapsed(startedAt)}…`,
         );
         await new Promise((resolve) => setTimeout(resolve, JOB_POLL_MS));
         const polled = await api.get<ApiResponse<ImportJob>>(

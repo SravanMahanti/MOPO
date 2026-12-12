@@ -36,6 +36,14 @@ import java.util.Optional;
  * so {@code dryRun=false} returns 202 + jobId immediately and the
  * caller polls {@code GET /wikidata-import/jobs/{jobId}}. Only one
  * write job at a time; a concurrent start gets 409.
+ *
+ * <p>Preferred write start is {@code POST /wikidata-import/jobs}
+ * with a small {@code {"payloadUrl": "..."}} body: POSTing the
+ * full 2.25MB payload through the Vercel rewrite proxy never
+ * returned the 202 live on Dec 12, 2026 (502 after ~2 min), so
+ * the backend fetches the committed payload itself, server-side,
+ * on the job thread. URL host is allowlisted
+ * (raw.githubusercontent.com) in the job service.
  */
 @RestController
 @RequestMapping("/api/v1/admin")
@@ -71,6 +79,36 @@ public class WikidataImportAdminController {
         }
         Optional<WikidataImportJobService.JobView> job =
                 jobService.start(films);
+        if (job.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.error(
+                            "A Wikidata import job is already running"));
+        }
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(ApiResponse.ok(job.get()));
+    }
+
+    /** Small-body write start: {@code {"payloadUrl": "https://..."}}. */
+    public record StartJobRequest(String payloadUrl) {
+    }
+
+    @PostMapping("/wikidata-import/jobs")
+    @Operation(summary = "Start Wikidata import write job from payload URL (ADMIN only, 202 + jobId)")
+    public ResponseEntity<ApiResponse<?>> startWikidataImportJob(
+            @RequestBody StartJobRequest request,
+            Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            return ResponseEntity.status(403)
+                    .body(ApiResponse.error("Admin access required"));
+        }
+        Optional<WikidataImportJobService.JobView> job;
+        try {
+            job = jobService.startFromUrl(
+                    request == null ? null : request.payloadUrl());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(e.getMessage()));
+        }
         if (job.isEmpty()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ApiResponse.error(

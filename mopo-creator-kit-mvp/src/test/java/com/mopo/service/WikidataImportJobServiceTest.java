@@ -123,6 +123,65 @@ class WikidataImportJobServiceTest {
     }
 
     @Test
+    void startFromUrlReturnsBeforeFetchCompletes() throws Exception {
+        // The whole point of the URL start: the request thread must
+        // not wait for fetch/parse/import. Block the fetcher and
+        // assert start() still returns with a RUNNING job.
+        CountDownLatch release = new CountDownLatch(1);
+        when(importService.importFilms(anyList(), eq(false)))
+                .thenAnswer(inv -> result(((List<?>) inv.getArgument(0)).size(), 1));
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor(),
+                url -> {
+                    release.await(10, TimeUnit.SECONDS);
+                    return films(75);
+                });
+
+        long t0 = System.nanoTime();
+        Optional<JobView> started = jobs.startFromUrl(
+                "https://raw.githubusercontent.com/SravanMahanti/MOPO/main/payload.json");
+        long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
+        assertTrue(started.isPresent());
+        assertEquals(Status.RUNNING, started.get().status());
+        assertTrue(elapsedMs < 2000,
+                "start must return fast, took " + elapsedMs + "ms");
+
+        release.countDown();
+        JobView done = awaitFinished(jobs, started.get().jobId());
+        assertEquals(Status.COMPLETED, done.status());
+        assertEquals(75, done.totalFilms());
+        assertEquals(75, done.processedFilms());
+    }
+
+    @Test
+    void startFromUrlRejectsNonAllowlistedHost() {
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor(), url -> films(1));
+        assertThrows(IllegalArgumentException.class,
+                () -> jobs.startFromUrl("https://evil.example.com/payload.json"));
+        assertThrows(IllegalArgumentException.class,
+                () -> jobs.startFromUrl(
+                        "http://raw.githubusercontent.com/x/y.json"));
+        assertThrows(IllegalArgumentException.class,
+                () -> jobs.startFromUrl(null));
+    }
+
+    @Test
+    void fetchFailureSurfacesInJobView() throws Exception {
+        var jobs = new WikidataImportJobService(importService,
+                Executors.newSingleThreadExecutor(),
+                url -> {
+                    throw new IllegalStateException("HTTP 404");
+                });
+        JobView done = awaitFinished(jobs, jobs.startFromUrl(
+                "https://raw.githubusercontent.com/SravanMahanti/MOPO/main/payload.json")
+                .orElseThrow().jobId());
+        assertEquals(Status.FAILED, done.status());
+        assertTrue(done.error().contains("Payload fetch failed"));
+        verifyNoInteractions(importService);
+    }
+
+    @Test
     void unknownJobIsEmpty() {
         var jobs = new WikidataImportJobService(importService,
                 Executors.newSingleThreadExecutor());

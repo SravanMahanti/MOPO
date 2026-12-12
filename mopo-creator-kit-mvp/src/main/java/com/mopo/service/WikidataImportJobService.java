@@ -1,10 +1,17 @@
 package com.mopo.service;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mopo.dto.WikidataFilm;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * Runs the Wikidata import write as a background job.
@@ -64,7 +72,9 @@ public class WikidataImportJobService {
 
     private static final class Job {
         final String id = UUID.randomUUID().toString();
-        final int totalFilms;
+        // Mutable: for URL-started jobs the count is unknown until
+        // the background thread has fetched and parsed the payload.
+        volatile int totalFilms;
         final Instant startedAt = Instant.now();
         volatile Status status = Status.RUNNING;
         volatile int processedFilms;
@@ -82,23 +92,83 @@ public class WikidataImportJobService {
         }
     }
 
+    /** Fetches and parses the film payload for a URL-started job.
+     *  Runs on the job thread, never on the request thread. */
+    @FunctionalInterface
+    interface PayloadFetcher {
+        List<WikidataFilm> fetch(String payloadUrl) throws Exception;
+    }
+
     private final WikidataCatalogImportService importService;
     private final ExecutorService executor;
+    private final PayloadFetcher payloadFetcher;
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
     private final AtomicReference<Job> running = new AtomicReference<>();
 
-    public WikidataImportJobService(WikidataCatalogImportService importService) {
+    public WikidataImportJobService(WikidataCatalogImportService importService,
+                                    ObjectMapper objectMapper) {
         this(importService, Executors.newSingleThreadExecutor(r -> {
             Thread t = new Thread(r, "wikidata-import-job");
             t.setDaemon(true);
             return t;
-        }));
+        }), url -> fetchPayload(url, objectMapper));
     }
 
     WikidataImportJobService(WikidataCatalogImportService importService,
                              ExecutorService executor) {
+        this(importService, executor, url -> {
+            throw new IllegalStateException("no payload fetcher configured");
+        });
+    }
+
+    WikidataImportJobService(WikidataCatalogImportService importService,
+                             ExecutorService executor,
+                             PayloadFetcher payloadFetcher) {
         this.importService = importService;
         this.executor = executor;
+        this.payloadFetcher = payloadFetcher;
+    }
+
+    /**
+     * Only the committed payload host may be fetched server-side.
+     * Anything else is rejected before a job is created (SSRF guard:
+     * the URL is caller-supplied).
+     */
+    static URI validatePayloadUrl(String payloadUrl) {
+        URI uri;
+        try {
+            uri = URI.create(payloadUrl == null ? "" : payloadUrl.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid payloadUrl");
+        }
+        if (!"https".equalsIgnoreCase(uri.getScheme())
+                || !"raw.githubusercontent.com".equalsIgnoreCase(uri.getHost())) {
+            throw new IllegalArgumentException(
+                    "payloadUrl must be an https://raw.githubusercontent.com URL");
+        }
+        return uri;
+    }
+
+    private static List<WikidataFilm> fetchPayload(String payloadUrl,
+                                                   ObjectMapper objectMapper)
+            throws Exception {
+        URI uri = validatePayloadUrl(payloadUrl);
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(30))
+                .build();
+        HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(uri)
+                        .timeout(Duration.ofMinutes(2))
+                        .header("Accept", "application/json")
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() != 200) {
+            throw new IllegalStateException(
+                    "Payload fetch failed: HTTP " + response.statusCode());
+        }
+        return objectMapper.readValue(response.body(),
+                new TypeReference<List<WikidataFilm>>() { });
     }
 
     /**
@@ -106,19 +176,47 @@ public class WikidataImportJobService {
      * maps that to HTTP 409).
      */
     public synchronized Optional<JobView> start(List<WikidataFilm> films) {
+        // Copy: the request body list must not be mutated by the caller
+        // while the job reads it.
+        List<WikidataFilm> payload = List.copyOf(films);
+        return startJob(payload.size(), () -> payload);
+    }
+
+    /**
+     * Start a write job from a payload URL. The request that calls
+     * this carries only the URL (a few hundred bytes): live Dec 12,
+     * 2026, POSTing the full 2.25MB / 7,311-film body through the
+     * Vercel rewrite proxy never returned the 202 (502 after ~2 min,
+     * no job created), even though this start path itself does no
+     * heavy work — the body transfer/deserialization before the
+     * controller was the bottleneck. Fetch + parse now happen on
+     * the job thread. Throws IllegalArgumentException for a
+     * non-allowlisted URL; empty if a job is already RUNNING.
+     */
+    public synchronized Optional<JobView> startFromUrl(String payloadUrl) {
+        validatePayloadUrl(payloadUrl);
+        return startJob(0, () -> {
+            try {
+                return payloadFetcher.fetch(payloadUrl);
+            } catch (Exception e) {
+                throw new IllegalStateException(
+                        "Payload fetch failed: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    private synchronized Optional<JobView> startJob(
+            int expectedFilms, Supplier<List<WikidataFilm>> payloadSupplier) {
         Job current = running.get();
         if (current != null && current.status == Status.RUNNING) {
             return Optional.empty();
         }
-        Job job = new Job(films.size());
+        Job job = new Job(expectedFilms);
         jobs.put(job.id, job);
         running.set(job);
-        // Copy: the request body list must not be mutated by the caller
-        // while the job reads it.
-        List<WikidataFilm> payload = List.copyOf(films);
-        executor.submit(() -> run(job, payload));
-        logger.info("Wikidata import job {} started ({} films)",
-                job.id, payload.size());
+        executor.submit(() -> run(job, payloadSupplier));
+        logger.info("Wikidata import job {} started ({} films expected)",
+                job.id, expectedFilms);
         return Optional.of(job.view());
     }
 
@@ -127,8 +225,10 @@ public class WikidataImportJobService {
         return job == null ? Optional.empty() : Optional.of(job.view());
     }
 
-    private void run(Job job, List<WikidataFilm> films) {
+    private void run(Job job, Supplier<List<WikidataFilm>> payloadSupplier) {
         try {
+            List<WikidataFilm> films = payloadSupplier.get();
+            job.totalFilms = films.size();
             WikidataCatalogImportService.ImportResult total = null;
             for (int i = 0; i < films.size(); i += CHUNK_SIZE) {
                 List<WikidataFilm> chunk = films.subList(
